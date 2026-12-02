@@ -125,6 +125,14 @@ CI installs the ML runtime for backend worker tests, installs the optional SHAP 
 
 ## Production configuration
 
-Set environment variables in the hosting platform. Use a newly generated, high-entropy `DJANGO_SECRET_KEY`, set `DJANGO_DEBUG=False`, and provide exact production hostnames in `DJANGO_ALLOWED_HOSTS`. Configure exact HTTPS origins for CORS and CSRF. For cross-site frontend/API hosting, use `SESSION_COOKIE_SAMESITE=None` and `CSRF_COOKIE_SAMESITE=None` only with HTTPS. Enable SSL redirect and HSTS only after the HTTPS proxy is correctly configured.
+Set environment variables in the hosting platform; never commit production secrets. Production settings deliberately fail closed unless all of the following are configured:
 
-SQLite is the local default. PostgreSQL can be configured with `DB_ENGINE=postgres` and the `DB_*` variables. The default local `MEDIA_ROOT` is private and non-served; production must configure durable private object storage shared by web and worker processes. Vercel is intended for the frontend only; run Django and the worker on Python-compatible infrastructure.
+- A newly generated high-entropy `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, and exact API hostnames in `DJANGO_ALLOWED_HOSTS`.
+- PostgreSQL using `DB_ENGINE=postgres`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_HOST`. SQLite is for local development and CI only.
+- Exact HTTPS frontend origins in both `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS`; do not use wildcard origins.
+- HTTPS enabled at the hosting proxy, `DJANGO_SECURE_SSL_REDIRECT=True`, and at least one year of HSTS via `DJANGO_SECURE_HSTS_SECONDS=31536000`.
+- For a frontend and API hosted on different sites, `SESSION_COOKIE_SAMESITE=None` and `CSRF_COOKIE_SAMESITE=None`. Secure cookies are mandatory in production.
+
+The HTTPS proxy must correctly set `X-Forwarded-Proto` before Django trusts that header. Confirm this with the chosen host before enabling the redirect, otherwise a proxy misconfiguration can create redirect loops.
+
+The default `MEDIA_ROOT` is private local storage for development only. Production must provide durable private object storage shared by the web and worker processes; do not deploy uploads or model artifacts to an ephemeral application filesystem or expose them through public static/media URLs. The current repository does not yet configure a cloud object-storage provider, so this requirement must be completed and tested before production deployment. Vercel is intended for the frontend only; run Django and the worker on Python-compatible infrastructure.
