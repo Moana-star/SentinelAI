@@ -126,7 +126,7 @@ function App() {
   const [notice, setNotice] = useState("");
   const [datasetForm, setDatasetForm] = useState({ name: "", source: "CICIDS2017", target_column: "Label", notes: "" });
   const [datasetFile, setDatasetFile] = useState(null);
-  const [runForm, setRunForm] = useState({ dataset: "", model_version: "baseline-random-forest-v1" });
+  const [runForm, setRunForm] = useState({ dataset: "", model_version: "sentinelai-baseline-v1", benign_label: "BENIGN", dataset_version: "", source_url: "", licence: "", download_date: "", feature_decisions: "{}" });
   const [investigationForm, setInvestigationForm] = useState({ alert: "", notes: "" });
 
   const loadWorkspace = useCallback(async () => {
@@ -155,6 +155,10 @@ function App() {
       } else if (active === "Audit trail") {
         const data = await apiRequest("/audit-events/");
         setAuditEvents(data.results || data);
+      } else if (active === "Explainability" || active === "Model evaluation") {
+        const [runData, alertData] = await Promise.all([apiRequest("/runs/"), apiRequest("/alerts/")]);
+        setRuns(runData.results || runData);
+        setAlerts(alertData.results || alertData);
       }
       setApiStatus("online");
     } catch (err) {
@@ -208,8 +212,17 @@ function App() {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
-      await apiRequest("/runs/", { method: "POST", body: JSON.stringify(runForm) });
-      setNotice("Detection run queued as a record. Model execution is not connected yet.");
+      let featureDecisions;
+      try { featureDecisions = JSON.parse(runForm.feature_decisions); }
+      catch { throw new Error("Feature decisions must be valid JSON. Use exact CSV column names and include a keep/exclude decision with a reason for every flagged column."); }
+      if (!featureDecisions || typeof featureDecisions !== "object" || Array.isArray(featureDecisions)) throw new Error("Feature decisions must be a JSON object keyed by exact CSV column names.");
+      const configuration = {
+        benign_label: runForm.benign_label,
+        feature_decisions: featureDecisions,
+        provenance: { dataset_version: runForm.dataset_version, source_url: runForm.source_url, licence: runForm.licence, download_date: runForm.download_date },
+      };
+      await apiRequest("/runs/", { method: "POST", body: JSON.stringify({ dataset: runForm.dataset, model_version: runForm.model_version, configuration }) });
+      setNotice("Research run queued. Start the separate Django worker to execute training, test-split inference and SHAP explanations.");
       await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -319,16 +332,23 @@ function App() {
           </section>}
 
           {active === "Detection runs" && <section className="content-panel">
-            <div className="panel-heading"><div><h3>Detection run queue</h3><p>Run records are persisted; execution is not connected to a trained model yet.</p></div></div>
+            <div className="panel-heading"><div><h3>Detection run queue</h3><p>Queue a reproducible experiment for an approved CSV. A separate background worker performs training, held-out test inference and SHAP explanations.</p></div></div>
             {!isResearchEvaluator && <form className="workflow-form compact-form" onSubmit={submitRun}>
               <label>Dataset<select required value={runForm.dataset} onChange={(e) => setRunForm({ ...runForm, dataset: e.target.value })}><option value="">Select a dataset</option>{datasets.map((d) => <option key={d.id} value={d.id} disabled={d.status !== "approved"}>{d.name} · {d.status === "approved" ? "research approved" : d.status === "validated" ? "basic checks passed" : d.status}</option>)}</select></label>
-              <label>Model version<input required value={runForm.model_version} onChange={(e) => setRunForm({ ...runForm, model_version: e.target.value })} /></label>
-              <button className="primary-button" disabled={busy || !datasets.some((d) => d.status === "approved")} type="submit">Queue run <span>→</span></button>
+              <label>Model version<input required value={runForm.model_version} readOnly /></label>
+              <label>Exact benign label<input required value={runForm.benign_label} onChange={(e) => setRunForm({ ...runForm, benign_label: e.target.value })} placeholder="BENIGN" /></label>
+              <label>Dataset version / archive<input required value={runForm.dataset_version} onChange={(e) => setRunForm({ ...runForm, dataset_version: e.target.value })} placeholder="Actual archive or release identifier" /></label>
+              <label>Dataset source URL<input required type="url" value={runForm.source_url} onChange={(e) => setRunForm({ ...runForm, source_url: e.target.value })} placeholder="https://…" /></label>
+              <label>Licence / applicable terms<input required value={runForm.licence} onChange={(e) => setRunForm({ ...runForm, licence: e.target.value })} placeholder="Record the actual terms" /></label>
+              <label>Download date<input required type="date" value={runForm.download_date} onChange={(e) => setRunForm({ ...runForm, download_date: e.target.value })} /></label>
+              <label className="wide-field">Feature review decisions (JSON)<textarea required rows="5" value={runForm.feature_decisions} onChange={(e) => setRunForm({ ...runForm, feature_decisions: e.target.value })} spellCheck="false" /></label>
+              <p className="upload-hint wide-field">Run the ML dataset inspector first. For every flagged feature, supply its exact CSV column name, a decision of keep or exclude, and a research rationale. Do not guess feature meanings or licence terms.</p>
+              <button className="primary-button" disabled={busy || !datasets.some((d) => d.status === "approved")} type="submit">Queue reviewed experiment <span>→</span></button>
             </form>}
             <DataTable columns={[
               { key: "model_version", label: "Model version" }, { key: "dataset", label: "Dataset", render: (r) => datasets.find((d) => d.id === r.dataset)?.name || String(r.dataset).slice(0, 8) },
               { key: "status", label: "Status", render: (r) => <span className="state-pill">{r.status}</span> },
-              { key: "rows_processed", label: "Rows processed" }, { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "rows_processed", label: "Held-out rows" }, { key: "alert_count", label: "Alerts", render: (r) => r.summary?.alert_count ?? "—" }, { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
             ]} rows={runs} emptyTitle="No detection runs" emptyDetail="A queued record will appear here after an analyst requests a run." />
           </section>}
 
@@ -365,13 +385,55 @@ function App() {
             ]} rows={auditEvents} emptyTitle="Audit trail is empty" emptyDetail="Dataset, alert and investigation changes will be recorded here." />
           </section>}
 
-          {active === "Explainability" && <PlaceholderPage title="Explainability laboratory" detail="Per-event and global SHAP explanations will be connected after a validated model artifact is available." />}
-          {active === "Model evaluation" && <PlaceholderPage title="Model evaluation" detail="Only measured benchmark results will be shown after the experiment pipeline is run against the selected datasets." />}
+          {active === "Explainability" && <ExplainabilityPage runs={runs} alerts={alerts} />}
+          {active === "Model evaluation" && <ModelEvaluationPage runs={runs} />}
           <footer className="page-footer"><span>SentinelAI · Research prototype</span><span>NO UNVERIFIED DETECTION METRICS ARE DISPLAYED</span></footer>
         </section>
       </main>
     </div>
   );
+}
+
+
+function ExplainabilityPage({ runs, alerts }) {
+  const completed = runs.find((run) => run.status === "completed" && run.summary?.shap_global_top_features);
+  const globalFeatures = completed?.summary?.shap_global_top_features || [];
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Explainability laboratory</h3><p>SHAP values describe the fitted model's behaviour; they are not causal evidence.</p></div></div>
+    {!completed ? <EmptyState title="No completed explainable run" detail="Queue an approved dataset and run the background worker. Global and per-alert explanations will appear here." /> : <>
+      <div className="status-list"><div><span>Latest completed run</span><b>{String(completed.id).slice(0, 8)}</b></div><div><span>Explanation method</span><b>{completed.summary?.experiment?.inference?.explanation_method || "SHAP"}</b></div><div><span>Explained test rows</span><b>{completed.summary?.experiment?.inference?.shap_explained_rows ?? 0}</b></div></div>
+      <div className="section-title-row"><div><h3>Global top features</h3><p>Mean absolute SHAP contribution for the bounded explained sample.</p></div></div>
+      <DataTable columns={[{ key: "feature", label: "Transformed feature" }, { key: "mean_absolute_shap", label: "Mean |SHAP|", render: (r) => Number(r.mean_absolute_shap).toFixed(6) }]} rows={globalFeatures.map((item, index) => ({ ...item, id: String(index) }))} />
+    </>}
+    <div className="section-title-row"><div><h3>Per-alert explanations</h3><p>Top contributing transformed features for each model-generated alert.</p></div></div>
+    <DataTable columns={[
+      { key: "predicted_label", label: "Predicted class" },
+      { key: "severity", label: "Triage band" },
+      { key: "record_reference", label: "CSV data row" },
+      { key: "top_features", label: "Top SHAP features", render: (r) => (r.explanation?.shap?.top_features || []).map((item) => item.feature).join(", ") || "—" },
+    ]} rows={alerts.filter((alert) => alert.explanation?.shap)} emptyTitle="No per-alert explanations" emptyDetail="Explainable alerts will appear after a completed worker run." />
+  </section>;
+}
+
+function ModelEvaluationPage({ runs }) {
+  const completed = runs.filter((run) => run.status === "completed" && run.summary?.experiment?.experiment?.final_test_results);
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Model evaluation</h3><p>Metrics below come only from completed recorded runs. Synthetic CI fixtures are not research findings.</p></div></div>
+    <DataTable columns={[
+      { key: "model_version", label: "Run version" },
+      { key: "selected_model", label: "Selected candidate", render: (r) => r.summary?.experiment?.experiment?.selected_model || "—" },
+      { key: "accuracy", label: "Test accuracy", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.accuracy) },
+      { key: "macro_f1", label: "Test macro F1", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.f1_macro) },
+      { key: "benign_fpr", label: "Test benign FPR", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.benign_false_positive_rate) },
+      { key: "alerts", label: "Alerts stored", render: (r) => r.summary?.alert_count ?? 0 },
+      { key: "status", label: "Status" },
+    ]} rows={completed.map((run) => ({ ...run, id: run.id }))} emptyTitle="No measured experiment results" emptyDetail="Run the worker on a research-approved labelled CSV. No benchmark results are fabricated or pre-filled." />
+    <p className="upload-hint">Review the run manifest for split counts, threshold selection, provenance, feature decisions, confusion matrix, per-class results and known leakage limitations before reporting metrics.</p>
+  </section>;
+}
+
+function formatMetric(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(4) : "—";
 }
 
 function OverviewPage({ overview, apiStatus }) {
@@ -388,7 +450,7 @@ function OverviewPage({ overview, apiStatus }) {
       <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" />
     </div>
     <div className="lower-grid">
-      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>Model inference execution</span><b>Not connected</b></div><div><span>SHAP explanations</span><b>Not connected</b></div><div><span>CSV file storage</span><b>Not connected</b></div></div></section>
+      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>Queued ML worker</span><b>Separate process</b></div><div><span>SHAP explanations</span><b>Worker-integrated</b></div><div><span>CSV file storage</span><b>Not connected</b></div></div></section>
       <section className="principle-panel"><div className="principle-top"><span className="principle-icon">✳</span><span>OUR PRINCIPLE</span></div><h3>Evidence first.<br />Explanations always.</h3><p>Model predictions are signals for investigation, not proof of malicious activity. Human review remains central to every decision.</p><div className="principle-rule" /><div className="principle-foot"><span>01</span> HUMAN-IN-THE-LOOP BY DESIGN</div></section>
     </div>
   </>;
