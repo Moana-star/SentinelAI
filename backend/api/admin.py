@@ -3,12 +3,20 @@ from django.contrib import admin
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
 
 
+class NoDeleteAdminMixin:
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(DatasetRecord)
-class DatasetRecordAdmin(admin.ModelAdmin):
+class DatasetRecordAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
     list_display = ("name", "source", "status", "row_count", "created_by", "created_at")
     list_filter = ("source", "status", "created_at")
     search_fields = ("name", "file_name", "sha256")
     readonly_fields = ("created_at", "updated_at", "sha256", "row_count", "feature_count", "target_column", "source_file", "validation_report")
+
+    def has_add_permission(self, request):
+        return False
 
     def save_model(self, request, obj, form, change):
         previous_status = None
@@ -27,21 +35,30 @@ class DatasetRecordAdmin(admin.ModelAdmin):
 
 
 @admin.register(DetectionRun)
-class DetectionRunAdmin(admin.ModelAdmin):
+class DetectionRunAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
     list_display = ("model_version", "dataset", "status", "rows_processed", "created_by")
     list_filter = ("status", "created_at")
     search_fields = ("model_version", "dataset__name")
 
 
 @admin.register(Alert)
-class AlertAdmin(admin.ModelAdmin):
+class AlertAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
     list_display = ("predicted_label", "severity", "status", "confidence", "created_at")
     list_filter = ("severity", "status", "created_at")
     search_fields = ("predicted_label", "detection_run__model_version")
 
 
 @admin.register(Investigation)
-class InvestigationAdmin(admin.ModelAdmin):
+class InvestigationAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
     list_display = ("alert", "status", "outcome", "assigned_to", "updated_at")
     list_filter = ("status", "outcome")
     search_fields = ("alert__predicted_label", "notes")
