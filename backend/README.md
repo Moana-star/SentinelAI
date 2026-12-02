@@ -97,14 +97,28 @@ This is an illustrative payload only. Replace the sample columns, benign label, 
 | GET | `/api/overview/` | Persisted dashboard counts |
 | GET | `/api/datasets/` | List registered datasets |
 | GET, PATCH | `/api/datasets/{id}/` | Read/update non-provenance metadata |
-| POST | `/api/datasets/upload/` | Privately store and stream-inspect a labelled CSV |
+| POST | `/api/datasets/upload/` | Privately store and stream-inspect a labelled CSV |\n| GET | `/api/datasets/{id}/download/` | Stream the original CSV to an authenticated Administrator or Security Analyst |
 | GET, POST | `/api/runs/` | List/queue configured research runs |
 | GET, PATCH | `/api/alerts/` | Review and update model-generated alert records |
 | GET, POST, PATCH | `/api/investigations/` | Create and update investigations |
 | GET | `/api/audit-events/` | Read audit history |
 | GET | `/api/health/` | Public service health check |
 
-Only datasets with an administrator-approved research review can be queued. Basic CSV validation is not research approval. The original CSV is preserved and private. The model artifact is also stored privately; never expose joblib artifacts through a public static/media URL and only load artifacts from trusted storage.
+Only datasets with an administrator-approved research review can be queued. Basic CSV validation is not research approval. The original CSV is preserved in private storage. The download endpoint streams it only to authenticated Administrator and Security Analyst roles, with private/no-store cache headers and attachment content disposition. Research Evaluators and anonymous users cannot download source files. The API serializer exposes only the storage key, not a public URL. The model artifact is also stored privately; never expose joblib artifacts through a public static/media URL and only load artifacts from trusted storage.
+
+### Private object storage
+
+Local development uses a private filesystem directory. Production refuses to start unless `STORAGE_BACKEND=s3` is selected and a bucket name and region are configured. The implementation uses `django-storages` with its S3-compatible backend, supporting AWS S3 and compatible object stores when the correct endpoint and region are supplied.
+
+Configure these values in the API **and worker** environments:
+- `STORAGE_BACKEND=s3`
+- `AWS_STORAGE_BUCKET_NAME` and `AWS_S3_REGION_NAME`
+- `AWS_S3_ENDPOINT_URL` for non-AWS S3-compatible providers
+- Either both `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or a supported workload/instance IAM role.
+
+The bucket must have public access blocked, no public-read ACL or public website hosting, and a least-privilege service identity limited to the SentinelAI private object prefix. The application stores objects under `sentinelai-private/`, disables overwrite, uses private ACL defaults and signs any storage-generated URL for five minutes. Do not add a public bucket policy. Configure provider-side encryption, versioning, lifecycle/retention and backups according to the institution's approved data policy. Use HTTPS endpoints. The API and worker must share the same bucket and access policy.
+
+The code configures private storage; it does not create the bucket, IAM identity, bucket policy, encryption policy, backups or provider account. Those must be configured and verified in the hosting provider before production. Never put storage credentials in GitHub, frontend variables or this chat.
 
 ## Alert and explanation interpretation
 
@@ -135,4 +149,4 @@ Set environment variables in the hosting platform; never commit production secre
 
 The HTTPS proxy must correctly set `X-Forwarded-Proto` before Django trusts that header. Confirm this with the chosen host before enabling the redirect, otherwise a proxy misconfiguration can create redirect loops.
 
-The default `MEDIA_ROOT` is private local storage for development only. Production must provide durable private object storage shared by the web and worker processes; do not deploy uploads or model artifacts to an ephemeral application filesystem or expose them through public static/media URLs. The current repository does not yet configure a cloud object-storage provider, so this requirement must be completed and tested before production deployment. Vercel is intended for the frontend only; run Django and the worker on Python-compatible infrastructure.
+Production now requires the S3-compatible private storage backend described above. Local filesystem storage remains for development only. Vercel is intended for the frontend only; run Django and the worker on Python-compatible infrastructure.
