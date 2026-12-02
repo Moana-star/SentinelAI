@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.core.exceptions import ValidationError
 
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
 
@@ -22,6 +23,15 @@ class DatasetRecordAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
         previous_status = None
         if change:
             previous_status = DatasetRecord.objects.get(pk=obj.pk).status
+        if obj.status == DatasetRecord.Status.APPROVED:
+            if not obj.source_file or not obj.validation_report.get("basic_checks_passed"):
+                raise ValidationError(
+                    "A dataset needs a stored CSV and passed structural/label checks before research approval."
+                )
+            if not obj.notes.strip():
+                raise ValidationError(
+                    "Add the human feature/leakage review rationale to the dataset notes before approval."
+                )
         super().save_model(request, obj, form, change)
         if change and previous_status != obj.status:
             AuditEvent.objects.create(
