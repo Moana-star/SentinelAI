@@ -11,7 +11,7 @@ from rest_framework.response import Response
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
-from .permissions import IsAnalystOrAdmin, IsResearchRole, RESEARCH_GROUPS
+from .permissions import IsAnalystOrAdmin, IsResearchRole, has_workspace_access
 from .serializers import (
     AlertSerializer,
     AuditEventSerializer,
@@ -80,11 +80,7 @@ def session_login(request):
             {"detail": "Invalid username or password."},
             status=status.HTTP_401_UNAUTHORIZED,
         )
-    if not (
-        user.is_staff
-        or user.is_superuser
-        or user.groups.filter(name__in=RESEARCH_GROUPS).exists()
-    ):
+    if not has_workspace_access(user):
         return Response(
             {"detail": "Your account does not have a SentinelAI workspace role."},
             status=status.HTTP_403_FORBIDDEN,
