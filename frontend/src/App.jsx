@@ -301,7 +301,7 @@ function App() {
 
           {active === "Overview" && <OverviewPage overview={overview} apiStatus={apiStatus} />}
           {active === "Datasets" && <section className="content-panel">
-            <div className="panel-heading"><div><h3>Dataset registry</h3><p>Upload a labelled CSV for private storage, structural inspection and provenance recording.</p></div></div>
+            <div className="panel-heading"><div><h3>Dataset registry</h3><p>Upload a labelled CSV for private storage, structural inspection and provenance recording. An administrator must approve the feature/leakage review before it can be used in a run.</p></div></div>
             {!isResearchEvaluator && <form className="workflow-form" onSubmit={submitDataset}>
               <label>Dataset name<input required value={datasetForm.name} onChange={(e) => setDatasetForm({ ...datasetForm, name: e.target.value })} placeholder="CICIDS2017 selected flows" /></label>
               <label>Source<select value={datasetForm.source} onChange={(e) => setDatasetForm({ ...datasetForm, source: e.target.value })}><option>CICIDS2017</option><option>UNSW-NB15</option><option>Other</option></select></label>
@@ -313,7 +313,7 @@ function App() {
             </form>}
             <DataTable columns={[
               { key: "name", label: "Dataset" }, { key: "source", label: "Source" },
-              { key: "file_name", label: "File name" }, { key: "row_count", label: "Rows" }, { key: "feature_count", label: "Features" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status}</span> },
+              { key: "file_name", label: "File name" }, { key: "row_count", label: "Rows" }, { key: "feature_count", label: "Features" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status === "validated" ? "basic checks passed" : r.status === "approved" ? "research approved" : r.status}</span> },
               { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
             ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Upload a labelled CSV file when you have one. The inspector will report its schema, labels and checksum." />
           </section>}
