@@ -261,6 +261,7 @@ function App() {
   if (!user) return <LoginScreen onLogin={setUser} />;
 
   const isResearchEvaluator = user.roles?.includes("Research Evaluator") && !user.roles?.some((role) => ["Administrator", "Security Analyst"].includes(role)) && !user.is_staff;
+  const visibleNavigation = isResearchEvaluator ? navigation.filter((item) => ["Overview", "Audit trail", "Model evaluation"].includes(item.label)) : navigation;
   const pageTitle = active === "Overview" ? "Security overview" : active;
 
   return (
@@ -272,7 +273,7 @@ function App() {
         </a>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="navigation" aria-label="Main navigation">
-          {navigation.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => { setActive(item.label); setError(""); setNotice(""); }} type="button">
+          {visibleNavigation.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => { setActive(item.label); setError(""); setNotice(""); }} type="button">
             <span className="nav-icon">{item.icon}</span>{item.label}
           </button>)}
         </nav>
