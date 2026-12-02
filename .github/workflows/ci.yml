@@ -31,6 +31,17 @@ jobs:
       - name: Run Django system checks
         working-directory: backend
         run: python manage.py check
+      - name: Run Django production security checks
+        working-directory: backend
+        env:
+          DJANGO_DEBUG: "False"
+          DJANGO_SECRET_KEY: "ci-only-placeholder-secret-key-not-for-any-deployment-use-1234567890"
+          DJANGO_ALLOWED_HOSTS: "sentinelai.example"
+          DJANGO_SECURE_SSL_REDIRECT: "True"
+          DJANGO_SECURE_HSTS_SECONDS: "31536000"
+          DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: "True"
+          DJANGO_SECURE_HSTS_PRELOAD: "True"
+        run: python manage.py check --deploy
       - name: Run backend tests
         working-directory: backend
         run: python manage.py test
