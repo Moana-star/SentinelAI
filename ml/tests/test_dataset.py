@@ -29,6 +29,7 @@ def test_inspection_counts_rows_labels_and_missing_values(tmp_path):
     assert report["class_distribution"] == {"BENIGN": 2, "DoS": 2}
     assert report["missing_values"]["Flow Duration"] == 1
     assert report["ready_for_training"] is True
+    assert report["feature_schema_audit"]["review_required"] is False
 
 
 def test_missing_target_column_is_rejected(tmp_path):
