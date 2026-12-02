@@ -1,6 +1,6 @@
 # SentinelAI Project Status
 
-Last updated: initial repository foundation.
+Last updated: 2 December 2026.
 
 ## Completed
 
@@ -12,24 +12,35 @@ Last updated: initial repository foundation.
 - Django REST Framework project scaffold created.
 - Public API health endpoint and initial Django test authored.
 - React/Vite dashboard shell created with responsive layout and honest empty states.
-- CI workflow authored for Django checks/tests and frontend production build.
+- CI workflow covers Django checks/tests, React production build, and ML data validation tests.
+- Chunked CSV dataset inspector implemented.
+- Dataset checks cover missing labels, blank labels, duplicate headers, class distribution, missing feature values, and numeric infinite values.
+- Unit tests added for dataset inspection and validation.
+
+## Verified in GitHub Actions
+
+- Django system checks passed.
+- Django backend tests passed.
+- React production build passed.
+- ML validation job has been added; its latest run is still being checked.
 
 ## Not yet completed or verified
 
-- No dataset has been downloaded, inspected, or approved for the experiment.
+- No benchmark dataset has been downloaded, inspected, or approved for the actual research experiment.
 - No ML model has been trained; no detection metrics are available.
 - No authenticated analyst workflows or database models have been implemented.
 - No file-upload or batch-detection endpoint exists yet.
 - No SHAP integration exists yet.
-- No local or CI test run has been confirmed in this project status.
+- No measured inference or memory benchmark has been produced.
 - No deployment has been configured.
 
 ## Next implementation milestones
 
-1. Execute CI and correct any build/test failures.
-2. Add dataset schema inspection and safe CSV validation.
-3. Implement reproducible data splitting and baseline ML experiments.
-4. Add model registry/version metadata and prediction service.
-5. Implement database-backed dataset runs, alerts, investigations, and audit trail.
-6. Integrate per-event explainability and measured resource benchmarks.
-7. Complete independent dataset evaluation and final research reporting.
+1. Confirm the complete CI run, including ML unit tests.
+2. Inspect the exact CICIDS2017 CSV file(s) selected for the research.
+3. Implement documented label handling and leakage-aware train/validation/test splitting.
+4. Build baseline ML experiments and validation-only model selection.
+5. Add false-alert analysis and resource benchmarks.
+6. Implement database-backed dataset runs, alerts, investigations, and audit trail.
+7. Integrate per-event explainability and independent dataset evaluation.
+8. Complete the final research report and technical defence.
