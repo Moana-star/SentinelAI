@@ -115,12 +115,12 @@ class SentinelWorkflowAPITests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("research approval", str(response.data).lower())
 
-    def test_analyst_can_create_alert_and_investigation(self):
+    def test_alerts_are_not_manually_created_and_analysts_can_open_investigations(self):
         dataset_id = self.create_dataset()
         run = DetectionRun.objects.create(
             dataset_id=dataset_id, model_version="baseline-rf-v1", created_by=self.user
         )
-        alert_response = self.client.post(
+        blocked_alert = self.client.post(
             "/api/alerts/",
             {
                 "detection_run": str(run.pk),
@@ -128,12 +128,18 @@ class SentinelWorkflowAPITests(APITestCase):
                 "predicted_label": "DoS",
                 "severity": "high",
                 "confidence": "0.970000",
-                "explanation": {"method": "pending"},
             },
             format="json",
         )
-        self.assertEqual(alert_response.status_code, 201, alert_response.data)
-        alert_id = alert_response.data["id"]
+        self.assertEqual(blocked_alert.status_code, 405)
+        alert = Alert.objects.create(
+            detection_run=run,
+            record_reference=17,
+            predicted_label="DoS",
+            severity="high",
+            confidence="0.970000",
+        )
+        alert_id = str(alert.pk)
         investigation_response = self.client.post(
             "/api/investigations/",
             {"alert": alert_id, "notes": "Initial analyst review."},
