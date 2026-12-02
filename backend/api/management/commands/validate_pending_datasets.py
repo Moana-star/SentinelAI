@@ -42,7 +42,7 @@ def _claim_dataset(dataset_id: str | None = None) -> DatasetRecord | None:
     with transaction.atomic():
         query = DatasetRecord.objects.filter(
             status=DatasetRecord.Status.PENDING,
-            validation_report__validation_state="pending",
+            validation_report__validation_state__in=["pending", "failed"],
             source_file__startswith="sentinelai/pending/",
         ).order_by("created_at")
         if dataset_id:
@@ -77,7 +77,6 @@ def _validate_dataset(dataset: DatasetRecord) -> dict:
 
         with csv_path.open("rb") as raw:
             uploaded = File(raw, name=dataset.file_name)
-            uploaded.size = actual_size
             report = inspect_uploaded_csv(
                 uploaded, target_column=dataset.target_column
             )
