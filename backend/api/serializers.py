@@ -5,6 +5,7 @@ from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigatio
 
 class DatasetRecordSerializer(serializers.ModelSerializer):
     created_by = serializers.ReadOnlyField(source="created_by.username")
+    source_file = serializers.CharField(source="source_file.name", read_only=True)
 
     def validate_sha256(self, value):
         value = value.strip().lower()
@@ -20,7 +21,7 @@ class DatasetRecordSerializer(serializers.ModelSerializer):
     class Meta:
         model = DatasetRecord
         fields = "__all__"
-        read_only_fields = ("id", "created_by", "created_at", "updated_at", "status")
+        read_only_fields = ("id", "created_by", "created_at", "updated_at", "status", "source_file", "validation_report")
 
 
 class DetectionRunSerializer(serializers.ModelSerializer):
