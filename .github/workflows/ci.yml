@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, production-readiness, private-storage-hardening]
   pull_request:
-    branches: [main]
+    branches: [main, production-readiness]
 
 permissions:
   contents: read
