@@ -35,13 +35,13 @@ The local API URL is `http://localhost:8000/api`. Keep the browser and API hostn
 
 - Authenticated session login/logout with CSRF token handling.
 - Database-backed overview counts.
-- Dataset metadata registration and listing.
+- Private labelled-CSV upload, structural inspection and dataset registry.
 - Detection-run queue records.
 - Alert listing and analyst status updates.
 - Investigation creation and status/outcome updates.
 - Read-only audit history.
 
-CSV upload, actual model execution, SHAP explanations and measured model evaluation are not connected yet. The interface labels these boundaries rather than showing invented results.
+Actual model execution, SHAP explanations and measured model evaluation are not connected yet. The interface labels these boundaries rather than showing invented results. The upload inspector checks structure and target labels; it does not establish feature quality or leakage-free research data.
 
 ## Build
 
