@@ -37,6 +37,10 @@ Last updated: 2 December 2026.
 - Synthetic unit tests cover worker execution, model artifact persistence, checksum validation and explained-alert creation using a mocked SHAP explainer. Synthetic test results are software verification, not research findings.
 - CICIDS2017 and UNSW-NB15 source guidance documented. The current tabular-flow design does not require downloading PCAP captures.
 
+
+- Dataset-specific leakage diagnostics added: repeated full records and feature vectors, cross-split feature-duplicate groups, optional group-identifier overlap and timestamp parsing/range/order checks. The standalone CLI emits a JSON report without modifying source data and warns that it loads the CSV into memory.
+- Synthetic tests cover duplicate vectors spanning splits, repeated group identifiers, temporal range ordering, invalid split coverage and JSON serialisation. These are software tests only; no real benchmark CSV has been audited.
+
 ## Verified in GitHub Actions
 
 - Security-hardening workflow run 34 passed all three jobs, including Django production security checks: https://github.com/Moana-star/SentinelAI/actions/runs/46895107259
