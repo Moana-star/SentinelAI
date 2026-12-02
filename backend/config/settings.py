@@ -29,13 +29,17 @@ elif _secret_key == "local-development-only-not-for-production" and not DEBUG:
 
 SECRET_KEY = _secret_key
 
+_allowed_hosts_value = os.getenv(
+    "DJANGO_ALLOWED_HOSTS",
+    "localhost,127.0.0.1,testserver" if DEBUG else "",
+).strip()
 ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
-    if host.strip()
+    host.strip() for host in _allowed_hosts_value.split(",") if host.strip()
 ]
 if not DEBUG and not ALLOWED_HOSTS:
-    raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must contain production hostnames.")
+    raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must explicitly list production hostnames.")
+if not DEBUG and any(host == "*" or host in {"localhost", "127.0.0.1", "testserver"} for host in ALLOWED_HOSTS):
+    raise ImproperlyConfigured("Production DJANGO_ALLOWED_HOSTS must not contain wildcard or local development hosts.")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -129,7 +133,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
-    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS", "http://localhost:5173" if DEBUG else ""
+    ).split(",")
     if origin.strip()
 ]
 CORS_ALLOW_CREDENTIALS = True
@@ -139,9 +145,11 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 if not DEBUG and not CORS_ALLOWED_ORIGINS:
-    raise ImproperlyConfigured("CORS_ALLOWED_ORIGINS must list the exact production frontend origin.")
+    raise ImproperlyConfigured("CORS_ALLOWED_ORIGINS must explicitly list the exact production frontend origin.")
 if not DEBUG and not CSRF_TRUSTED_ORIGINS:
-    raise ImproperlyConfigured("CSRF_TRUSTED_ORIGINS must list the exact production frontend origin.")
+    raise ImproperlyConfigured("CSRF_TRUSTED_ORIGINS must explicitly list the exact production frontend origin.")
+if not DEBUG and any("*" in origin or "localhost" in origin for origin in CORS_ALLOWED_ORIGINS + CSRF_TRUSTED_ORIGINS):
+    raise ImproperlyConfigured("Production CORS and CSRF origins must be exact public HTTPS origins, not wildcard or localhost values.")
 
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
