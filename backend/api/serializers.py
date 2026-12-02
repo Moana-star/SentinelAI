@@ -15,6 +15,7 @@ class DatasetRecordSerializer(serializers.ModelSerializer):
 
 
 class DetectionRunSerializer(serializers.ModelSerializer):
+    configuration = serializers.JSONField(required=True)
     created_by = serializers.ReadOnlyField(source="created_by.username")
     artifact_file = serializers.CharField(source="artifact_file.name", read_only=True)
 
