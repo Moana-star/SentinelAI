@@ -18,24 +18,22 @@ from api.models import AuditEvent, DatasetRecord
 
 def _download_private_blob(pathname: str, destination: Path) -> int:
     """Stream a private Blob object to disk without buffering it in process memory."""
-    from vercel.blob import AsyncBlobClient
+    from vercel import blob
 
     async def transfer() -> int:
-        client = AsyncBlobClient()
-        result = await client.get(pathname, access="private")
-        if result is None or result.status_code != 200 or result.stream is None:
-            raise RuntimeError("Private dataset Blob could not be retrieved.")
         written = 0
-        with destination.open("wb") as output:
-            async for chunk in result.stream:
-                written += len(chunk)
-                if written > settings.MAX_DATASET_FILE_BYTES:
-                    raise ValueError("Dataset exceeds the configured validation size limit.")
-                output.write(chunk)
+        async with blob.stream_blob(pathname, access="private") as download:
+            if download.metadata.status_code != 200:
+                raise RuntimeError("Private dataset Blob could not be retrieved.")
+            with destination.open("wb") as output:
+                async for chunk in download:
+                    written += len(chunk)
+                    if written > settings.MAX_DATASET_FILE_BYTES:
+                        raise ValueError("Dataset exceeds the configured validation size limit.")
+                    output.write(chunk)
         return written
 
     return asyncio.run(transfer())
-
 
 def _claim_dataset(dataset_id: str | None = None) -> DatasetRecord | None:
     """Claim one pending direct upload using a database transaction."""
