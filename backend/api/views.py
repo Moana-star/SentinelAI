@@ -39,6 +39,7 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
     serializer_class = DatasetRecordSerializer
     permission_classes = [IsAnalystOrAdmin]
     queryset = DatasetRecord.objects.select_related("created_by").all()
+    http_method_names = ["get", "post", "patch", "head", "options"]
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
@@ -73,6 +74,7 @@ class AlertViewSet(viewsets.ModelViewSet):
     serializer_class = AlertSerializer
     permission_classes = [IsAnalystOrAdmin]
     queryset = Alert.objects.select_related("detection_run", "detection_run__dataset").all()
+    http_method_names = ["get", "post", "patch", "head", "options"]
 
     def perform_create(self, serializer):
         instance = serializer.save()
@@ -99,6 +101,7 @@ class InvestigationViewSet(viewsets.ModelViewSet):
     serializer_class = InvestigationSerializer
     permission_classes = [IsAnalystOrAdmin]
     queryset = Investigation.objects.select_related("alert", "assigned_to").all()
+    http_method_names = ["get", "post", "patch", "head", "options"]
 
     def perform_create(self, serializer):
         instance = serializer.save()
