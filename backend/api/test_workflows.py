@@ -17,46 +17,36 @@ class SentinelWorkflowAPITests(APITestCase):
         self.client.force_authenticate(user=self.user)
 
     def create_dataset(self):
+        dataset = DatasetRecord.objects.create(
+            name="CICIDS2017 sample",
+            source="CICIDS2017",
+            file_name="sample.csv",
+            target_column="Label",
+            created_by=self.user,
+        )
+        return str(dataset.pk)
+
+    def test_analyst_can_update_dataset_and_event_is_audited(self):
+        dataset_id = self.create_dataset()
+        response = self.client.patch(
+            f"/api/datasets/{dataset_id}/", {"notes": "Reviewed provenance."}, format="json"
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        dataset = DatasetRecord.objects.get(pk=dataset_id)
+        self.assertEqual(dataset.notes, "Reviewed provenance.")
+        event = AuditEvent.objects.get(
+            entity_id=str(dataset.pk), action=AuditEvent.Action.UPDATE
+        )
+        self.assertEqual(event.actor, self.user)
+
+    def test_dataset_metadata_cannot_be_created_without_validated_csv_upload(self):
         response = self.client.post(
             "/api/datasets/",
-            {
-                "name": "CICIDS2017 sample",
-                "source": "CICIDS2017",
-                "file_name": "sample.csv",
-                "sha256": "a" * 64,
-                "row_count": 1200,
-                "feature_count": 78,
-                "target_column": "Label",
-            },
+            {"name": "unverified", "file_name": "made-up.csv", "sha256": "f" * 64},
             format="json",
         )
-        self.assertEqual(response.status_code, 201, response.data)
-        return response.data["id"]
-
-    def test_analyst_can_register_dataset_and_event_is_audited(self):
-        dataset_id = self.create_dataset()
-        dataset = DatasetRecord.objects.get(pk=dataset_id)
-        self.assertEqual(dataset.created_by, self.user)
-        event = AuditEvent.objects.get(entity_id=str(dataset.pk))
-        self.assertEqual(event.actor, self.user)
-        self.assertEqual(event.action, AuditEvent.Action.CREATE)
-
-    def test_dataset_provenance_fields_are_validated_and_status_is_server_controlled(self):
-        invalid_hash = self.client.post(
-            "/api/datasets/",
-            {"name": "bad", "file_name": "bad.csv", "sha256": "not-a-hash"},
-            format="json",
-        )
-        self.assertEqual(invalid_hash.status_code, 400)
-        path_name = self.client.post(
-            "/api/datasets/",
-            {"name": "bad path", "file_name": "../bad.csv"},
-            format="json",
-        )
-        self.assertEqual(path_name.status_code, 400)
-        dataset_id = self.create_dataset()
-        dataset = DatasetRecord.objects.get(pk=dataset_id)
-        self.assertEqual(dataset.status, DatasetRecord.Status.PENDING)
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(DatasetRecord.objects.count(), 0)
 
     def test_analyst_can_upload_and_register_a_structurally_valid_csv(self):
         uploaded = SimpleUploadedFile(
@@ -80,6 +70,9 @@ class SentinelWorkflowAPITests(APITestCase):
         self.assertEqual(dataset.row_count, 2)
         self.assertEqual(dataset.validation_report["class_distribution"], {"BENIGN": 1, "DoS": 1})
         self.assertTrue(dataset.source_file.storage.exists(dataset.source_file.name))
+        event = AuditEvent.objects.get(entity_id=str(dataset.pk))
+        self.assertEqual(event.action, AuditEvent.Action.CREATE)
+        self.assertEqual(event.metadata["sha256"], dataset.sha256)
         dataset.source_file.delete(save=False)
 
     def test_dataset_records_cannot_be_deleted_through_api(self):
