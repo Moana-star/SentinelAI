@@ -251,7 +251,7 @@ function App() {
   if (!authReady) return <main className="auth-screen"><div className="auth-loading">Connecting to SentinelAI securely…</div></main>;
   if (!user) return <LoginScreen onLogin={setUser} />;
 
-  const isResearchEvaluator = user.roles?.includes("Research Evaluator") && !user.is_staff;
+  const isResearchEvaluator = user.roles?.includes("Research Evaluator") && !user.roles?.some((role) => ["Administrator", "Security Analyst"].includes(role)) && !user.is_staff;
   const pageTitle = active === "Overview" ? "Security overview" : active;
 
   return (
@@ -347,7 +347,7 @@ function App() {
           </section>}
 
           {active === "Audit trail" && <section className="content-panel">
-            <div className="panel-heading"><div><h3>Immutable audit history</h3><p>System-generated events are read-only in the API and Django admin.</p></div></div>
+            <div className="panel-heading"><div><h3>Read-only audit history</h3><p>System-generated events cannot be edited through the API or Django admin.</p></div></div>
             <DataTable columns={[
               { key: "created_at", label: "Timestamp", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "actor_username", label: "Actor" }, { key: "action", label: "Action" },
