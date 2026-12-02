@@ -171,13 +171,6 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(dataset).data, status=status.HTTP_201_CREATED)
 
-    def perform_create(self, serializer):
-        instance = serializer.save(created_by=self.request.user)
-        record_audit(
-            self.request, action=AuditEvent.Action.CREATE, instance=instance,
-            summary=f"Registered dataset: {instance.name}",
-        )
-
     def perform_update(self, serializer):
         instance = serializer.save()
         record_audit(
