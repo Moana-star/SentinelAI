@@ -356,7 +356,7 @@ function App() {
             <div className="panel-heading"><div><h3>Threat alert queue</h3><p>Predictions are investigation signals, not proof of malicious activity.</p></div></div>
             <DataTable columns={[
               { key: "predicted_label", label: "Predicted label" }, { key: "severity", label: "Severity", render: (r) => <span className={`severity-pill ${r.severity}`}>{r.severity}</span> },
-              { key: "confidence", label: "Confidence" }, { key: "status", label: "Status" },
+              { key: "confidence", label: "Attack score (uncalibrated)" }, { key: "status", label: "Status" },
               { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "actions", label: "Review", render: (r) => <select aria-label={`Update alert ${r.id}`} value={r.status} disabled={busy} onChange={(e) => updateAlert(r, e.target.value)}><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select> },
             ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified detection process produces them." />
@@ -444,13 +444,13 @@ function OverviewPage({ overview, apiStatus }) {
     </div>
     <div className="section-title-row"><div><h3>Operational records</h3><p>Persisted workflow counts from the Django API.</p></div><span className="section-note">DATABASE SUMMARY</span></div>
     <div className="status-grid">
-      <MetricCard label="DATASETS" value={overview?.datasets ?? "—"} detail={`${overview?.validated_datasets ?? 0} basic checks passed · {overview?.approved_datasets ?? 0} research approved`} tone="blue" />
+      <MetricCard label="DATASETS" value={overview?.datasets ?? "—"} detail={`${overview?.validated_datasets ?? 0} basic checks passed · ${overview?.approved_datasets ?? 0} research approved`} tone="blue" />
       <MetricCard label="DETECTION RUNS" value={overview?.detection_runs ?? "—"} detail={`${overview?.active_runs ?? 0} queued or running`} tone="violet" />
       <MetricCard label="OPEN ALERTS" value={overview?.open_alerts ?? "—"} detail={`${overview?.critical_alerts ?? 0} critical unresolved`} tone="amber" />
       <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" />
     </div>
     <div className="lower-grid">
-      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>Queued ML worker</span><b>Separate process</b></div><div><span>SHAP explanations</span><b>Worker-integrated</b></div><div><span>CSV file storage</span><b>Not connected</b></div></div></section>
+      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>Queued ML worker</span><b>Separate process</b></div><div><span>SHAP explanations</span><b>Worker-integrated</b></div><div><span>CSV file storage</span><b>Private storage configured</b></div></div></section>
       <section className="principle-panel"><div className="principle-top"><span className="principle-icon">✳</span><span>OUR PRINCIPLE</span></div><h3>Evidence first.<br />Explanations always.</h3><p>Model predictions are signals for investigation, not proof of malicious activity. Human review remains central to every decision.</p><div className="principle-rule" /><div className="principle-foot"><span>01</span> HUMAN-IN-THE-LOOP BY DESIGN</div></section>
     </div>
   </>;
