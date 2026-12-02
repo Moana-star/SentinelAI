@@ -75,6 +75,14 @@ def _severity_for_score(score: float) -> str:
     return Alert.Severity.LOW
 
 
+def _sha256_stored_file(field_file) -> str:
+    digest = hashlib.sha256()
+    with field_file.open("rb") as stored:
+        for chunk in iter(lambda: stored.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _copy_private_dataset(dataset: DatasetRecord, destination: Path) -> None:
     if not dataset.source_file:
         raise ValueError("The approved dataset has no stored CSV file.")
@@ -245,6 +253,10 @@ def process_detection_run(run: DetectionRun) -> dict:
             run.artifact_file.save(
                 f"sentinelai-{run.pk}.joblib", File(artifact), save=False
             )
+        expected_artifact_checksum = experiment["summary"]["artifacts"]["model_sha256"]
+        stored_artifact_checksum = _sha256_stored_file(run.artifact_file)
+        if stored_artifact_checksum != expected_artifact_checksum:
+            raise ValueError("Stored model artifact checksum verification failed.")
 
         with transaction.atomic():
             Alert.objects.bulk_create(alerts)
@@ -253,7 +265,7 @@ def process_detection_run(run: DetectionRun) -> dict:
                 "experiment": run_manifest,
                 "artifact": {
                     "storage_name": run.artifact_file.name,
-                    "sha256": experiment["summary"]["artifacts"]["model_sha256"],
+                    "sha256": stored_artifact_checksum,
                     "serialization": "joblib; load only trusted model artifacts",
                 },
                 "alert_count": len(alerts),
