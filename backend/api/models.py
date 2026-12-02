@@ -23,6 +23,8 @@ class DatasetRecord(TimestampedModel):
     name = models.CharField(max_length=160)
     source = models.CharField(max_length=80, default="CICIDS2017")
     file_name = models.CharField(max_length=255)
+    source_file = models.FileField(upload_to="sentinelai/datasets/%Y/%m/", blank=True)
+    validation_report = models.JSONField(default=dict, blank=True)
     sha256 = models.CharField(max_length=64, blank=True)
     row_count = models.PositiveBigIntegerField(null=True, blank=True)
     feature_count = models.PositiveIntegerField(null=True, blank=True)
