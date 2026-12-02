@@ -8,6 +8,8 @@ split is evaluated only for the selected candidate.
 from __future__ import annotations
 
 from time import perf_counter
+
+import psutil
 from typing import Any
 
 import numpy as np
@@ -135,7 +137,7 @@ def _build_candidates(random_state: int, n_estimators: int) -> dict[str, Any]:
             n_estimators=n_estimators,
             class_weight="balanced_subsample",
             random_state=random_state,
-            n_jobs=-1,
+            n_jobs=1,
             min_samples_leaf=2,
         ),
     }
@@ -297,18 +299,26 @@ def run_baseline_experiment(
 
     candidates = _build_candidates(random_state, n_estimators)
     validation_results: dict[str, Any] = {}
-    fitted_models: dict[str, Any] = {}
+    process = psutil.Process()
+    selected_name: str | None = None
+    selected_model = None
+    best_validation_f1 = -1.0
 
-    for name, estimator in candidates.items():
+    # Keep only the current best pipeline in memory instead of retaining all
+    # candidate estimators simultaneously. Sorted names provide stable tie-breaks.
+    for name in sorted(candidates):
+        estimator = candidates[name]
         pipeline = Pipeline(
             steps=[
                 ("preprocessing", _build_preprocessor(X_train)),
                 ("classifier", estimator),
             ]
         )
+        fit_rss_before = process.memory_info().rss
         fit_started = perf_counter()
         pipeline.fit(X_train, y_train)
         fit_seconds = perf_counter() - fit_started
+        fit_rss_after = process.memory_info().rss
 
         prediction_started = perf_counter()
         validation_probabilities = pipeline.predict_proba(X_validation)
@@ -320,19 +330,25 @@ def run_baseline_experiment(
             y_validation, validation_predictions, classes, benign_label
         )
         metrics["fit_seconds"] = float(fit_seconds)
+        metrics["fit_rows_per_second"] = float(len(X_train) / fit_seconds) if fit_seconds else None
+        metrics["fit_rss_before_bytes"] = int(fit_rss_before)
+        metrics["fit_rss_after_bytes"] = int(fit_rss_after)
+        metrics["fit_rss_delta_bytes"] = int(fit_rss_after - fit_rss_before)
         metrics["prediction_seconds"] = float(prediction_seconds)
         metrics["prediction_seconds_per_row"] = float(
             prediction_seconds / len(X_validation)
         )
+        metrics["validation_rows_per_second"] = float(len(X_validation) / prediction_seconds) if prediction_seconds else None
+        metrics["validation_rss_after_bytes"] = int(process.memory_info().rss)
         validation_results[name] = metrics
-        fitted_models[name] = pipeline
+        candidate_f1 = metrics["f1_macro"]
+        if candidate_f1 > best_validation_f1:
+            selected_name = name
+            selected_model = pipeline
+            best_validation_f1 = candidate_f1
 
-    # Deterministic tie-breaking: candidate names are sorted alphabetically.
-    selected_name = sorted(
-        validation_results,
-        key=lambda name: (-validation_results[name]["f1_macro"], name),
-    )[0]
-    selected_model = fitted_models[selected_name]
+    if selected_model is None or selected_name is None:
+        raise DatasetValidationError("No baseline model candidate completed validation.")
 
     # Choose an operational binary alert threshold using validation rows only.
     validation_started = perf_counter()
@@ -347,9 +363,11 @@ def run_baseline_experiment(
     validation_threshold_seconds = perf_counter() - validation_started
 
     # The final test data is touched only after candidate and threshold selection.
+    test_rss_before = process.memory_info().rss
     test_started = perf_counter()
     test_probabilities = selected_model.predict_proba(X_test)
     test_prediction_seconds = perf_counter() - test_started
+    test_rss_after = process.memory_info().rss
     model_classes = selected_model.named_steps["classifier"].classes_
     test_predictions = model_classes[np.argmax(test_probabilities, axis=1)]
     test_results = _metrics(y_test, test_predictions, classes, benign_label)
@@ -361,6 +379,12 @@ def run_baseline_experiment(
     test_results["prediction_seconds_per_row"] = float(
         test_prediction_seconds / len(X_test)
     )
+    test_results["prediction_rows_per_second"] = float(
+        len(X_test) / test_prediction_seconds
+    ) if test_prediction_seconds else None
+    test_results["inference_rss_before_bytes"] = int(test_rss_before)
+    test_results["inference_rss_after_bytes"] = int(test_rss_after)
+    test_results["inference_rss_delta_bytes"] = int(test_rss_after - test_rss_before)
 
     summary = {
         "experiment": "sentinelai_baseline_v1",
@@ -368,6 +392,7 @@ def run_baseline_experiment(
         "selected_model": selected_name,
         "random_state": int(random_state),
         "n_estimators": int(n_estimators),
+        "random_forest_n_jobs": 1,
         "threshold_selection": {
             "method": "maximum validation attack recall subject to a benign false-positive-rate cap",
             "max_benign_fpr": float(max_benign_fpr),
@@ -382,6 +407,11 @@ def run_baseline_experiment(
         },
         "validation_results": validation_results,
         "final_test_results": test_results,
+        "resource_measurement": {
+            "method": "process RSS snapshots before and after fit/inference; not a sampled peak-memory measurement",
+            "current_process_rss_after_test_bytes": int(process.memory_info().rss),
+            "note": "Single-run timings and RSS deltas are hardware- and load-dependent. Use repeated controlled runs and report medians/IQR before making resource-efficiency claims.",
+        },
         "limitations": [
             "No dataset-specific duplicate, capture-group or temporal leakage audit is performed here.",
             "Excluded identifier and target-proxy columns must be reviewed for the selected dataset.",

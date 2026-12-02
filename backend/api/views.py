@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from django.conf import settings
+from django.http import FileResponse
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -11,7 +12,7 @@ from rest_framework.response import Response
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
-from .permissions import IsAnalystOrAdmin, IsResearchRole, RESEARCH_GROUPS
+from .permissions import IsAnalystOrAdmin, IsResearchRole, has_workspace_access
 from .serializers import (
     AlertSerializer,
     AuditEventSerializer,
@@ -80,11 +81,7 @@ def session_login(request):
             {"detail": "Invalid username or password."},
             status=status.HTTP_401_UNAUTHORIZED,
         )
-    if not (
-        user.is_staff
-        or user.is_superuser
-        or user.groups.filter(name__in=RESEARCH_GROUPS).exists()
-    ):
+    if not has_workspace_access(user):
         return Response(
             {"detail": "Your account does not have a SentinelAI workspace role."},
             status=status.HTTP_403_FORBIDDEN,
@@ -170,6 +167,25 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
             },
         )
         return Response(self.get_serializer(dataset).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"], url_path="download", url_name="download")
+    def download_source(self, request, pk=None):
+        """Stream the original CSV only to authenticated analyst/admin roles."""
+        dataset = self.get_object()
+        if not dataset.source_file:
+            return Response(
+                {"detail": "This dataset has no stored source file."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        response = FileResponse(
+            dataset.source_file.open("rb"),
+            as_attachment=True,
+            filename=dataset.file_name,
+            content_type="text/csv",
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
     def perform_update(self, serializer):
         instance = serializer.save()

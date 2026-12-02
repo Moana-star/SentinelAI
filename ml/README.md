@@ -66,11 +66,21 @@ The runner:
 - creates a reproducible 70/15/15 stratified row split;
 - fits preprocessing on training rows only, selects models and tunes the alert threshold on validation rows, and evaluates the selected model once on the final test split;
 - saves a versioned `.joblib` model and a JSON run manifest under `research/artifacts/` by default;
-- records source provenance, original-file SHA-256, feature decisions, split seed/counts, selected model, metrics, timings and model-artifact checksum.
+- records source provenance, original-file SHA-256, feature decisions, split seed/counts, selected model, per-class metrics, false-alert rates, fit/inference timings, throughput, process RSS snapshots, execution environment and model-artifact checksum.
 
 The original CSV is never modified. The full CSV is loaded into memory for training after inspection; ensure the machine has sufficient RAM. No rows are silently sampled. Keep generated artifacts private and out of Git. Only load joblib files from trusted sources because deserialisation can execute code.
 
-## 5. Research safeguards and interpretation
+## 5. Repeated-seed sensitivity analysis
+
+After a first single-seed run, use the multi-seed runner to measure how much results vary across independently seeded row-stratified splits:
+
+```powershell
+python ml/scripts/run_seed_sweep.py "C:\path\to\your\flows.csv" --target Label --benign-label BENIGN --decisions "C:\path\to\feature-decisions.json" --dataset-name CICIDS2017 --dataset-version "Record the actual archive/version" --source-url "https://www.unb.ca/cic/datasets/ids-2017.html" --licence "Record the actual applicable terms" --download-date YYYY-MM-DD --seeds 42,43,44,45,46
+```
+
+Replace every provenance field with verified details for the actual file. The runner requires at least five distinct seeds and writes each replicate's model/manifest plus a median, quartile and IQR summary. It is a random-row split sensitivity analysis, not proof of capture/session or temporal independence. It performs five full experiment runs, so check available RAM, disk space and expected runtime before running it on a large CSV.
+
+## 6. Research safeguards and interpretation
 
 - Keep the downloaded source dataset unchanged.
 - Record source, version, licence, download date, checksum and selected filename.
@@ -82,10 +92,10 @@ The original CSV is never modified. The full CSV is loaded into memory for train
 - Use the final test set only for the final evaluation.
 - Do not publish metrics until they have been produced by recorded experiments and leakage risks have been reviewed.
 
-The experiment uses synthetic data in unit tests only. No benchmark result is claimed until the pipeline has been run against a documented real dataset. Timing from a local experiment is not a controlled deployment benchmark. The alert threshold is selected using validation data and is not probability-calibrated. The false-positive-rate cap is a research setting: justify it in the methodology, report achieved validation and test false-alert rates, and do not change it after inspecting test results.
+The experiment uses synthetic data in unit tests only. No benchmark result is claimed until the pipeline has been run against a documented real dataset. Timing and process-RSS snapshots from a local experiment are not controlled deployment benchmarks. The runner records fit/inference throughput and before/after process RSS snapshots; these are not sampled peak-memory measurements. Random Forest uses one worker by default, and only the current best candidate pipeline is retained during model selection to limit CPU and memory pressure. For a defensible resource-efficiency claim, repeat experiments under a controlled load across at least five documented seeds, report median and interquartile range, and compare models on the same hardware and data split. The alert threshold is selected using validation data and is not probability-calibrated. The false-positive-rate cap is a research setting: justify it in the methodology, report achieved validation and test false-alert rates, and do not change it after inspecting test results.
 
 
-## 6. SHAP explanations in the application worker
+## 7. SHAP explanations in the application worker
 
 SHAP is an optional dependency because it is larger than the core inspection and training stack. Install it in the same Python environment used by Django:
 
@@ -103,7 +113,7 @@ python manage.py process_detection_runs --max-runs 1
 
 Use `python manage.py process_detection_runs --watch --poll-interval 5` to keep a separate worker polling until it is interrupted. SHAP contributions describe model behaviour; they are not causal evidence. Correlated features, one-hot encoding and background selection can affect attributions. The score stored on an alert is `1 - P(benign)`, is not probability-calibrated, and must not be presented as certainty.
 
-## 7. Dataset-specific leakage audit
+## 8. Dataset-specific leakage audit
 
 Run the descriptive audit before relying on a row-stratified split:
 

@@ -8,7 +8,11 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import sys
 import tempfile
+
+import psutil
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -211,6 +215,13 @@ def run_recorded_experiment(
         record = {
             "run_id": run_id,
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
+            "execution_environment": {
+                "python_version": sys.version.split()[0],
+                "platform": platform.platform(),
+                "logical_cpu_count": psutil.cpu_count(logical=True),
+                "system_memory_total_bytes": int(psutil.virtual_memory().total),
+                "process_rss_at_manifest_bytes": int(psutil.Process().memory_info().rss),
+            },
             "dataset_provenance": {
                 **provenance_record,
                 "selected_file": source_path.name,

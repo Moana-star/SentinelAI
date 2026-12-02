@@ -57,8 +57,9 @@ The exact dataset versions, source URLs, licences, selected files, feature schem
 - Precision-recall AUC where appropriate.
 - Confusion matrix.
 - False alerts per 10,000 benign records.
-- Inference latency and throughput.
-- Peak or measured memory use, with hardware and measurement method stated.
+- Training time, inference latency and throughput (records/second).
+- Process resident-set-size (RSS) snapshots during fitting and inference, with hardware and measurement method stated. These snapshots are not peak-memory measurements.
+- Repeated-run variability: at least five documented random seeds on the same hardware, reporting median and interquartile range for timing and resource metrics.
 
 Accuracy alone is insufficient, particularly where classes are imbalanced.
 
@@ -72,6 +73,8 @@ Accuracy alone is insufficient, particularly where classes are imbalanced.
 - Prefer time-aware or capture-aware splitting where dataset structure permits; document when it does not.
 - Keep an independent dataset evaluation separate from model selection.
 - Record random seeds, package versions, hardware, and configuration.
+- Repeat model comparisons across at least five seeds; keep the final test set untouched by model selection and report median/interquartile range for resource measures.
+- Treat process RSS snapshots and one-off timings as descriptive diagnostics, not proof of peak memory or deployment efficiency.
 
 ## 8. Explainability
 

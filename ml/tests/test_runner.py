@@ -111,6 +111,13 @@ def test_recorded_runner_saves_model_and_provenance_without_mutating_source(tmp_
         "logistic_regression", "decision_tree", "random_forest"
     }
     assert saved["research_status"] == "experiment_recorded_not_independently_audited"
+    assert saved["execution_environment"]["python_version"]
+    assert saved["execution_environment"]["logical_cpu_count"] >= 1
+    resource = saved["experiment"]["resource_measurement"]
+    assert resource["current_process_rss_after_test_bytes"] > 0
+    selected = saved["experiment"]["selected_model"]
+    assert saved["experiment"]["validation_results"][selected]["fit_rss_after_bytes"] > 0
+    assert saved["experiment"]["final_test_results"]["prediction_rows_per_second"] > 0
 
 
 def PathName(value):
