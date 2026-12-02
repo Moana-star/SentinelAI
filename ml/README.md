@@ -102,3 +102,21 @@ python manage.py process_detection_runs --max-runs 1
 ```
 
 Use `python manage.py process_detection_runs --watch --poll-interval 5` to keep a separate worker polling until it is interrupted. SHAP contributions describe model behaviour; they are not causal evidence. Correlated features, one-hot encoding and background selection can affect attributions. The score stored on an alert is `1 - P(benign)`, is not probability-calibrated, and must not be presented as certainty.
+
+## 7. Dataset-specific leakage audit
+
+Run the descriptive audit before relying on a row-stratified split:
+
+```powershell
+python ml/scripts/audit_dataset.py "C:\path\to\your\flows.csv" --target Label --output research/experiment_logs/leakage-audit.json
+```
+
+If the dataset documentation identifies capture/session/group identifiers or a timestamp, pass the exact column names:
+
+```powershell
+python ml/scripts/audit_dataset.py "C:\path\to\your\flows.csv" --target Label --group-columns "Capture ID,Session ID" --timestamp-column Timestamp --output research/experiment_logs/leakage-audit.json
+```
+
+Use only columns present in the selected file. The CLI loads the complete CSV into memory, so check available RAM first. It reports repeated full records and feature vectors, optional group overlap and timestamp parsing/ranges. It does not create a split or infer that a column is a valid group identifier.
+
+The function audit_dataset_leakage(data, target_column=..., split=..., group_columns=..., timestamp_column=...) can compare a proposed positional train/validation/test split. It reports identical feature vectors and specified group identifiers spanning splits, plus whether timestamp ranges are strictly ordered train → validation → test. A clean report is not proof that leakage is absent. Review feature semantics, capture construction, duplicate-flow definitions and the research question before choosing a row, group or temporal protocol. Do not automatically change the split method.
