@@ -15,15 +15,30 @@ SentinelAI is initially a research prototype for analysing public, labelled netw
 
 ## Application security
 
-- Use Django's password hashing and secure session/authentication controls.
-- Enforce authorization on every protected API endpoint.
-- Validate all input on the server.
-- Apply upload limits and rate limiting.
-- Use environment variables for secrets and database credentials.
-- Configure production DEBUG=False, HTTPS, secure cookies, allowed hosts, and restrictive CORS.
-- Avoid returning stack traces, secrets, or sensitive data in API errors.
-- Restrict database network access and maintain backups.
-- Log important security events without logging credentials or unnecessary sensitive payloads.
+Implemented in the current Django foundation:
+- Production configuration defaults to DEBUG=False.
+- Production startup requires an explicit DJANGO_SECRET_KEY and fails closed if it is missing.
+- ALLOWED_HOSTS, CORS_ALLOWED_ORIGINS, and CSRF_TRUSTED_ORIGINS are configurable by environment.
+- Session and CSRF cookies are marked secure when DEBUG=False.
+- Content-type sniffing is disabled, framing is denied, and a same-origin referrer policy is configured.
+- API anonymous and authenticated-user throttling defaults are configured.
+- Upload request size is capped through Django's upload settings.
+- CI runs Django's deployment security checks with production-like environment settings.
+
+Still required before production:
+- Implement real authentication, account lifecycle, and role-based authorization for analyst workflows.
+- Add endpoint-specific permissions and audit logging for every sensitive operation.
+- Validate uploaded file content and schema at the API boundary; enforce upload count, extension, and retention rules.
+- Configure the actual production hostnames, CORS/CSRF origins, HTTPS proxy behaviour, HSTS, and secrets in the hosting platform.
+- Use a managed PostgreSQL database, restrict its network access, and test backups and restoration.
+- Review dependency vulnerabilities, error handling, logging, rate limits, and operational monitoring.
+- Complete security testing against the deployed application.
+
+Development notes:
+- The root .env.example is for local development only. Never commit a real .env file or use its placeholder secret in production.
+- Enable DJANGO_SECURE_SSL_REDIRECT only after the hosting platform's HTTPS proxy headers are verified.
+- Enable HSTS only after HTTPS is stable and all required subdomains are HTTPS-capable.
+- Do not store uploaded benchmark files or model artefacts in an ephemeral application filesystem.
 
 ## ML safety and interpretation
 
