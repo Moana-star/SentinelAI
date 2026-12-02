@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.files import File
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from api.dataset_validation import DatasetUploadError, inspect_uploaded_csv
@@ -35,14 +36,22 @@ def _download_private_blob(pathname: str, destination: Path) -> int:
 
     return asyncio.run(transfer())
 
-def _claim_dataset(dataset_id: str | None = None) -> DatasetRecord | None:
+def _claim_dataset(
+    dataset_id: str | None = None, *, stale_before: str
+) -> DatasetRecord | None:
     """Claim one pending direct upload using a database transaction."""
     with transaction.atomic():
+        retryable_state = (
+            Q(validation_report__validation_state__in=["pending", "failed"])
+            | Q(
+                validation_report__validation_state="processing",
+                validation_report__validation_started_at__lt=stale_before,
+            )
+        )
         query = DatasetRecord.objects.filter(
             status=DatasetRecord.Status.PENDING,
-            validation_report__validation_state__in=["pending", "failed"],
             source_file__startswith="sentinelai/pending/",
-        ).order_by("created_at")
+        ).filter(retryable_state).order_by("created_at")
         if dataset_id:
             query = query.filter(pk=dataset_id)
         if connection.features.has_select_for_update_skip_locked:
@@ -93,6 +102,10 @@ class Command(BaseCommand):
             "--max-datasets", type=int, default=1,
             help="Maximum datasets to claim in one-shot mode (1-100).",
         )
+        parser.add_argument(
+            "--stale-after-minutes", type=int, default=30,
+            help="Reclaim interrupted processing claims older than this many minutes (5-1440).",
+        )
 
     def handle(self, *args, **options):
         dataset_id = options["dataset_id"]
@@ -104,10 +117,16 @@ class Command(BaseCommand):
         maximum = options["max_datasets"]
         if not 1 <= maximum <= 100:
             raise CommandError("--max-datasets must be between 1 and 100.")
+        stale_minutes = options["stale_after_minutes"]
+        if not 5 <= stale_minutes <= 1440:
+            raise CommandError("--stale-after-minutes must be between 5 and 1440.")
+        stale_before = (
+            timezone.now() - timezone.timedelta(minutes=stale_minutes)
+        ).isoformat()
 
         processed = failures = 0
         while processed < maximum:
-            dataset = _claim_dataset(dataset_id)
+            dataset = _claim_dataset(dataset_id, stale_before=stale_before)
             if dataset is None:
                 break
             self.stdout.write(f"Validating dataset {dataset.pk}: {dataset.name}")
