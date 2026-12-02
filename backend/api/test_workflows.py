@@ -114,28 +114,99 @@ class SentinelWorkflowAPITests(APITestCase):
         self.assertEqual(response.status_code, 405)
         self.assertTrue(DatasetRecord.objects.filter(pk=dataset_id).exists())
 
+    def valid_run_configuration(self):
+        return {
+            "benign_label": "BENIGN",
+            "feature_decisions": {},
+            "provenance": {
+                "dataset_version": "test-v1",
+                "source_url": "https://example.org/dataset",
+                "licence": "Synthetic test fixture",
+                "download_date": "2026-12-02",
+            },
+        }
+
     def test_analyst_can_queue_detection_run_but_cannot_set_completion_state(self):
         dataset_id = self.create_dataset()
-        DatasetRecord.objects.filter(pk=dataset_id).update(status=DatasetRecord.Status.APPROVED)
+        dataset = DatasetRecord.objects.get(pk=dataset_id)
+        dataset.source_file = SimpleUploadedFile(
+            "sample.csv", b"Flow Duration,Label\\n10,BENIGN\\n20,DoS\\n",
+            content_type="text/csv",
+        )
+        dataset.status = DatasetRecord.Status.APPROVED
+        dataset.save()
         response = self.client.post(
             "/api/runs/",
-            {"dataset": dataset_id, "model_version": "baseline-rf-v1", "status": "completed"},
+            {
+                "dataset": dataset_id,
+                "model_version": "sentinelai-baseline-v1",
+                "configuration": self.valid_run_configuration(),
+                "status": "completed",
+            },
             format="json",
         )
         self.assertEqual(response.status_code, 201, response.data)
         run = DetectionRun.objects.get(pk=response.data["id"])
         self.assertEqual(run.status, DetectionRun.Status.QUEUED)
         self.assertEqual(run.created_by, self.user)
+        self.assertEqual(run.configuration["benign_label"], "BENIGN")
+        dataset.source_file.delete(save=False)
 
     def test_detection_run_is_rejected_until_dataset_is_research_approved(self):
         dataset_id = self.create_dataset()
         response = self.client.post(
             "/api/runs/",
-            {"dataset": dataset_id, "model_version": "baseline-rf-v1"},
+            {
+                "dataset": dataset_id,
+                "model_version": "sentinelai-baseline-v1",
+                "configuration": self.valid_run_configuration(),
+            },
             format="json",
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("research approval", str(response.data).lower())
+
+    def test_detection_run_requires_explicit_validated_configuration(self):
+        dataset_id = self.create_dataset()
+        dataset = DatasetRecord.objects.get(pk=dataset_id)
+        dataset.source_file = SimpleUploadedFile(
+            "sample.csv", b"Flow Duration,Label\\n10,BENIGN\\n20,DoS\\n",
+            content_type="text/csv",
+        )
+        dataset.status = DatasetRecord.Status.APPROVED
+        dataset.save()
+        response = self.client.post(
+            "/api/runs/",
+            {"dataset": dataset_id, "model_version": "sentinelai-baseline-v1"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("configuration", str(response.data).lower())
+        dataset.source_file.delete(save=False)
+
+    def test_detection_run_rejects_invalid_dataset_provenance(self):
+        dataset_id = self.create_dataset()
+        dataset = DatasetRecord.objects.get(pk=dataset_id)
+        dataset.source_file = SimpleUploadedFile(
+            "sample.csv", b"Flow Duration,Label\\n10,BENIGN\\n20,DoS\\n",
+            content_type="text/csv",
+        )
+        dataset.status = DatasetRecord.Status.APPROVED
+        dataset.save()
+        configuration = self.valid_run_configuration()
+        configuration["provenance"]["download_date"] = "not-a-date"
+        response = self.client.post(
+            "/api/runs/",
+            {
+                "dataset": dataset_id,
+                "model_version": "sentinelai-baseline-v1",
+                "configuration": configuration,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("download_date", str(response.data))
+        dataset.source_file.delete(save=False)
 
     def test_alerts_are_not_manually_created_and_analysts_can_open_investigations(self):
         dataset_id = self.create_dataset()
