@@ -52,7 +52,7 @@ Last updated: 2 December 2026.
 - No real-dataset model has been trained; no intrusion-detection performance metrics or research findings are available.
 - The current splitter is row-stratified; duplicate-flow, capture-group and time-based leakage checks remain dataset-specific work.
 - Dataset upload inspection is structural only. Numeric cleaning, feature semantics, duplicate analysis, target-proxy review and human research approval remain outstanding; the application now requires that approval before queuing a run.
-- The real SHAP library path is optional and is not exercised by the CI worker test, which mocks the explainer. A real-data SHAP smoke test remains outstanding.
+- The backend worker integration test uses a mocked SHAP explainer for deterministic workflow testing; separate ML integration tests exercise the real optional SHAP library on synthetic binary and multiclass sklearn pipelines. A real-benchmark SHAP smoke test remains outstanding.
 - The worker processes held-out rows from a labelled benchmark; it is not a live packet/flow ingestion service and has no online inference endpoint.
 - Controlled memory, latency and throughput benchmarks have not been produced.
 - Independent-dataset evaluation has not been run.
