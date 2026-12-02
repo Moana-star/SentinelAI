@@ -42,7 +42,8 @@ All workflow endpoints except health, CSRF initialisation, session status and lo
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/api/overview/` | Persisted dashboard counts |
-| GET, POST | `/api/datasets/` | List/register dataset metadata |
+| GET | `/api/datasets/` | List registered datasets |
+| GET, PATCH | `/api/datasets/{id}/` | Read/update non-provenance metadata |
 | POST | `/api/datasets/upload/` | Privately store and stream-inspect a labelled CSV (50 MB default limit) |
 | GET, POST | `/api/runs/` | List/queue detection-run records |
 | GET, POST, PATCH | `/api/alerts/` | Review and update alert records |
