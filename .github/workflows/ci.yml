@@ -13,6 +13,10 @@ jobs:
   backend-tests:
     name: Django API tests
     runs-on: ubuntu-latest
+    env:
+      DJANGO_DEBUG: "True"
+      DJANGO_SECRET_KEY: "ci-only-not-a-production-secret"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,testserver"
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
