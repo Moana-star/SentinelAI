@@ -189,6 +189,72 @@ def _metrics(
     }
 
 
+def _binary_alert_metrics(
+    y_true: pd.Series,
+    attack_scores: np.ndarray,
+    threshold: float,
+    benign_label: str,
+) -> dict[str, Any]:
+    actual_attack = y_true.astype(str).to_numpy() != benign_label
+    predicted_attack = np.asarray(attack_scores) >= threshold
+    benign_mask = ~actual_attack
+    benign_count = int(benign_mask.sum())
+    false_alerts = int(np.sum(predicted_attack & benign_mask))
+    true_positives = int(np.sum(predicted_attack & actual_attack))
+    attack_count = int(actual_attack.sum())
+    precision = true_positives / int(predicted_attack.sum()) if predicted_attack.any() else 0.0
+    recall = true_positives / attack_count if attack_count else 0.0
+    f1 = (2 * precision * recall / (precision + recall)) if precision + recall else 0.0
+    fpr = false_alerts / benign_count if benign_count else None
+    return {
+        "threshold": float(threshold),
+        "attack_precision": float(precision),
+        "attack_recall": float(recall),
+        "attack_f1": float(f1),
+        "benign_rows": benign_count,
+        "false_alerts_on_benign": false_alerts,
+        "benign_false_positive_rate": float(fpr) if fpr is not None else None,
+        "false_alerts_per_10000_benign": (
+            float(false_alerts / benign_count * 10000) if benign_count else None
+        ),
+    }
+
+
+def _select_validation_threshold(
+    y_true: pd.Series,
+    probabilities: np.ndarray,
+    model_classes: np.ndarray,
+    benign_label: str,
+    max_benign_fpr: float,
+) -> tuple[float, dict[str, Any]]:
+    if not 0.0 <= max_benign_fpr <= 1.0:
+        raise DatasetValidationError("max_benign_fpr must be between 0 and 1.")
+
+    class_names = np.asarray(model_classes).astype(str)
+    benign_positions = np.flatnonzero(class_names == benign_label)
+    if len(benign_positions) != 1:
+        raise DatasetValidationError("The fitted model does not expose the requested benign class.")
+
+    attack_scores = 1.0 - probabilities[:, int(benign_positions[0])]
+    # Include a no-alert threshold so a requested FPR cap is always attainable.
+    candidates = np.concatenate(
+        ([np.nextafter(float(np.max(attack_scores)), np.inf)], np.unique(attack_scores))
+    )
+    feasible = []
+    for threshold in candidates:
+        metrics = _binary_alert_metrics(y_true, attack_scores, float(threshold), benign_label)
+        fpr = metrics["benign_false_positive_rate"]
+        if fpr is not None and fpr <= max_benign_fpr:
+            feasible.append((metrics["attack_recall"], metrics["attack_precision"], -float(threshold), float(threshold), metrics))
+
+    if not feasible:
+        raise DatasetValidationError("Could not find a validation threshold within the requested false-positive-rate limit.")
+
+    # Maximise attack recall under the false-alert constraint; deterministic tie-breaks.
+    best = max(feasible, key=lambda item: (item[0], item[1], item[2]))
+    return best[3], best[4]
+
+
 def run_baseline_experiment(
     features: pd.DataFrame,
     labels: Any,
@@ -198,6 +264,7 @@ def run_baseline_experiment(
     excluded_columns: tuple[str, ...] = (),
     random_state: int = 42,
     n_estimators: int = 150,
+    max_benign_fpr: float = 0.01,
 ) -> dict[str, Any]:
     """Fit baseline candidates, select on validation macro-F1, test once.
 
@@ -244,7 +311,9 @@ def run_baseline_experiment(
         fit_seconds = perf_counter() - fit_started
 
         prediction_started = perf_counter()
-        validation_predictions = pipeline.predict(X_validation)
+        validation_probabilities = pipeline.predict_proba(X_validation)
+        model_classes = pipeline.named_steps["classifier"].classes_
+        validation_predictions = model_classes[np.argmax(validation_probabilities, axis=1)]
         prediction_seconds = perf_counter() - prediction_started
 
         metrics = _metrics(
@@ -265,11 +334,29 @@ def run_baseline_experiment(
     )[0]
     selected_model = fitted_models[selected_name]
 
-    # The final test data is touched only after validation-based selection.
+    # Choose an operational binary alert threshold using validation rows only.
+    validation_started = perf_counter()
+    selected_validation_probabilities = selected_model.predict_proba(X_validation)
+    validation_threshold, validation_alert_metrics = _select_validation_threshold(
+        y_validation,
+        selected_validation_probabilities,
+        selected_model.named_steps["classifier"].classes_,
+        benign_label,
+        max_benign_fpr,
+    )
+    validation_threshold_seconds = perf_counter() - validation_started
+
+    # The final test data is touched only after candidate and threshold selection.
     test_started = perf_counter()
-    test_predictions = selected_model.predict(X_test)
+    test_probabilities = selected_model.predict_proba(X_test)
     test_prediction_seconds = perf_counter() - test_started
+    model_classes = selected_model.named_steps["classifier"].classes_
+    test_predictions = model_classes[np.argmax(test_probabilities, axis=1)]
     test_results = _metrics(y_test, test_predictions, classes, benign_label)
+    test_attack_scores = 1.0 - test_probabilities[:, int(np.flatnonzero(np.asarray(model_classes).astype(str) == benign_label)[0])]
+    test_results["binary_alert_metrics"] = _binary_alert_metrics(
+        y_test, test_attack_scores, validation_threshold, benign_label
+    )
     test_results["prediction_seconds"] = float(test_prediction_seconds)
     test_results["prediction_seconds_per_row"] = float(
         test_prediction_seconds / len(X_test)
@@ -281,6 +368,13 @@ def run_baseline_experiment(
         "selected_model": selected_name,
         "random_state": int(random_state),
         "n_estimators": int(n_estimators),
+        "threshold_selection": {
+            "method": "maximum validation attack recall subject to a benign false-positive-rate cap",
+            "max_benign_fpr": float(max_benign_fpr),
+            "selected_threshold": float(validation_threshold),
+            "validation_metrics": validation_alert_metrics,
+            "validation_threshold_selection_seconds": float(validation_threshold_seconds),
+        },
         "feature_columns": selected.columns.tolist(),
         "excluded_columns": list(excluded_columns),
         "split_row_counts": {
@@ -294,7 +388,8 @@ def run_baseline_experiment(
             "Preprocessing is fitted within each training-only pipeline.",
             "Validation macro-F1 selects the candidate; the test split is not used for selection.",
             "Timing is measured on this run and is not a controlled deployment benchmark.",
-            "No probability calibration or threshold tuning is performed in this baseline.",
+            "The binary alert threshold is selected on validation data only and is not probability-calibrated.",
+            "The requested benign false-positive-rate cap is a research setting and must be justified and reported.",
         ],
     }
 
