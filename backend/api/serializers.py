@@ -1,3 +1,4 @@
+from datetime import date
 from rest_framework import serializers
 
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
@@ -15,13 +16,92 @@ class DatasetRecordSerializer(serializers.ModelSerializer):
 
 class DetectionRunSerializer(serializers.ModelSerializer):
     created_by = serializers.ReadOnlyField(source="created_by.username")
+    artifact_file = serializers.CharField(source="artifact_file.name", read_only=True)
 
     def validate_dataset(self, dataset):
         if dataset.status != DatasetRecord.Status.APPROVED:
             raise serializers.ValidationError(
                 "The dataset must pass basic CSV checks and receive research approval before a run can be queued."
             )
+        if not dataset.source_file:
+            raise serializers.ValidationError("The approved dataset has no stored source CSV.")
         return dataset
+
+    def validate_model_version(self, value):
+        value = value.strip()
+        if value != "sentinelai-baseline-v1":
+            raise serializers.ValidationError(
+                "Only the supported sentinelai-baseline-v1 experiment runner can be queued."
+            )
+        return value
+
+    def validate_configuration(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Configuration must be a JSON object.")
+        required = {"benign_label", "feature_decisions", "provenance"}
+        missing = sorted(required - set(value))
+        unexpected = sorted(set(value) - required - {
+            "random_state", "n_estimators", "max_benign_fpr"
+        })
+        if missing or unexpected:
+            messages = []
+            if missing:
+                messages.append("Missing: " + ", ".join(missing))
+            if unexpected:
+                messages.append("Unsupported: " + ", ".join(unexpected))
+            raise serializers.ValidationError("; ".join(messages))
+
+        benign_label = value.get("benign_label")
+        if not isinstance(benign_label, str) or not benign_label.strip():
+            raise serializers.ValidationError("benign_label must be a non-empty string.")
+
+        decisions = value.get("feature_decisions")
+        if not isinstance(decisions, dict):
+            raise serializers.ValidationError("feature_decisions must be a JSON object keyed by exact CSV column names.")
+        for column, entry in decisions.items():
+            if not isinstance(column, str) or not isinstance(entry, dict):
+                raise serializers.ValidationError("Each feature decision must be an object keyed by a column name.")
+            if entry.get("decision") not in {"keep", "exclude"}:
+                raise serializers.ValidationError(f"Feature '{column}' must have decision 'keep' or 'exclude'.")
+            if not isinstance(entry.get("reason"), str) or not entry["reason"].strip():
+                raise serializers.ValidationError(f"Feature '{column}' requires a non-empty research rationale.")
+
+        provenance = value.get("provenance")
+        if not isinstance(provenance, dict):
+            raise serializers.ValidationError("provenance must be a JSON object.")
+        provenance_required = {"dataset_version", "source_url", "licence", "download_date"}
+        if provenance_required - set(provenance):
+            raise serializers.ValidationError(
+                "Provenance requires dataset_version, source_url, licence and download_date."
+            )
+        for key in provenance_required:
+            if not isinstance(provenance[key], str) or not provenance[key].strip():
+                raise serializers.ValidationError(f"Provenance field '{key}' must be a non-empty string.")
+        if not provenance["source_url"].startswith(("https://", "http://")):
+            raise serializers.ValidationError("provenance.source_url must be an http or https URL.")
+        try:
+            date.fromisoformat(provenance["download_date"])
+        except ValueError as exc:
+            raise serializers.ValidationError("provenance.download_date must use YYYY-MM-DD.") from exc
+
+        random_state = value.get("random_state", 42)
+        if isinstance(random_state, bool) or not isinstance(random_state, int) or not 0 <= random_state <= 2**32 - 1:
+            raise serializers.ValidationError("random_state must be an integer between 0 and 4294967295.")
+        n_estimators = value.get("n_estimators", 150)
+        if isinstance(n_estimators, bool) or not isinstance(n_estimators, int) or not 10 <= n_estimators <= 1000:
+            raise serializers.ValidationError("n_estimators must be an integer between 10 and 1000.")
+        max_fpr = value.get("max_benign_fpr", 0.01)
+        if isinstance(max_fpr, bool) or not isinstance(max_fpr, (int, float)) or not 0 <= max_fpr <= 1:
+            raise serializers.ValidationError("max_benign_fpr must be a number between 0 and 1.")
+
+        return {
+            "benign_label": benign_label.strip(),
+            "feature_decisions": decisions,
+            "provenance": {key: str(provenance[key]).strip() for key in provenance_required},
+            "random_state": random_state,
+            "n_estimators": n_estimators,
+            "max_benign_fpr": float(max_fpr),
+        }
 
     class Meta:
         model = DetectionRun
@@ -29,6 +109,7 @@ class DetectionRunSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id", "created_by", "created_at", "updated_at", "status",
             "started_at", "completed_at", "rows_processed", "summary",
+            "artifact_file",
         )
 
 
