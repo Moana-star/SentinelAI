@@ -1,0 +1,49 @@
+from rest_framework import serializers
+
+from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
+
+
+class DatasetRecordSerializer(serializers.ModelSerializer):
+    created_by = serializers.ReadOnlyField(source="created_by.username")
+
+    class Meta:
+        model = DatasetRecord
+        fields = "__all__"
+        read_only_fields = ("id", "created_by", "created_at", "updated_at")
+
+
+class DetectionRunSerializer(serializers.ModelSerializer):
+    created_by = serializers.ReadOnlyField(source="created_by.username")
+
+    class Meta:
+        model = DetectionRun
+        fields = "__all__"
+        read_only_fields = (
+            "id", "created_by", "created_at", "updated_at",
+            "started_at", "completed_at", "rows_processed", "summary",
+        )
+
+
+class AlertSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Alert
+        fields = "__all__"
+        read_only_fields = ("id", "created_at", "updated_at")
+
+
+class InvestigationSerializer(serializers.ModelSerializer):
+    assigned_to_username = serializers.ReadOnlyField(source="assigned_to.username")
+
+    class Meta:
+        model = Investigation
+        fields = "__all__"
+        read_only_fields = ("id", "assigned_to_username", "created_at", "updated_at")
+
+
+class AuditEventSerializer(serializers.ModelSerializer):
+    actor_username = serializers.ReadOnlyField(source="actor.username")
+
+    class Meta:
+        model = AuditEvent
+        fields = "__all__"
+        read_only_fields = "__all__"
