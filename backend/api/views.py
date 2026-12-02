@@ -14,6 +14,16 @@ from .serializers import (
 )
 
 
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+def health_check(request):
+    return Response({
+        "status": "ok",
+        "service": "SentinelAI API",
+        "message": "API is running. Detection execution is not connected yet.",
+    })
+
+
 def record_audit(request, *, action, instance, summary, metadata=None):
     AuditEvent.objects.create(
         actor=request.user,
