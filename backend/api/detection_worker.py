@@ -311,11 +311,16 @@ def fail_detection_run(run: DetectionRun, error: Exception) -> None:
         run.artifact_file.delete(save=False)
     run.status = DetectionRun.Status.FAILED
     run.completed_at = timezone.now()
+    safe_message = (
+        str(error)[:500]
+        if isinstance(error, ValueError)
+        else "The worker encountered an unexpected processing error. Check private worker logs."
+    )
     run.summary = {
         "worker": {
             "state": "failed",
             "error_type": type(error).__name__,
-            "message": str(error)[:500],
+            "message": safe_message,
         }
     }
     run.save(update_fields=[
