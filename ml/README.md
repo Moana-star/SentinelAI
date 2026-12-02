@@ -66,7 +66,7 @@ The runner:
 - creates a reproducible 70/15/15 stratified row split;
 - fits preprocessing on training rows only, selects models and tunes the alert threshold on validation rows, and evaluates the selected model once on the final test split;
 - saves a versioned `.joblib` model and a JSON run manifest under `research/artifacts/` by default;
-- records source provenance, original-file SHA-256, feature decisions, split seed/counts, selected model, metrics, timings and model-artifact checksum.
+- records source provenance, original-file SHA-256, feature decisions, split seed/counts, selected model, per-class metrics, false-alert rates, fit/inference timings, throughput, process RSS snapshots, execution environment and model-artifact checksum.
 
 The original CSV is never modified. The full CSV is loaded into memory for training after inspection; ensure the machine has sufficient RAM. No rows are silently sampled. Keep generated artifacts private and out of Git. Only load joblib files from trusted sources because deserialisation can execute code.
 
@@ -82,7 +82,7 @@ The original CSV is never modified. The full CSV is loaded into memory for train
 - Use the final test set only for the final evaluation.
 - Do not publish metrics until they have been produced by recorded experiments and leakage risks have been reviewed.
 
-The experiment uses synthetic data in unit tests only. No benchmark result is claimed until the pipeline has been run against a documented real dataset. Timing from a local experiment is not a controlled deployment benchmark. The alert threshold is selected using validation data and is not probability-calibrated. The false-positive-rate cap is a research setting: justify it in the methodology, report achieved validation and test false-alert rates, and do not change it after inspecting test results.
+The experiment uses synthetic data in unit tests only. No benchmark result is claimed until the pipeline has been run against a documented real dataset. Timing and process-RSS snapshots from a local experiment are not controlled deployment benchmarks. The runner records fit/inference throughput and before/after process RSS snapshots; these are not sampled peak-memory measurements. For a defensible resource-efficiency claim, repeat experiments under a controlled load across at least five documented seeds, report median and interquartile range, and compare models on the same hardware and data split. The alert threshold is selected using validation data and is not probability-calibrated. The false-positive-rate cap is a research setting: justify it in the methodology, report achieved validation and test false-alert rates, and do not change it after inspecting test results.
 
 
 ## 6. SHAP explanations in the application worker
