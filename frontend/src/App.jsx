@@ -348,7 +348,7 @@ function App() {
             <DataTable columns={[
               { key: "model_version", label: "Model version" }, { key: "dataset", label: "Dataset", render: (r) => datasets.find((d) => d.id === r.dataset)?.name || String(r.dataset).slice(0, 8) },
               { key: "status", label: "Status", render: (r) => <span className="state-pill">{r.status}</span> },
-              { key: "rows_processed", label: "Held-out rows" }, { key: "alert_count", label: "Alerts", render: (r) => r.summary?.alert_count ?? "—" }, { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "rows_processed", label: "Held-out rows" }, { key: "alert_count", label: "Alerts", render: (r) => r.summary?.alert_count ?? "—" }, { key: "worker_detail", label: "Worker detail", render: (r) => r.summary?.worker?.message || (r.status === "completed" ? "Completed" : r.status === "queued" ? "Waiting for worker" : r.status === "running" ? "Processing" : "—") }, { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
             ]} rows={runs} emptyTitle="No detection runs" emptyDetail="A queued record will appear here after an analyst requests a run." />
           </section>}
 
