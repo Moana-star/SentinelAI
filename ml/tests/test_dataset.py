@@ -111,8 +111,7 @@ def test_sha256_checksum_is_stable(tmp_path):
     dataset.write_bytes(b"duration,Label\n10,normal\n20,attack\n")
 
     assert calculate_sha256(dataset) == (
-        "6bd2e4c1b1c4b8a6a40f6a96d6c5f64c0b56d07e5c7d0f4e2c6d4a4c"
-        "0e9d9e1a"
+        "cb5d38db3656d84711022afc31e067aa0b01046127efb71ab7febb8d9d8ef125"
     )
 
 
