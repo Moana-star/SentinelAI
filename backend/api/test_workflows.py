@@ -61,7 +61,7 @@ class SentinelWorkflowAPITests(APITestCase):
     def test_analyst_can_upload_and_register_a_structurally_valid_csv(self):
         uploaded = SimpleUploadedFile(
             "tiny-benchmark.csv",
-            b"Flow Duration,Label\\n10,BENIGN\\n20,DoS\\n",
+            b"Flow Duration,Label\n10,BENIGN\n20,DoS\n",
             content_type="text/csv",
         )
         response = self.client.post(
