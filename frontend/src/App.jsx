@@ -321,9 +321,9 @@ function App() {
           {active === "Detection runs" && <section className="content-panel">
             <div className="panel-heading"><div><h3>Detection run queue</h3><p>Run records are persisted; execution is not connected to a trained model yet.</p></div></div>
             {!isResearchEvaluator && <form className="workflow-form compact-form" onSubmit={submitRun}>
-              <label>Dataset<select required value={runForm.dataset} onChange={(e) => setRunForm({ ...runForm, dataset: e.target.value })}><option value="">Select a dataset</option>{datasets.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.status}</option>)}</select></label>
+              <label>Dataset<select required value={runForm.dataset} onChange={(e) => setRunForm({ ...runForm, dataset: e.target.value })}><option value="">Select a dataset</option>{datasets.map((d) => <option key={d.id} value={d.id} disabled={d.status !== "approved"}>{d.name} · {d.status === "approved" ? "research approved" : d.status === "validated" ? "basic checks passed" : d.status}</option>)}</select></label>
               <label>Model version<input required value={runForm.model_version} onChange={(e) => setRunForm({ ...runForm, model_version: e.target.value })} /></label>
-              <button className="primary-button" disabled={busy || !datasets.length} type="submit">Queue run <span>→</span></button>
+              <button className="primary-button" disabled={busy || !datasets.some((d) => d.status === "approved")} type="submit">Queue run <span>→</span></button>
             </form>}
             <DataTable columns={[
               { key: "model_version", label: "Model version" }, { key: "dataset", label: "Dataset", render: (r) => datasets.find((d) => d.id === r.dataset)?.name || String(r.dataset).slice(0, 8) },
@@ -382,7 +382,7 @@ function OverviewPage({ overview, apiStatus }) {
     </div>
     <div className="section-title-row"><div><h3>Operational records</h3><p>Persisted workflow counts from the Django API.</p></div><span className="section-note">DATABASE SUMMARY</span></div>
     <div className="status-grid">
-      <MetricCard label="DATASETS" value={overview?.datasets ?? "—"} detail={`${overview?.validated_datasets ?? 0} validated records`} tone="blue" />
+      <MetricCard label="DATASETS" value={overview?.datasets ?? "—"} detail={`${overview?.validated_datasets ?? 0} basic checks passed · {overview?.approved_datasets ?? 0} research approved`} tone="blue" />
       <MetricCard label="DETECTION RUNS" value={overview?.detection_runs ?? "—"} detail={`${overview?.active_runs ?? 0} queued or running`} tone="violet" />
       <MetricCard label="OPEN ALERTS" value={overview?.open_alerts ?? "—"} detail={`${overview?.critical_alerts ?? 0} critical unresolved`} tone="amber" />
       <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" />
