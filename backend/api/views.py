@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from django.conf import settings
+from django.http import FileResponse
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -166,6 +167,25 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
             },
         )
         return Response(self.get_serializer(dataset).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"], url_path="download")
+    def download_source(self, request, pk=None):
+        """Stream the original CSV only to authenticated analyst/admin roles."""
+        dataset = self.get_object()
+        if not dataset.source_file:
+            return Response(
+                {"detail": "This dataset has no stored source file."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        response = FileResponse(
+            dataset.source_file.open("rb"),
+            as_attachment=True,
+            filename=dataset.file_name,
+            content_type="text/csv",
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
     def perform_update(self, serializer):
         instance = serializer.save()
