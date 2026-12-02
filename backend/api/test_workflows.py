@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.contrib import admin
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory
 from rest_framework.test import APIClient, APITestCase
@@ -78,6 +79,26 @@ class SentinelWorkflowAPITests(APITestCase):
         self.assertEqual(event.metadata["status"], "approved")
         self.assertEqual(event.actor, admin_user)
         dataset.source_file.delete(save=False)
+
+    def test_admin_cannot_approve_dataset_without_stored_csv(self):
+        admin_user = User.objects.create_superuser(
+            username="approval-admin", email="approval@example.test", password="test-password-123"
+        )
+        dataset_id = self.create_dataset()
+        dataset = DatasetRecord.objects.get(pk=dataset_id)
+        dataset.validation_report = {"basic_checks_passed": True}
+        dataset.notes = "Reviewed feature semantics and leakage risks."
+        dataset.status = DatasetRecord.Status.APPROVED
+        request = RequestFactory().post("/admin/api/datasetrecord/")
+        request.user = admin_user
+        with self.assertRaisesRegex(ValidationError, "stored CSV"):
+            DatasetRecordAdmin(DatasetRecord, admin.site).save_model(
+                request, dataset, form=None, change=True
+            )
+        self.assertEqual(
+            DatasetRecord.objects.get(pk=dataset_id).status,
+            DatasetRecord.Status.PENDING,
+        )
 
     def test_dataset_metadata_cannot_be_created_without_validated_csv_upload(self):
         response = self.client.post(
