@@ -181,6 +181,8 @@ class SentinelWorkflowAPITests(APITestCase):
     def test_session_login_requires_csrf_and_logout_clears_session(self):
         client = APIClient(enforce_csrf_checks=True)
         user = User.objects.create_user(username="session-user", password="correct-password")
+        analyst_group, _ = Group.objects.get_or_create(name="Security Analyst")
+        user.groups.add(analyst_group)
         csrf_response = client.get("/api/auth/csrf/")
         self.assertEqual(csrf_response.status_code, 200)
         token = csrf_response.data["csrfToken"]
