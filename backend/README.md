@@ -43,13 +43,14 @@ All workflow endpoints except health, CSRF initialisation, session status and lo
 |---|---|---|
 | GET | `/api/overview/` | Persisted dashboard counts |
 | GET, POST | `/api/datasets/` | List/register dataset metadata |
+| POST | `/api/datasets/upload/` | Privately store and stream-inspect a labelled CSV (50 MB default limit) |
 | GET, POST | `/api/runs/` | List/queue detection-run records |
 | GET, POST, PATCH | `/api/alerts/` | Review and update alert records |
 | GET, POST, PATCH | `/api/investigations/` | Create and update investigations |
 | GET | `/api/audit-events/` | Read audit history |
 | GET | `/api/health/` | Public service health check |
 
-Dataset registration stores metadata only; raw CSV upload and secure file storage are not yet implemented. Detection runs are queued records only; background execution and inference integration remain future work.
+CSV upload stores the original file under a private, non-served media directory and computes a SHA-256 checksum while streaming. The upload inspector checks UTF-8 CSV structure, duplicate/blank headers, target-column presence, malformed rows, missing target labels and class counts without loading the entire file into memory. A “validated” status means only that these basic structural/label checks passed; feature cleaning, duplicate-flow analysis, leakage review and research approval are still required. Detection runs are queued records only; background execution and inference integration remain future work.
 
 ## Tests and migration checks
 
