@@ -39,8 +39,8 @@ export default async function handler(req, res) {
     const result = await handleUpload({
       body: req.body,
       request: req,
-      onBeforeGenerateToken: async () => ({
-        access: "private",
+      onBeforeGenerateToken: async (pathname) => ({
+        pathname: `sentinelai/pending/${session.user_id}/${randomUUID()}.csv`,
         addRandomSuffix: true,
         allowedContentTypes: ["text/csv", "application/vnd.ms-excel", "application/octet-stream"],
         maximumSizeInBytes: 2 * 1024 * 1024 * 1024,
