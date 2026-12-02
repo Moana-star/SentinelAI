@@ -182,5 +182,5 @@ class PendingDatasetWorkerCommandTests(TestCase):
         self.assertTrue(report["basic_checks_passed"])
 
     def test_command_rejects_unbounded_batch_size(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(CommandError):
             call_command("validate_pending_datasets", max_datasets=101, verbosity=0)
