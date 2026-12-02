@@ -56,6 +56,10 @@ class AlertAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
     list_display = ("predicted_label", "severity", "status", "confidence", "created_at")
     list_filter = ("severity", "status", "created_at")
     search_fields = ("predicted_label", "detection_run__model_version")
+    readonly_fields = (
+        "id", "detection_run", "record_reference", "predicted_label",
+        "severity", "confidence", "explanation", "created_at", "updated_at",
+    )
 
 
 @admin.register(Investigation)
