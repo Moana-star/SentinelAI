@@ -9,9 +9,9 @@ Last updated: 2 December 2026.
 - Root ignore rules and environment-variable templates added; private uploaded datasets and generated model/data artifacts are excluded from Git.
 - Django REST Framework backend with environment-based production security settings, API throttling, credentialed CORS and CSRF-aware session authentication.
 - Server-side roles implemented for Administrator, Security Analyst and Research Evaluator, with a management command to create the role groups.
-- Database models and migrations implemented for dataset records, detection-run records, alerts, investigations and audit events.
+- Database models and migrations implemented for dataset records, detection-run records, alerts, investigations and audit events. Dataset research approval is a separate state, and detection runs are blocked until approval.
 - Role-protected APIs implemented for overview counts, dataset records, queued runs, alerts, investigations and read-only audit history.
-- Audit events are generated for dataset, run, alert and investigation creation/update operations. Destructive API methods are disabled for core records; audit history is read-only through the API and Django admin.
+- Audit events are generated for dataset uploads, administrative dataset approval, run queueing, alert status changes and investigation creation/updates. Destructive API methods are disabled for core records; manual alert creation and manual admin creation/deletion of core records are blocked; audit history is read-only through the API and Django admin.
 - Authenticated, CSRF-protected session login/logout and session-status endpoints implemented and tested.
 - Bounded CSV upload endpoint implemented. It stores original files under a private, non-served media directory and computes SHA-256 while streaming.
 - Dataset status distinguishes basic structural validation from separate research approval. An authorised administrator must review feature semantics and leakage risks before approving a dataset; approval changes are audited, and detection runs are blocked until approval.
@@ -35,7 +35,7 @@ Last updated: 2 December 2026.
 - Authenticated analyst API, migration checks, session/CSRF tests, React production build and ML test suite passed together in run 79: https://github.com/Moana-star/SentinelAI/actions/runs/46898528309
 - CSV upload API, frontend upload integration and all three CI jobs passed together in run 99: https://github.com/Moana-star/SentinelAI/actions/runs/46899249540
 - Punctuation-normalised CSV header validation passed in run 103: https://github.com/Moana-star/SentinelAI/actions/runs/46899395472.
-- Authenticated CSV-only dataset registration, server-controlled provenance, explicit research approval gating and the corresponding UI/API tests are in the latest CI workflow; the final run is still pending.
+- Authenticated CSV-only dataset registration, server-controlled provenance, explicit research approval gating, trusted model-only alert creation, admin approval auditing and the corresponding UI/API tests passed all three jobs in run 133: https://github.com/Moana-star/SentinelAI/actions/runs/46900387184.
 
 ## Not yet completed or verified
 
