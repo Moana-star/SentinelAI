@@ -1,0 +1,113 @@
+"""Bounded, streaming CSV inspection for uploaded benchmark files."""
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import re
+from collections import Counter
+from typing import Any
+
+from django.core.files.uploadedfile import UploadedFile
+
+
+class DatasetUploadError(ValueError):
+    """Raised when an uploaded CSV is structurally unsafe or unreadable."""
+
+
+def _normalise_column(name: str) -> str:
+    return re.sub(r"\s+", " ", name.strip()).casefold()
+
+
+def inspect_uploaded_csv(
+    uploaded_file: UploadedFile, *, target_column: str
+) -> dict[str, Any]:
+    """Hash and inspect a CSV in streaming mode without loading it into memory."""
+    if not uploaded_file.name.lower().endswith(".csv"):
+        raise DatasetUploadError("Only .csv files are accepted.")
+    if not target_column.strip():
+        raise DatasetUploadError("A target column name is required.")
+
+    digest = hashlib.sha256()
+    for chunk in uploaded_file.chunks():
+        digest.update(chunk)
+    checksum = digest.hexdigest()
+    uploaded_file.seek(0)
+
+    try:
+        text_stream = io.TextIOWrapper(uploaded_file.file, encoding="utf-8-sig", newline="")
+        reader = csv.reader(text_stream)
+        try:
+            raw_header = next(reader)
+        except StopIteration as exc:
+            raise DatasetUploadError("The CSV file is empty.") from exc
+
+        columns = [value.strip() for value in raw_header]
+        if not columns or any(not value for value in columns):
+            raise DatasetUploadError("Every CSV column must have a non-empty name.")
+
+        normalised = [_normalise_column(value) for value in columns]
+        if len(set(normalised)) != len(normalised):
+            raise DatasetUploadError("Duplicate column names were found after trimming and case normalisation.")
+
+        target_normalised = _normalise_column(target_column)
+        try:
+            target_index = normalised.index(target_normalised)
+        except ValueError as exc:
+            raise DatasetUploadError(
+                f"Target column '{target_column}' was not found in the CSV header."
+            ) from exc
+
+        row_count = 0
+        missing_target_rows = 0
+        malformed_rows = 0
+        labels: Counter[str] = Counter()
+        for row in reader:
+            if len(row) != len(columns):
+                malformed_rows += 1
+                continue
+            row_count += 1
+            label = row[target_index].strip()
+            if not label:
+                missing_target_rows += 1
+            else:
+                labels[label] += 1
+                if len(labels) > 1000:
+                    raise DatasetUploadError("The target column contains more than 1,000 distinct labels.")
+
+        if malformed_rows:
+            raise DatasetUploadError(
+                f"The CSV contains {malformed_rows} rows with a different number of fields than the header."
+            )
+    except UnicodeDecodeError as exc:
+        raise DatasetUploadError("The CSV must use UTF-8 text encoding.") from exc
+    except csv.Error as exc:
+        raise DatasetUploadError(f"The CSV could not be parsed: {exc}") from exc
+    finally:
+        try:
+            text_stream.detach()
+        except (UnboundLocalError, ValueError):
+            pass
+        uploaded_file.seek(0)
+
+    basic_checks_passed = (
+        row_count > 0 and missing_target_rows == 0 and len(labels) >= 2
+    )
+    return {
+        "file_name": uploaded_file.name,
+        "sha256": checksum,
+        "row_count": row_count,
+        "column_count": len(columns),
+        "feature_count": len(columns) - 1,
+        "columns": columns,
+        "target_column": columns[target_index],
+        "missing_target_rows": missing_target_rows,
+        "class_distribution": dict(sorted(labels.items())),
+        "distinct_label_count": len(labels),
+        "basic_checks_passed": basic_checks_passed,
+        "notes": [
+            "Checks cover CSV structure and target-label completeness only.",
+            "Feature cleaning, duplicate-flow checks, capture/time leakage review and research approval remain separate steps.",
+            "The source file is preserved unchanged; this inspection does not train a model.",
+        ],
+    }
