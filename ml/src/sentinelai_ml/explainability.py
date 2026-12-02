@@ -18,6 +18,7 @@ def explain_pipeline_predictions(
     background: pd.DataFrame,
     samples: pd.DataFrame,
     *,
+    target_classes: list[str] | None = None,
     top_k: int = 5,
     max_background_rows: int = 100,
 ) -> dict[str, Any]:
@@ -58,7 +59,7 @@ def explain_pipeline_predictions(
         )
         explanation = explainer(samples_transformed)
         values = np.asarray(explanation.values, dtype=float)
-        predictions = classifier.predict(samples_transformed).astype(str)
+        predictions = (\n            np.asarray(target_classes, dtype=str)\n            if target_classes is not None\n            else classifier.predict(samples_transformed).astype(str)\n        )\n        if len(predictions) != len(samples) or any(value not in class_names for value in predictions):\n            raise DatasetValidationError("Requested SHAP target classes do not match the explained rows or fitted model.")
 
         if values.ndim == 2:
             # SHAP's binary classifier output commonly represents class index 1.
