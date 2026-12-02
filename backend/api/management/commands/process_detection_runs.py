@@ -48,6 +48,7 @@ class Command(BaseCommand):
             raise CommandError("--poll-interval must be at least 0.5 seconds.")
 
         processed = 0
+        failures = 0
         while processed < max_runs:
             run = claim_next_run(run_id=run_id)
             if run is None:
@@ -61,6 +62,7 @@ class Command(BaseCommand):
                 result = process_detection_run(run)
             except Exception as error:
                 fail_detection_run(run, error)
+                failures += 1
                 self.stderr.write(
                     self.style.ERROR(
                         f"Run {run.pk} failed ({type(error).__name__}): {str(error)[:300]}"
@@ -80,3 +82,5 @@ class Command(BaseCommand):
             self.stdout.write("No queued SentinelAI runs were available.")
         else:
             self.stdout.write(f"Worker finished after processing {processed} run(s).")
+        if failures:
+            raise CommandError(f"{failures} detection run(s) failed. Review their persisted worker error summaries.")
