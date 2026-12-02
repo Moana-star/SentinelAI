@@ -36,12 +36,16 @@ class DatasetRecordAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
 
 @admin.register(DetectionRun)
 class DetectionRunAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
-    def has_add_permission(self, request):
-        return False
-
     list_display = ("model_version", "dataset", "status", "rows_processed", "created_by")
     list_filter = ("status", "created_at")
     search_fields = ("model_version", "dataset__name")
+    readonly_fields = (
+        "created_at", "updated_at", "status", "rows_processed", "summary",
+        "configuration", "artifact_file", "started_at", "completed_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(Alert)
