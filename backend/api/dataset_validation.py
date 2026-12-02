@@ -9,6 +9,7 @@ from collections import Counter
 from typing import Any
 
 from django.core.files.uploadedfile import UploadedFile
+from sentinelai_ml.schema_audit import audit_feature_schema
 
 
 class DatasetUploadError(ValueError):
@@ -103,13 +104,16 @@ def inspect_uploaded_csv(
         "feature_count": len(columns) - 1,
         "columns": columns,
         "target_column": columns[target_index],
+        "feature_schema_audit": audit_feature_schema(
+            columns, target_column=columns[target_index]
+        ),
         "missing_target_rows": missing_target_rows,
         "class_distribution": dict(sorted(labels.items())),
         "distinct_label_count": len(labels),
         "basic_checks_passed": basic_checks_passed,
         "notes": [
             "Checks cover CSV structure and target-label completeness only.",
-            "Feature cleaning, duplicate-flow checks, capture/time leakage review and research approval remain separate steps.",
+            "Feature schema flags are review prompts only; duplicate-flow checks, capture/time leakage review and research approval remain separate steps.",
             "The source file is preserved unchanged; this inspection does not train a model.",
         ],
     }
