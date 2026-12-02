@@ -283,6 +283,36 @@ flow-2,2026-01-02,20,DoS
         self.assertEqual(event.metadata["previous_status"], "new")
         self.assertEqual(event.metadata["status"], "investigating")
 
+    def test_analysts_cannot_modify_model_generated_alert_evidence(self):
+        dataset_id = self.create_dataset()
+        run = DetectionRun.objects.create(
+            dataset_id=dataset_id, model_version="sentinelai-baseline-v1", created_by=self.user
+        )
+        alert = Alert.objects.create(
+            detection_run=run,
+            record_reference=21,
+            predicted_label="DoS",
+            severity="high",
+            confidence="0.970000",
+            explanation={"shap": {"top_features": [{"feature": "Flow Duration", "shap_value": 0.5}]}},
+        )
+        response = self.client.patch(
+            f"/api/alerts/{alert.pk}/",
+            {
+                "predicted_label": "BENIGN",
+                "severity": "low",
+                "confidence": "0.100000",
+                "explanation": {},
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        alert.refresh_from_db()
+        self.assertEqual(alert.predicted_label, "DoS")
+        self.assertEqual(alert.severity, "high")
+        self.assertEqual(str(alert.confidence), "0.970000")
+        self.assertIn("shap", alert.explanation)
+
     def test_overview_returns_persisted_counts(self):
         self.create_dataset()
         response = self.client.get("/api/overview/")
