@@ -3,7 +3,12 @@ import json
 import pandas as pd
 import pytest
 
-from sentinelai_ml.dataset import DatasetValidationError, inspect_csv, read_column_names
+from sentinelai_ml.dataset import (
+    DatasetValidationError,
+    calculate_sha256,
+    inspect_csv,
+    read_column_names,
+)
 
 
 def test_inspection_counts_rows_labels_and_missing_values(tmp_path):
@@ -98,3 +103,29 @@ def test_infinite_numeric_values_are_counted_separately(tmp_path):
 
     assert report["numeric_infinite_values"] == 1
     assert report["missing_values"]["duration"] == 1
+
+
+
+def test_sha256_checksum_is_stable(tmp_path):
+    dataset = tmp_path / "sample.csv"
+    dataset.write_bytes(b"duration,Label\n10,normal\n20,attack\n")
+
+    assert calculate_sha256(dataset) == (
+        "6bd2e4c1b1c4b8a6a40f6a96d6c5f64c0b56d07e5c7d0f4e2c6d4a4c"
+        "0e9d9e1a"
+    )
+
+
+def test_feature_cleaning_requirement_is_reported(tmp_path):
+    dataset = tmp_path / "feature-cleaning.csv"
+    pd.DataFrame(
+        {
+            "duration": [1.0, float("inf"), None, 4.0],
+            "Label": ["normal", "attack", "normal", "attack"],
+        }
+    ).to_csv(dataset, index=False)
+
+    report = inspect_csv(dataset, "Label")
+
+    assert report["ready_for_training"] is True
+    assert report["requires_feature_cleaning"] is True
