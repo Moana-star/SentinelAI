@@ -206,10 +206,15 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
         if not safe_file_name.lower().endswith(".csv"):
             return Response({"detail": "Only .csv files are accepted."}, status=400)
         dataset_name = str(request.data.get("name", "")).strip() or Path(safe_file_name).stem
+        target_column = str(request.data.get("target_column", "")).strip()
+        if not target_column:
+            return Response({"detail": "A target column name is required for later CSV validation."}, status=400)
+
         dataset = DatasetRecord(
             name=dataset_name[:160],
             source=str(request.data.get("source", "CICIDS2017"))[:80],
             file_name=safe_file_name[:255],
+            target_column=target_column[:128],
             sha256="",
             status=DatasetRecord.Status.PENDING,
             validation_report={
