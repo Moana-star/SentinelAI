@@ -63,6 +63,8 @@ def inspect_uploaded_csv(
         malformed_rows = 0
         labels: Counter[str] = Counter()
         for row in reader:
+            if not row or all(not value.strip() for value in row):
+                continue
             if len(row) != len(columns):
                 malformed_rows += 1
                 continue
