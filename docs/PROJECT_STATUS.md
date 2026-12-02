@@ -18,6 +18,7 @@ Last updated: 2 December 2026.
 - Baseline ML experiment pipeline implemented for Logistic Regression, Decision Tree and Random Forest.
 - Numeric and categorical preprocessing is held inside scikit-learn pipelines and fitted on training rows only.
 - Candidate selection uses validation macro-F1; the selected candidate is evaluated on the final test split.
+- Validation-only binary alert threshold selection maximises attack recall subject to a configurable benign false-positive-rate cap; the selected threshold is then applied once to final test data.
 - Metrics include accuracy, macro precision/recall/F1, confusion matrix, per-class metrics, benign false-positive rate and false alerts per 10,000 benign rows.
 - Synthetic-data unit tests cover baseline selection, unseen categories, benign-label validation, explicit feature exclusions, invalid splits and infinite-value handling. Synthetic results are software tests, not research findings.
 - Django production configuration hardened: DEBUG defaults to false, production requires a real secret key, host/CORS/CSRF settings are environment-configurable, secure cookies and baseline security headers are configured, and API throttling is enabled.
@@ -35,7 +36,7 @@ Last updated: 2 December 2026.
 - No benchmark dataset has been downloaded, inspected, or approved for the actual research experiment.
 - No real-dataset model has been trained; no intrusion-detection performance metrics are available.
 - The current splitter is row-stratified; duplicate-flow, capture-group and time-based leakage checks remain dataset-specific work.
-- No probability calibration or validation-based threshold tuning has been implemented.
+- Probability calibration has not been implemented; the threshold operates on model scores/probabilities and is not claimed to be calibrated.
 - No controlled memory benchmark or deployment-grade inference benchmark has been produced.
 - No authenticated analyst workflows or database models have been implemented.
 - No file-upload or batch-detection endpoint exists yet.
@@ -44,7 +45,7 @@ Last updated: 2 December 2026.
 
 ## Next implementation milestones
 
-1. Verify the latest ML pipeline hardening CI run.
+1. Verify the latest ML pipeline and validation-threshold CI run.
 2. Obtain and inspect the exact CICIDS2017 labelled CSV file(s) selected for the research.
 3. Review duplicate/overlap risks, feature semantics and label mapping for the selected dataset.
 4. Implement dataset-specific leakage checks and validation-only threshold tuning.
