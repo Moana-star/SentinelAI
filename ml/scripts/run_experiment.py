@@ -43,6 +43,8 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--n-estimators", type=int, default=150)
     parser.add_argument("--max-benign-fpr", type=float, default=0.01)
     parser.add_argument("--chunk-size", type=int, default=50_000)
+    parser.add_argument("--group-columns", default="", help="Optional comma-separated exact capture/session group columns.")
+    parser.add_argument("--timestamp-column", default=None, help="Optional exact timestamp column for temporal diagnostics.")
     return parser.parse_args()
 
 
@@ -67,6 +69,8 @@ def main() -> int:
             n_estimators=args.n_estimators,
             max_benign_fpr=args.max_benign_fpr,
             chunk_size=args.chunk_size,
+            group_columns=tuple(item.strip() for item in args.group_columns.split(",") if item.strip()),
+            timestamp_column=args.timestamp_column,
         )
     except DatasetValidationError as error:
         print(f"Experiment stopped safely: {error}", file=sys.stderr)
