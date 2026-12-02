@@ -16,6 +16,13 @@ class DatasetRecordSerializer(serializers.ModelSerializer):
 class DetectionRunSerializer(serializers.ModelSerializer):
     created_by = serializers.ReadOnlyField(source="created_by.username")
 
+    def validate_dataset(self, dataset):
+        if dataset.status != DatasetRecord.Status.APPROVED:
+            raise serializers.ValidationError(
+                "The dataset must pass basic CSV checks and receive research approval before a run can be queued."
+            )
+        return dataset
+
     class Meta:
         model = DetectionRun
         fields = "__all__"
