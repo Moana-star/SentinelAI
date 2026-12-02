@@ -96,10 +96,15 @@ After transfer, the browser submits the Blob pathname to
 under the authenticated user's upload prefix and verifies the private object
 exists and is within the configured size limit before registering a dataset.
 The dataset is deliberately created with validation state `pending`: a
-successful transfer is not treated as successful CSV validation. The current
-upload path does not yet calculate the checksum, inspect labels/schema, or
-approve the dataset. A bounded validation worker must perform those steps
-before a dataset can be approved for experiments.
+successful transfer is not treated as successful CSV validation. The
+`validate_pending_datasets` management command now streams the private Blob
+to temporary disk, enforces the configured size limit, checks the registered
+byte count, calculates SHA-256, inspects CSV structure/target labels, counts
+rows and features, and records a feature-schema audit. Only a dataset passing
+basic checks moves to `validated`; this does not grant research approval.
+Run it as a bounded one-shot job in a trusted worker environment, never inside
+a Vercel request. Automated scheduling and live Blob/Neon integration testing
+remain outstanding.
 
 Set `MAX_DATASET_FILE_BYTES` to the maximum accepted file size in bytes.
 The client upload token currently enforces a 2 GiB maximum; change both limits
