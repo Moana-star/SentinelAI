@@ -1,6 +1,8 @@
 # SentinelAI backend
 
-Django REST Framework API. The first endpoint is a lightweight health check; detection, authentication roles, uploads, and persistence will be implemented in later stages.
+Django REST Framework API for SentinelAI. The backend now includes database-backed dataset records, queued detection-run records, alerts, investigations, role-protected overview data and an append-only audit-event API.
+
+**Important boundary:** creating a detection run currently records a queued research job. It does not yet execute the ML model. Real model execution will be connected after the dataset-specific experiment pipeline and versioned inference artifact are ready.
 
 ## Local setup (Windows PowerShell)
 
@@ -14,18 +16,48 @@ py -m venv .venv
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 python manage.py migrate
+python manage.py setup_sentinel_roles
+python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Open `http://127.0.0.1:8000/api/health/`.
+Open:
+- Health: `http://127.0.0.1:8000/api/health/`
+- API overview: `http://127.0.0.1:8000/api/overview/`
+- Django admin: `http://127.0.0.1:8000/admin/`
 
-Run tests:
+Sign in with a superuser or assign a user to one of the role groups in Django admin. The `setup_sentinel_roles` command creates:
+- `Administrator`
+- `Security Analyst`
+- `Research Evaluator`
+
+Django staff and superusers have administrator-level access. Security Analysts and Administrators can create and update datasets, detection-run records, alerts and investigations. Research Evaluators can read the overview and audit history but cannot mutate analyst workflows. Audit events are read-only through the API.
+
+## API endpoints
+
+All endpoints except health require an authenticated user with an allowed role.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/overview/` | Persisted dashboard counts |
+| GET, POST | `/api/datasets/` | List/register dataset metadata |
+| GET, POST | `/api/runs/` | List/queue detection-run records |
+| GET, POST, PATCH | `/api/alerts/` | Review and update alert records |
+| GET, POST, PATCH | `/api/investigations/` | Create and update investigations |
+| GET | `/api/audit-events/` | Read audit history |
+| GET | `/api/health/` | Public service health check |
+
+Dataset registration stores metadata only; raw CSV upload and secure file storage are not yet implemented. Detection runs are queued records only; background execution and inference integration remain future work.
+
+## Tests and migration checks
 
 ```powershell
+python manage.py makemigrations --check --dry-run
+python manage.py migrate
 python manage.py test
 ```
 
-The root `.env.example` is configured for local development. Never commit a real `.env` file or production credentials.
+The CI workflow checks migration state, applies migrations, runs Django tests and production security checks, builds the React frontend, and runs ML tests.
 
 ## Production configuration
 
