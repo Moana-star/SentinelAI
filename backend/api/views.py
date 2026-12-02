@@ -197,14 +197,7 @@ class AlertViewSet(viewsets.ModelViewSet):
     serializer_class = AlertSerializer
     permission_classes = [IsAnalystOrAdmin]
     queryset = Alert.objects.select_related("detection_run", "detection_run__dataset").all()
-    http_method_names = ["get", "post", "patch", "head", "options"]
-
-    def perform_create(self, serializer):
-        instance = serializer.save()
-        record_audit(
-            self.request, action=AuditEvent.Action.CREATE, instance=instance,
-            summary=f"Created {instance.severity} alert: {instance.predicted_label}",
-        )
+    http_method_names = ["get", "patch", "head", "options"]
 
     def perform_update(self, serializer):
         previous_status = self.get_object().status
