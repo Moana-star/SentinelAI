@@ -1,0 +1,152 @@
+"""Dataset inspection helpers for labelled network-flow CSV files.
+
+These functions inspect data without changing the original source file.
+They are deliberately conservative: a dataset is not silently repaired
+or re-labelled during inspection.
+"""
+
+from __future__ import annotations
+
+import csv
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+
+class DatasetValidationError(ValueError):
+    """Raised when a dataset cannot safely enter the research pipeline."""
+
+
+def read_column_names(csv_path: Path) -> list[str]:
+    """Read and normalise the CSV header without loading the full dataset."""
+    try:
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as file:
+            header = next(csv.reader(file), None)
+    except UnicodeDecodeError as exc:
+        raise DatasetValidationError(
+            "The CSV is not valid UTF-8. Check its encoding before continuing."
+        ) from exc
+    except OSError as exc:
+        raise DatasetValidationError(f"Could not read file: {exc}") from exc
+
+    if not header:
+        raise DatasetValidationError("The CSV file is empty or has no header.")
+
+    names = [name.strip() for name in header]
+    if any(not name for name in names):
+        raise DatasetValidationError("The CSV contains an empty column name.")
+
+    duplicates = sorted(
+        name for name, count in Counter(names).items() if count > 1
+    )
+    if duplicates:
+        joined = ", ".join(duplicates)
+        raise DatasetValidationError(
+            f"Duplicate column names found after trimming spaces: {joined}"
+        )
+
+    return names
+
+
+def inspect_csv(
+    csv_path: str | Path,
+    target_column: str,
+    chunk_size: int = 50_000,
+) -> dict[str, Any]:
+    """Inspect a labelled CSV in chunks and return a JSON-safe summary."""
+    path = Path(csv_path).expanduser()
+
+    if not path.exists() or not path.is_file():
+        raise DatasetValidationError(f"Dataset file does not exist: {path}")
+    if path.suffix.lower() != ".csv":
+        raise DatasetValidationError("Only CSV files are supported at this stage.")
+    if chunk_size < 1:
+        raise DatasetValidationError("Chunk size must be a positive integer.")
+
+    columns = read_column_names(path)
+    cleaned_target = target_column.strip()
+
+    if cleaned_target not in columns:
+        raise DatasetValidationError(
+            f"Target column '{cleaned_target}' was not found. "
+            f"Available columns: {', '.join(columns)}"
+        )
+
+    row_count = 0
+    missing_values = {column: 0 for column in columns}
+    label_counts: Counter[str] = Counter()
+    numeric_infinite_values = 0
+    unreadable_rows = 0
+
+    try:
+        chunks = pd.read_csv(
+            path,
+            encoding="utf-8-sig",
+            chunksize=chunk_size,
+            low_memory=False,
+            skipinitialspace=True,
+        )
+
+        for chunk in chunks:
+            chunk.columns = [str(column).strip() for column in chunk.columns]
+            if list(chunk.columns) != columns:
+                raise DatasetValidationError(
+                    "The parsed CSV columns do not match the inspected header."
+                )
+
+            row_count += len(chunk)
+
+            for column in columns:
+                missing_values[column] += int(chunk[column].isna().sum())
+
+            labels = chunk[cleaned_target].dropna().astype(str).str.strip()
+            label_counts.update(label for label in labels if label)
+
+            numeric_columns = chunk.select_dtypes(include="number")
+            if not numeric_columns.empty:
+                numeric_infinite_values += int(
+                    (~numeric_columns.map(lambda value: pd.notna(value) and abs(value) != float("inf"))).sum().sum()
+                )
+    except UnicodeDecodeError as exc:
+        raise DatasetValidationError(
+            "The CSV contains text that is not valid UTF-8."
+        ) from exc
+    except pd.errors.ParserError as exc:
+        raise DatasetValidationError(f"CSV parsing failed: {exc}") from exc
+    except OSError as exc:
+        raise DatasetValidationError(f"Could not read dataset: {exc}") from exc
+
+    if row_count == 0:
+        raise DatasetValidationError("The CSV contains a header but no data rows.")
+
+    missing_target_rows = missing_values[cleaned_target]
+    usable_label_count = sum(label_counts.values())
+
+    return {
+        "file_name": path.name,
+        "file_size_bytes": path.stat().st_size,
+        "row_count": row_count,
+        "column_count": len(columns),
+        "columns": columns,
+        "target_column": cleaned_target,
+        "missing_target_rows": missing_target_rows,
+        "rows_with_usable_labels": usable_label_count,
+        "class_distribution": dict(
+            sorted(label_counts.items(), key=lambda item: item[0].casefold())
+        ),
+        "missing_values": missing_values,
+        "numeric_infinite_values": numeric_infinite_values,
+        "ready_for_training": (
+            usable_label_count > 0
+            and missing_target_rows == 0
+            and len(label_counts) >= 2
+        ),
+        "notes": [
+            "Inspection does not modify or clean the source dataset.",
+            "Class labels are counted exactly as they appear after trimming whitespace.",
+            "A successful inspection does not prove that the dataset is leakage-free.",
+            "Review dataset provenance, feature meaning, duplicates and split design before training.",
+        ],
+    }
