@@ -1,4 +1,7 @@
 from pathlib import Path
+import re
+
+from vercel.blob import sync as blob_storage
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
@@ -57,6 +60,7 @@ def session_status(request):
         return Response({"authenticated": False})
     return Response({
         "authenticated": True,
+        "user_id": user.pk,
         "username": user.get_username(),
         "is_staff": user.is_staff,
         "roles": list(user.groups.values_list("name", flat=True)),
@@ -168,6 +172,63 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
                 "row_count": dataset.row_count,
                 "basic_checks_passed": report["basic_checks_passed"],
             },
+        )
+        return Response(self.get_serializer(dataset).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["post"], url_path="finalize-client-upload")
+    def finalize_client_upload(self, request):
+        """Register a completed private Blob upload without buffering its contents in a Function."""
+        pathname = str(request.data.get("pathname", "")).strip()
+        if not pathname.endswith(".csv") or "\\" in pathname or any(part in {"", ".", ".."} for part in pathname.split("/")):
+            return Response({"detail": "A valid CSV Blob pathname is required."}, status=400)
+
+        expected_prefix = f"sentinelai/pending/{request.user.pk}/"
+        if not pathname.startswith(expected_prefix):
+            return Response({"detail": "This upload does not belong to the authenticated account."}, status=403)
+
+        try:
+            metadata = blob_storage.head_blob(pathname)
+        except Exception:
+            return Response({"detail": "The private uploaded file could not be verified in Blob storage."}, status=400)
+
+        maximum_size = int(getattr(settings, "MAX_DATASET_FILE_BYTES", 2 * 1024 * 1024 * 1024))
+        if metadata.size <= 0 or metadata.size > maximum_size:
+            try:
+                blob_storage.delete_blob(pathname)
+            except Exception:
+                pass
+            return Response(
+                {"detail": f"CSV size must be between 1 byte and {maximum_size} bytes."},
+                status=413,
+            )
+
+        safe_file_name = Path(str(request.data.get("file_name", "dataset.csv")).replace("\\\\", "/")).name
+        if not safe_file_name.lower().endswith(".csv"):
+            return Response({"detail": "Only .csv files are accepted."}, status=400)
+        dataset_name = str(request.data.get("name", "")).strip() or Path(safe_file_name).stem
+        dataset = DatasetRecord(
+            name=dataset_name[:160],
+            source=str(request.data.get("source", "CICIDS2017"))[:80],
+            file_name=safe_file_name[:255],
+            sha256="",
+            status=DatasetRecord.Status.PENDING,
+            validation_report={
+                "validation_state": "pending",
+                "storage": "private_vercel_blob",
+                "file_size_bytes": metadata.size,
+                "message": "Upload verified. CSV structure, checksum, labels and feature schema have not yet been inspected.",
+            },
+            notes=str(request.data.get("notes", "")),
+            created_by=request.user,
+        )
+        dataset.source_file.name = pathname
+        dataset.save()
+        record_audit(
+            request,
+            action=AuditEvent.Action.CREATE,
+            instance=dataset,
+            summary=f"Registered private CSV upload: {dataset.name}",
+            metadata={"file_size_bytes": metadata.size, "validation_state": "pending"},
         )
         return Response(self.get_serializer(dataset).data, status=status.HTTP_201_CREATED)
 
