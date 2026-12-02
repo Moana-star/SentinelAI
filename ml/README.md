@@ -27,7 +27,7 @@ For a CICIDS-style file whose target column is named `Label`:
 python scripts/inspect_dataset.py "C:\path\to\your\flows.csv" --target Label --output ..\research\experiment_logs\dataset-inspection.json
 ```
 
-The tool reports file size, SHA-256 checksum, row and column counts, column names, class distribution, missing values, numeric infinite values, and basic readiness checks. It reads the CSV in chunks to reduce memory pressure.
+The tool reports file size, SHA-256 checksum, row and column counts, column names, class distribution, missing values, numeric infinite values, basic readiness checks, and conservative feature-schema risk flags. The schema audit highlights likely identifiers, timestamps, endpoint/capture context and possible target proxies for manual review. It never automatically drops columns and does not claim a flagged feature is definitely leakage. It reads the CSV in chunks to reduce memory pressure.
 
 ## 3. Create a reproducible split
 
