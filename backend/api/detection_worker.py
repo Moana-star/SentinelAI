@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import joblib
 import shutil
 import sys
 import tempfile
@@ -142,7 +143,8 @@ def process_detection_run(run: DetectionRun) -> dict:
         features = features.drop(columns=excluded)
         train_features = features.iloc[split["train"]]
         test_features = features.iloc[split["test"]]
-        classifier = experiment["model"].named_steps["classifier"]
+        fitted_model = joblib.load(experiment["model_path"])
+        classifier = fitted_model.named_steps["classifier"]
         class_names = np.asarray(classifier.classes_).astype(str)
         benign_label = configuration["benign_label"]
         benign_positions = np.flatnonzero(class_names == benign_label)
@@ -150,7 +152,7 @@ def process_detection_run(run: DetectionRun) -> dict:
             raise ValueError("The fitted model does not contain the configured benign class.")
         benign_index = int(benign_positions[0])
 
-        test_probabilities = experiment["model"].predict_proba(test_features)
+        test_probabilities = fitted_model.predict_proba(test_features)
         attack_scores = 1.0 - test_probabilities[:, benign_index]
         threshold = float(
             experiment["summary"]["experiment"]["threshold_selection"]["selected_threshold"]
@@ -179,11 +181,11 @@ def process_detection_run(run: DetectionRun) -> dict:
             explanation_sample_size = min(25, len(test_features))
             explained_rows = test_features.iloc[:explanation_sample_size]
             target_classes = classifier.predict(
-                experiment["model"].named_steps["preprocessing"].transform(explained_rows)
+                fitted_model.named_steps["preprocessing"].transform(explained_rows)
             ).astype(str).tolist()
 
         explanation_result = explain_pipeline_predictions(
-            experiment["model"],
+            fitted_model,
             train_features,
             explained_rows,
             target_classes=target_classes,
