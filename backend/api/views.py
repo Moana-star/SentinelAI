@@ -1,5 +1,7 @@
-from django.db.models import Count
-from rest_framework import permissions, viewsets
+from django.contrib.auth import authenticate, login, logout
+from django.middleware.csrf import get_token
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
@@ -33,6 +35,60 @@ def record_audit(request, *, action, instance, summary, metadata=None):
         summary=summary[:255],
         metadata=metadata or {},
     )
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+@ensure_csrf_cookie
+def csrf_cookie(request):
+    return Response({"csrfToken": get_token(request)})
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+def session_status(request):
+    user = request.user
+    if not user.is_authenticated:
+        return Response({"authenticated": False})
+    return Response({
+        "authenticated": True,
+        "username": user.get_username(),
+        "is_staff": user.is_staff,
+        "roles": list(user.groups.values_list("name", flat=True)),
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@csrf_protect
+def session_login(request):
+    username = str(request.data.get("username", "")).strip()
+    password = request.data.get("password", "")
+    if not username or not isinstance(password, str) or not password:
+        return Response(
+            {"detail": "Username and password are required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    user = authenticate(request, username=username, password=password)
+    if user is None:
+        return Response(
+            {"detail": "Invalid username or password."},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
+    login(request, user)
+    return Response({
+        "authenticated": True,
+        "username": user.get_username(),
+        "is_staff": user.is_staff,
+        "roles": list(user.groups.values_list("name", flat=True)),
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def session_logout(request):
+    logout(request)
+    return Response({"authenticated": False})
 
 
 class DatasetRecordViewSet(viewsets.ModelViewSet):
