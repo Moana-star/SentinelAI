@@ -49,6 +49,37 @@ To keep a worker polling for queued work:
 python manage.py process_detection_runs --watch --poll-interval 5
 ```
 
+## Private CSV validation worker
+
+Direct-to-Blob uploads are registered as pending and must be inspected before
+they can be approved for experiments. Run this bounded command from a trusted
+worker environment with the same Django settings, Neon database and private
+Blob token:
+
+```powershell
+python manage.py validate_pending_datasets --max-datasets 1
+```
+
+To validate one specific registered upload:
+
+```powershell
+python manage.py validate_pending_datasets --dataset-id DATASET_UUID
+```
+
+The worker streams the private Blob into a temporary file (not process memory),
+enforces the configured maximum file size, verifies the registered byte count,
+and uses the shared CSV inspector to calculate SHA-256, count rows/features,
+check the target column and label completeness, and run the feature-schema
+audit. It persists the validation report and an audit event. Only datasets
+whose basic checks pass move to `validated`; research approval remains a
+separate administrator/research-review decision. Validation errors do not
+grant approval. Infrastructure failures are recorded as retryable.
+
+Do not run this command inside a Vercel Function or on every web request.
+It is a one-shot management command intended for a bounded job runner. A
+production scheduler/queue trigger and end-to-end Blob/Neon integration test
+are still required before automated production processing is enabled.
+
 Use one worker with SQLite for local development. For multiple concurrent workers in production, use PostgreSQL and a durable shared private file/object storage backend. The worker uses database row locking where supported. Run the worker as a separate process/service; do not start it in Django web-process startup hooks.
 
 A queued run must include:
