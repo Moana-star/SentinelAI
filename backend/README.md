@@ -46,12 +46,12 @@ All workflow endpoints except health, CSRF initialisation, session status and lo
 | GET, PATCH | `/api/datasets/{id}/` | Read/update non-provenance metadata |
 | POST | `/api/datasets/upload/` | Privately store and stream-inspect a labelled CSV (50 MB default limit) |
 | GET, POST | `/api/runs/` | List/queue detection-run records |
-| GET, POST, PATCH | `/api/alerts/` | Review and update alert records |
+| GET, PATCH | `/api/alerts/` | Review and update model-generated alert records |
 | GET, POST, PATCH | `/api/investigations/` | Create and update investigations |
 | GET | `/api/audit-events/` | Read audit history |
 | GET | `/api/health/` | Public service health check |
 
-CSV upload stores the original file under a private, non-served media directory and computes a SHA-256 checksum while streaming. The upload inspector checks UTF-8 CSV structure, duplicate/blank headers, target-column presence, malformed rows, missing target labels and class counts without loading the entire file into memory. A “validated” status means only that these basic structural/label checks passed. An authorised administrator must separately review feature semantics, duplicates, capture/time leakage and the research split, then set the dataset to “research approved” in Django admin. Follow [the dataset research-approval checklist](../docs/DATASET_REVIEW_CHECKLIST.md). That status change is audited. Detection runs cannot be queued against datasets that have not received this separate research approval. Detection runs are queued records only; background execution and inference integration remain future work.
+CSV upload stores the original file under a private, non-served media directory and computes a SHA-256 checksum while streaming. The upload inspector checks UTF-8 CSV structure, duplicate/blank headers, target-column presence, malformed rows, missing target labels and class counts without loading the entire file into memory. A “validated” status means only that these basic structural/label checks passed. An authorised administrator must separately review feature semantics, duplicates, capture/time leakage and the research split, then set the dataset to “research approved” in Django admin. Follow [the dataset research-approval checklist](../docs/DATASET_REVIEW_CHECKLIST.md). That status change is audited. Detection runs cannot be queued against datasets that have not received this separate research approval. Detection runs are queued records only; background execution and inference integration remain future work. Analysts cannot manually create alert records; alerts will be written only by the trusted inference service after real model predictions are connected.
 
 ## Tests and migration checks
 
