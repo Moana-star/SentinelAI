@@ -11,71 +11,71 @@ from api.models import AuditEvent, DatasetRecord
 
 
 class PrivateBlobStreamingTests(SimpleTestCase):
-    def test_download_streams_chunks_to_disk(self):
-        class FakeResponse:
-            status_code = 200
+    def _stream_context(self, chunks, status_code=200):
+        class FakeDownload:
+            class Metadata:
+                pass
 
-            @property
-            def stream(self):
-                async def chunks():
-                    yield b"first,"
-                    yield b"second"
-                return chunks()
+            def __init__(self):
+                self.metadata = self.Metadata()
+                self.metadata.status_code = status_code
 
-        class FakeClient:
-            async def get(self, pathname, *, access):
-                self.pathname = pathname
-                self.access = access
-                return FakeResponse()
+            def __aiter__(self):
+                async def iterator():
+                    for chunk in chunks:
+                        yield chunk
+                return iterator()
 
-        fake_client = FakeClient()
+        class Context:
+            async def __aenter__(self):
+                return FakeDownload()
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+        return Context()
+
+    def test_download_streams_private_blob_chunks_to_disk(self):
         with TemporaryDirectory() as directory:
             destination = Path(directory) / "dataset.csv"
-            with patch("vercel.blob.AsyncBlobClient", return_value=fake_client):
+            with patch(
+                "vercel.blob.stream_blob",
+                return_value=self._stream_context([b"first,", b"second"]),
+            ) as stream_blob:
                 written = worker._download_private_blob(
                     "sentinelai/pending/42/example.csv", destination
                 )
 
             self.assertEqual(written, len(b"first,second"))
             self.assertEqual(destination.read_bytes(), b"first,second")
-            self.assertEqual(fake_client.access, "private")
+            stream_blob.assert_called_once_with(
+                "sentinelai/pending/42/example.csv", access="private"
+            )
 
-    def test_download_rejects_missing_blob(self):
-        class FakeClient:
-            async def get(self, pathname, *, access):
-                return None
-
+    def test_download_rejects_non_success_blob_response(self):
         with TemporaryDirectory() as directory:
-            with patch("vercel.blob.AsyncBlobClient", return_value=FakeClient()):
+            with patch(
+                "vercel.blob.stream_blob",
+                return_value=self._stream_context([], status_code=403),
+            ):
                 with self.assertRaises(RuntimeError):
                     worker._download_private_blob(
-                        "sentinelai/pending/42/missing.csv",
-                        Path(directory) / "missing.csv",
+                        "sentinelai/pending/42/forbidden.csv",
+                        Path(directory) / "forbidden.csv",
                     )
 
     def test_download_stops_when_configured_limit_is_exceeded(self):
-        class FakeResponse:
-            status_code = 200
-
-            @property
-            def stream(self):
-                async def chunks():
-                    yield b"12345"
-                return chunks()
-
-        class FakeClient:
-            async def get(self, pathname, *, access):
-                return FakeResponse()
-
         with TemporaryDirectory() as directory:
             with patch.object(worker.settings, "MAX_DATASET_FILE_BYTES", 4):
-                with patch("vercel.blob.AsyncBlobClient", return_value=FakeClient()):
+                with patch(
+                    "vercel.blob.stream_blob",
+                    return_value=self._stream_context([b"12345"]),
+                ):
                     with self.assertRaises(ValueError):
                         worker._download_private_blob(
                             "sentinelai/pending/42/large.csv",
                             Path(directory) / "large.csv",
                         )
-
 
 class PendingDatasetWorkerCommandTests(TestCase):
     def setUp(self):
