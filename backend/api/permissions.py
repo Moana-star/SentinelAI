@@ -1,13 +1,24 @@
-from rest_framework.permissions import BasePermission, SAFE_METHODS
-
+from rest_framework.permissions import BasePermission
 
 ANALYST_GROUPS = {"Administrator", "Security Analyst"}
 RESEARCH_GROUPS = ANALYST_GROUPS | {"Research Evaluator"}
 
 
+def has_workspace_access(user):
+    """Return whether an authenticated user has an explicit SentinelAI role."""
+    return bool(
+        user.is_authenticated
+        and (
+            user.is_superuser
+            or user.groups.filter(name__in=RESEARCH_GROUPS).exists()
+        )
+    )
+
+
 def _in_groups(user, names):
-    return user.is_authenticated and (
-        user.is_superuser or user.is_staff or user.groups.filter(name__in=names).exists()
+    return bool(
+        user.is_authenticated
+        and (user.is_superuser or user.groups.filter(name__in=names).exists())
     )
 
 
