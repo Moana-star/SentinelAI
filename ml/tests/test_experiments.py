@@ -46,6 +46,10 @@ def test_baseline_experiment_selects_on_validation_and_reports_test():
     assert 0.0 <= result["summary"]["final_test_results"]["accuracy"] <= 1.0
     assert result["summary"]["final_test_results"]["benign_rows"] > 0
     assert result["summary"]["final_test_results"]["false_alerts_per_10000_benign"] >= 0
+    threshold = result["summary"]["threshold_selection"]
+    assert threshold["validation_metrics"]["benign_false_positive_rate"] <= 0.01
+    assert threshold["selected_threshold"] >= 0.0
+    assert "binary_alert_metrics" in result["summary"]["final_test_results"]
     json.dumps(result["summary"])
 
 
@@ -108,3 +112,18 @@ def test_infinite_features_are_handled_without_mutating_input():
     assert np.isinf(features.loc[0, "duration"])
     assert result["summary"]["final_test_results"]["accuracy"] >= 0
     pd.testing.assert_frame_equal(features, original)
+
+
+
+def test_invalid_false_positive_rate_limit_is_rejected():
+    features, labels, split = make_small_dataset()
+
+    with pytest.raises(DatasetValidationError, match="max_benign_fpr"):
+        run_baseline_experiment(
+            features,
+            labels,
+            split,
+            benign_label="BENIGN",
+            max_benign_fpr=1.5,
+            n_estimators=10,
+        )
