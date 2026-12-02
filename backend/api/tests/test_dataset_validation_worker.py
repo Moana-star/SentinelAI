@@ -1,3 +1,4 @@
+from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
 from api.dataset_validation import DatasetUploadError
 from api.management.commands import validate_pending_datasets as worker
@@ -184,6 +186,25 @@ class PendingDatasetWorkerCommandTests(TestCase):
         self.assertEqual(report["target_column"], "label")
         self.assertEqual(report["sha256"], sha256(csv_bytes).hexdigest())
         self.assertTrue(report["basic_checks_passed"])
+
+    def test_stale_processing_claim_can_be_recovered(self):
+        old_started = (timezone.now() - timedelta(hours=1)).isoformat()
+        self.dataset.validation_report = {
+            "validation_state": "processing",
+            "validation_started_at": old_started,
+            "file_size_bytes": 32,
+        }
+        self.dataset.save(update_fields=["validation_report"])
+
+        claimed = worker._claim_dataset(stale_before=timezone.now().isoformat())
+
+        self.assertEqual(claimed.pk, self.dataset.pk)
+        self.assertEqual(
+            claimed.validation_report["validation_state"], "processing"
+        )
+        self.assertNotEqual(
+            claimed.validation_report["validation_started_at"], old_started
+        )
 
     def test_command_rejects_unbounded_batch_size(self):
         with self.assertRaises(CommandError):
