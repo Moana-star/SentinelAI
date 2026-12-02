@@ -186,6 +186,10 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
         if not pathname.startswith(expected_prefix):
             return Response({"detail": "This upload does not belong to the authenticated account."}, status=403)
 
+        existing = DatasetRecord.objects.filter(source_file=pathname, created_by=request.user).first()
+        if existing:
+            return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
+
         try:
             metadata = blob_storage.head_blob(pathname)
         except Exception:
