@@ -79,14 +79,27 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 DB_ENGINE = os.getenv("DB_ENGINE", "sqlite").lower()
+if not DEBUG and DB_ENGINE != "postgres":
+    raise ImproperlyConfigured(
+        "Production requires DB_ENGINE=postgres. SQLite is supported for local development only."
+    )
+
 if DB_ENGINE == "postgres":
+    DB_NAME = os.getenv("DB_NAME", "sentinelai").strip()
+    DB_USER = os.getenv("DB_USER", "").strip()
+    DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+    DB_HOST = os.getenv("DB_HOST", "").strip()
+    if not DEBUG and not all((DB_NAME, DB_USER, DB_PASSWORD, DB_HOST)):
+        raise ImproperlyConfigured(
+            "Production PostgreSQL requires DB_NAME, DB_USER, DB_PASSWORD and DB_HOST."
+        )
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.getenv("DB_NAME", "sentinelai"),
-            "USER": os.getenv("DB_USER", ""),
-            "PASSWORD": os.getenv("DB_PASSWORD", ""),
-            "HOST": os.getenv("DB_HOST", "localhost"),
+            "NAME": DB_NAME,
+            "USER": DB_USER,
+            "PASSWORD": DB_PASSWORD,
+            "HOST": DB_HOST or "localhost",
             "PORT": os.getenv("DB_PORT", "5432"),
             "CONN_MAX_AGE": 60,
             "OPTIONS": {"connect_timeout": 5},
@@ -125,6 +138,10 @@ CSRF_TRUSTED_ORIGINS = [
     for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+if not DEBUG and not CORS_ALLOWED_ORIGINS:
+    raise ImproperlyConfigured("CORS_ALLOWED_ORIGINS must list the exact production frontend origin.")
+if not DEBUG and not CSRF_TRUSTED_ORIGINS:
+    raise ImproperlyConfigured("CSRF_TRUSTED_ORIGINS must list the exact production frontend origin.")
 
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
@@ -151,18 +168,40 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = DATA_UPLOAD_MAX_MEMORY_SIZE
 MAX_DATASET_UPLOAD_BYTES = int(os.getenv("MAX_DATASET_UPLOAD_BYTES", "52428800"))
 MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(REPOSITORY_ROOT / "private_uploads")))
 
-# Set DJANGO_SECURE_SSL_REDIRECT=True behind a correctly configured HTTPS proxy.
-SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", False)
+# The HTTPS proxy must set X-Forwarded-Proto correctly before this header is trusted.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", not DEBUG)
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False
-SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax")
-CSRF_COOKIE_SAMESITE = os.getenv("CSRF_COOKIE_SAMESITE", "Lax")
+SESSION_COOKIE_SAMESITE = os.getenv(
+    "SESSION_COOKIE_SAMESITE", "Lax" if DEBUG else "None"
+)
+CSRF_COOKIE_SAMESITE = os.getenv(
+    "CSRF_COOKIE_SAMESITE", "Lax" if DEBUG else "None"
+)
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
-SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "0"))
+SECURE_HSTS_SECONDS = int(
+    os.getenv("DJANGO_SECURE_HSTS_SECONDS", "0" if DEBUG else "31536000")
+)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", False)
 SECURE_HSTS_PRELOAD = env_bool("DJANGO_SECURE_HSTS_PRELOAD", False)
+
+if SESSION_COOKIE_SAMESITE not in {"Lax", "Strict", "None"}:
+    raise ImproperlyConfigured("SESSION_COOKIE_SAMESITE must be Lax, Strict or None.")
+if CSRF_COOKIE_SAMESITE not in {"Lax", "Strict", "None"}:
+    raise ImproperlyConfigured("CSRF_COOKIE_SAMESITE must be Lax, Strict or None.")
+if not DEBUG:
+    if not SECURE_SSL_REDIRECT:
+        raise ImproperlyConfigured("Production requires DJANGO_SECURE_SSL_REDIRECT=True.")
+    if SECURE_HSTS_SECONDS < 31536000:
+        raise ImproperlyConfigured(
+            "Production requires DJANGO_SECURE_HSTS_SECONDS of at least 31536000."
+        )
+    if SESSION_COOKIE_SAMESITE == "None" and not SESSION_COOKIE_SECURE:
+        raise ImproperlyConfigured("SameSite=None session cookies require HTTPS secure cookies.")
+    if CSRF_COOKIE_SAMESITE == "None" and not CSRF_COOKIE_SECURE:
+        raise ImproperlyConfigured("SameSite=None CSRF cookies require HTTPS secure cookies.")
