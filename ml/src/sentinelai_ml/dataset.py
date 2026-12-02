@@ -12,6 +12,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 
@@ -78,7 +79,6 @@ def inspect_csv(
     missing_values = {column: 0 for column in columns}
     label_counts: Counter[str] = Counter()
     numeric_infinite_values = 0
-    unreadable_rows = 0
 
     try:
         chunks = pd.read_csv(
@@ -107,7 +107,7 @@ def inspect_csv(
             numeric_columns = chunk.select_dtypes(include="number")
             if not numeric_columns.empty:
                 numeric_infinite_values += int(
-                    (~numeric_columns.map(lambda value: pd.notna(value) and abs(value) != float("inf"))).sum().sum()
+                    np.isinf(numeric_columns.to_numpy(dtype=float)).sum()
                 )
     except UnicodeDecodeError as exc:
         raise DatasetValidationError(
