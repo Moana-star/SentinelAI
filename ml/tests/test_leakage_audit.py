@@ -20,7 +20,7 @@ def test_duplicate_feature_rows_across_splits_are_detected():
 def test_group_overlap_and_temporal_order_risk_are_detected():
     frame = pd.DataFrame({
         "flow": [1, 2, 1, 3, 4, 5],
-        "time": ["2026-01-01T00:00:00Z", "2026-01-01T00:01:00Z", "2026-01-01T00:02:00Z", "2026-01-01T00:03:00Z", "2026-01-01T00:04:00Z", "2026-01-01T00:05:00Z"],
+        "time": ["2026-01-01T00:00:00Z", "2026-01-01T00:01:00Z", "2025-12-31T23:59:30Z", "2026-01-01T00:03:00Z", "2026-01-01T00:04:00Z", "2026-01-01T00:05:00Z"],
         "duration": [1, 2, 3, 4, 5, 6], "Label": ["BENIGN", "DoS", "BENIGN", "DoS", "BENIGN", "DoS"],
     })
     report = audit_dataset_leakage(frame, target_column="Label", split=split(), group_columns=["flow"], timestamp_column="time")
