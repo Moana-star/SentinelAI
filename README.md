@@ -85,9 +85,18 @@ SentinelAI/
 
 ## Development status
 
-**Stage 0 — Foundation:** repository and research documentation.
+**Current stage — connected research workflow:** authenticated dataset registry, research approval gate, reproducible ML experiment runner, separate background worker, private model artifact storage, held-out test-split prediction records, SHAP explanations, analyst review and audit trail are implemented and covered by CI.
 
-The implementation will be added in small, testable stages. See [the research plan](docs/RESEARCH_PLAN.md) and [the architecture](docs/ARCHITECTURE.md).
+The background worker is started separately from Django HTTP requests:
+
+```powershell
+cd backend
+python manage.py process_detection_runs --max-runs 1
+```
+
+Install the ML runtime and optional SHAP dependency with `pip install -e "ml[explain]"`. See the [backend worker guide](backend/README.md), [ML workspace guide](ml/README.md), [research plan](docs/RESEARCH_PLAN.md) and [architecture](docs/ARCHITECTURE.md).
+
+**Research boundary:** no real CICIDS2017 or UNSW-NB15 benchmark CSV has been run yet. Synthetic CI fixtures verify software behaviour only. The worker's alerts are predictions on held-out rows from a labelled benchmark file—not live network monitoring or automated blocking. Dataset-specific duplicate, capture and temporal leakage review is still required before publishing research results.
 
 ## Reproducibility
 
