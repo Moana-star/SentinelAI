@@ -22,7 +22,7 @@ class Command(BaseCommand):
         parser.add_argument("--run-id", help="Process only this queued run UUID.")
         parser.add_argument(
             "--max-runs", type=int, default=1,
-            help="Maximum queued runs to claim in this invocation (1-100).",
+            help="Maximum queued runs to claim in one-shot mode (1-100); ignored with --watch.",
         )
         parser.add_argument(
             "--poll-interval", type=float, default=5.0,
@@ -49,7 +49,7 @@ class Command(BaseCommand):
 
         processed = 0
         failures = 0
-        while processed < max_runs:
+        while options["watch"] or processed < max_runs:
             run = claim_next_run(run_id=run_id)
             if run is None:
                 if options["watch"] and not run_id:
