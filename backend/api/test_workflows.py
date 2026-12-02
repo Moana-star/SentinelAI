@@ -1,0 +1,136 @@
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from rest_framework.test import APITestCase
+
+from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
+
+
+User = get_user_model()
+
+
+class SentinelWorkflowAPITests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="analyst", password="test-password-123")
+        group, _ = Group.objects.get_or_create(name="Security Analyst")
+        self.user.groups.add(group)
+        self.client.force_authenticate(user=self.user)
+
+    def create_dataset(self):
+        response = self.client.post(
+            "/api/datasets/",
+            {
+                "name": "CICIDS2017 sample",
+                "source": "CICIDS2017",
+                "file_name": "sample.csv",
+                "sha256": "a" * 64,
+                "row_count": 1200,
+                "feature_count": 78,
+                "target_column": "Label",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        return response.data["id"]
+
+    def test_analyst_can_register_dataset_and_event_is_audited(self):
+        dataset_id = self.create_dataset()
+        dataset = DatasetRecord.objects.get(pk=dataset_id)
+        self.assertEqual(dataset.created_by, self.user)
+        event = AuditEvent.objects.get(entity_id=str(dataset.pk))
+        self.assertEqual(event.actor, self.user)
+        self.assertEqual(event.action, AuditEvent.Action.CREATE)
+
+    def test_analyst_can_queue_detection_run_but_cannot_set_completion_state(self):
+        dataset_id = self.create_dataset()
+        response = self.client.post(
+            "/api/runs/",
+            {"dataset": dataset_id, "model_version": "baseline-rf-v1", "status": "completed"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        run = DetectionRun.objects.get(pk=response.data["id"])
+        self.assertEqual(run.status, DetectionRun.Status.QUEUED)
+        self.assertEqual(run.created_by, self.user)
+
+    def test_analyst_can_create_alert_and_investigation(self):
+        dataset_id = self.create_dataset()
+        run = DetectionRun.objects.create(
+            dataset_id=dataset_id, model_version="baseline-rf-v1", created_by=self.user
+        )
+        alert_response = self.client.post(
+            "/api/alerts/",
+            {
+                "detection_run": str(run.pk),
+                "record_reference": 17,
+                "predicted_label": "DoS",
+                "severity": "high",
+                "confidence": "0.970000",
+                "explanation": {"method": "pending"},
+            },
+            format="json",
+        )
+        self.assertEqual(alert_response.status_code, 201, alert_response.data)
+        alert_id = alert_response.data["id"]
+        investigation_response = self.client.post(
+            "/api/investigations/",
+            {"alert": alert_id, "notes": "Initial analyst review."},
+            format="json",
+        )
+        self.assertEqual(investigation_response.status_code, 201, investigation_response.data)
+        self.assertTrue(Investigation.objects.filter(alert_id=alert_id).exists())
+
+    def test_alert_status_changes_create_audit_event(self):
+        dataset_id = self.create_dataset()
+        run = DetectionRun.objects.create(
+            dataset_id=dataset_id, model_version="baseline-rf-v1", created_by=self.user
+        )
+        alert = Alert.objects.create(
+            detection_run=run, record_reference=9, predicted_label="PortScan",
+            severity="medium", confidence="0.800000",
+        )
+        response = self.client.patch(
+            f"/api/alerts/{alert.pk}/", {"status": "investigating"}, format="json"
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        event = AuditEvent.objects.filter(
+            entity_type="Alert", entity_id=str(alert.pk),
+            action=AuditEvent.Action.STATUS_CHANGE,
+        ).latest("created_at")
+        self.assertEqual(event.metadata["previous_status"], "new")
+        self.assertEqual(event.metadata["status"], "investigating")
+
+    def test_overview_returns_persisted_counts(self):
+        self.create_dataset()
+        response = self.client.get("/api/overview/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["datasets"], 1)
+        self.assertEqual(response.data["validated_datasets"], 0)
+
+    def test_audit_endpoint_is_read_only(self):
+        response = self.client.post(
+            "/api/audit-events/",
+            {"action": "create", "entity_type": "Alert", "entity_id": "x", "summary": "fake"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+
+    def test_research_evaluator_can_read_audit_but_cannot_mutate_workflows(self):
+        evaluator = User.objects.create_user(username="evaluator", password="test-password-123")
+        group, _ = Group.objects.get_or_create(name="Research Evaluator")
+        evaluator.groups.add(group)
+        self.client.force_authenticate(user=evaluator)
+        self.assertEqual(self.client.get("/api/audit-events/").status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                "/api/datasets/",
+                {"name": "blocked", "file_name": "blocked.csv"},
+                format="json",
+            ).status_code,
+            403,
+        )
+
+    def test_unauthenticated_user_cannot_access_research_data(self):
+        self.client.force_authenticate(user=None)
+        self.assertEqual(self.client.get("/api/overview/").status_code, 403)
+        self.assertEqual(self.client.get("/api/datasets/").status_code, 403)
