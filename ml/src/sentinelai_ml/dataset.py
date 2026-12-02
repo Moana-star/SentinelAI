@@ -8,6 +8,7 @@ or re-labelled during inspection.
 from __future__ import annotations
 
 import csv
+import hashlib
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,17 @@ def read_column_names(csv_path: Path) -> list[str]:
         )
 
     return names
+
+
+def calculate_sha256(file_path: Path, chunk_size: int = 1024 * 1024) -> str:
+    """Return a SHA-256 checksum without loading the file into memory."""
+    digest = hashlib.sha256()
+
+    with file_path.open("rb") as file:
+        while chunk := file.read(chunk_size):
+            digest.update(chunk)
+
+    return digest.hexdigest()
 
 
 def inspect_csv(
@@ -132,6 +144,7 @@ def inspect_csv(
     return {
         "file_name": path.name,
         "file_size_bytes": path.stat().st_size,
+        "sha256": calculate_sha256(path),
         "row_count": row_count,
         "column_count": len(columns),
         "columns": columns,
@@ -147,6 +160,14 @@ def inspect_csv(
             usable_label_count > 0
             and missing_target_rows == 0
             and len(label_counts) >= 2
+        ),
+        "requires_feature_cleaning": (
+            any(
+                count > 0
+                for column, count in missing_values.items()
+                if column != cleaned_target
+            )
+            or numeric_infinite_values > 0
         ),
         "notes": [
             "Inspection does not modify or clean the source dataset.",
