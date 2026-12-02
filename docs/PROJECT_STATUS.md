@@ -17,7 +17,9 @@ Last updated: 2 December 2026.
 - Dataset status distinguishes basic structural validation from separate research approval. An authorised administrator must review feature semantics and leakage risks before approving a dataset; approval changes are audited, and detection runs are blocked until approval.
 - CSV upload inspection checks UTF-8 parsing, non-empty and unique headers (including punctuation-normalised duplicates), target-column presence, malformed rows, missing target labels and class distribution without loading the whole file into memory.
 - Dataset upload validation now includes conservative identifier/timestamp/endpoint/target-proxy feature flags for manual review. These flags do not automatically remove columns and do not establish that the data is leakage-free.
-- Queue requests require explicit benign label, provenance, and keep/exclude decisions with research rationales for all flagged columns; configuration is validated server-side.
+- Queue requests require explicit benign label, provenance, and keep/exclude decisions with research rationales for all flagged columns; configuration is type-checked and bounded server-side.
+- Administrator research approval now requires a stored uploaded CSV, passed structural/label checks and non-empty human review notes; approval status changes are audited.
+- Model-generated alert evidence (run, row reference, predicted class, score, severity and explanation) is read-only through the analyst API and Django admin; analysts can update alert workflow status only.
 - React/Vite analyst interface connected to the authenticated API for login/logout, overview counts, CSV upload and registry, queued run records, alert review, investigations and audit history.
 - Explainability and model-evaluation screens read completed run summaries and model-generated alert explanations; they remain empty until a real dataset is processed.
 - Chunked ML CSV inspector implemented with checksums, class counts, missing values, numeric infinities and conservative feature-schema risk flags.
@@ -44,7 +46,8 @@ Last updated: 2 December 2026.
 - CSV upload API, frontend upload integration and all three CI jobs passed together in run 99: https://github.com/Moana-star/SentinelAI/actions/runs/46899249540
 - Punctuation-normalised CSV header validation passed in run 103: https://github.com/Moana-star/SentinelAI/actions/runs/46899395472.
 - Authenticated CSV-only dataset registration, server-controlled provenance, explicit research approval gating, trusted model-only alert creation, admin approval auditing and the corresponding UI/API tests passed all three jobs in run 133: https://github.com/Moana-star/SentinelAI/actions/runs/46900387184.
-- The latest fully successful worker integration CI run passed Django tests, React production build and ML tests in run 169: https://github.com/Moana-star/SentinelAI/actions/runs/46917450050.
+- Worker integration, model artifact storage/checksum verification, frontend SHAP/evaluation views and real SHAP binary/multiclass synthetic integration tests passed all three CI jobs in run 183 (38 ML tests passed): https://github.com/Moana-star/SentinelAI/actions/runs/46918366706.
+- The latest full CI run, including queue configuration bounds, alert evidence immutability, dataset approval requirements, Django tests, React production build and SHAP-enabled ML tests, passed all three jobs in run 192: https://github.com/Moana-star/SentinelAI/actions/runs/46918856727.
 
 ## Not yet completed or verified
 
