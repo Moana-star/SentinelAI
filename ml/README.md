@@ -47,7 +47,7 @@ This is a row-level split, not a group-aware or time-aware split. Investigate du
 
 The first experiment compares Logistic Regression, Decision Tree and Random Forest. Numeric features are median-imputed and standardised; categorical features are mode-imputed and one-hot encoded. All learned preprocessing is inside a scikit-learn Pipeline and is fitted on training rows only.
 
-The candidate with the highest validation macro-F1 is selected. Only that selected candidate is evaluated on the final test split. The summary reports accuracy, macro precision/recall/F1, confusion matrix, per-class results, benign false-positive rate, false alerts per 10,000 benign rows, fit time and prediction time.
+The candidate with the highest validation macro-F1 is selected. A binary alert threshold is then selected on validation data only: it maximises attack recall subject to a configured maximum benign false-positive rate (default 1%). Only after both selections are complete is the selected candidate evaluated on the final test split. The summary reports multiclass accuracy, macro precision/recall/F1, confusion matrix, per-class results, plus binary alert precision/recall/F1, benign false-positive rate and false alerts per 10,000 benign rows. Fit and prediction timings are also recorded.
 
 Example:
 
@@ -73,6 +73,7 @@ result = run_baseline_experiment(
     excluded_columns=(),
     random_state=42,
     n_estimators=150,
+    max_benign_fpr=0.01,
 )
 
 with open("baseline-results.json", "w", encoding="utf-8") as file:
@@ -84,7 +85,7 @@ print(result["summary"]["final_test_results"])
 
 **Important:** replace `BENIGN` with the exact benign label used by the selected dataset. Do not assume label spelling or feature meanings. Review identifiers, flow IDs, timestamps, duplicate records, capture-session relationships and features that may encode the target before training. Pass reviewed exclusions through `excluded_columns`.
 
-The experiment uses synthetic data in unit tests only. No benchmark result is claimed until the pipeline has been run against a documented real dataset. Timing from a local experiment is not a controlled deployment benchmark. No probability calibration or threshold tuning is included yet.
+The experiment uses synthetic data in unit tests only. No benchmark result is claimed until the pipeline has been run against a documented real dataset. Timing from a local experiment is not a controlled deployment benchmark. The alert threshold is selected using validation data and is not probability-calibrated. The false-positive-rate cap is a research setting: justify it in the methodology, report the achieved validation and test false-alert rates, and do not change it after inspecting test results.
 
 ## 5. Research safeguards
 
