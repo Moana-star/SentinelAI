@@ -50,12 +50,12 @@ The frontend communicates with Django through versioned JSON API endpoints. It m
 ## 3. Backend
 
 Django REST Framework handles:
-- authentication and role-based permissions;
-- upload validation and metadata;
-- detection job orchestration;
-- alert and investigation records;
+- CSRF-protected session authentication and server-side group-based role permissions;
+- private CSV upload, streaming structural inspection, checksum and dataset metadata;
+- persisted detection-run queue records (execution worker not connected yet);
+- alert and investigation records with analyst status updates;
 - model metadata and evaluation reports;
-- audit events.
+- append-only application audit events exposed through a read-only API.
 
 Proposed Django application boundaries:
 - accounts
@@ -77,7 +77,7 @@ SHAP explanations should be generated only for supported model and input combina
 
 ## 5. Data storage
 
-PostgreSQL is planned for users, dataset metadata, detection runs, alerts, investigations, model versions, and audit records. Uploaded source files should be stored separately from relational metadata, with strict size/type validation and access controls.
+PostgreSQL is planned for users, dataset metadata, detection runs, alerts, investigations, model versions, and audit records. Uploaded source files are stored separately from relational metadata in a private, non-served media directory with a configurable size limit and CSV structure checks. The current local filesystem storage is not yet a production durable-storage solution; deployment must configure private object storage and retention controls.
 
 Do not store raw network data longer than required by the documented research and operational purpose.
 
