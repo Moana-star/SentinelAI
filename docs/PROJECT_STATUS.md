@@ -5,55 +5,56 @@ Last updated: 2 December 2026.
 ## Completed
 
 - Public GitHub repository established on `main`.
-- Project README and research question documented.
-- Initial architecture, research plan, security requirements, and test plan documented.
-- Dataset provenance and experiment logging guidance added.
-- Root ignore rules and environment-variable template added.
-- Django REST Framework project scaffold created.
-- Public API health endpoint and initial Django test authored.
-- React/Vite dashboard shell created with responsive layout and honest empty states.
-- CI workflow covers Django checks/tests, React production build, and ML data validation tests.
-- Chunked CSV dataset inspector implemented, including class counts, missing values, numeric infinities, SHA-256 provenance and conservative feature-schema risk flags for manual review.
-- Reproducible two-stage stratified train/validation/test row splitter implemented, with label/fraction checks and disjoint/exhaustive index validation.
-- Baseline ML experiment pipeline implemented for Logistic Regression, Decision Tree and Random Forest.
-- Numeric and categorical preprocessing is held inside scikit-learn pipelines and fitted on training rows only.
-- Candidate selection uses validation macro-F1; the selected candidate is evaluated on the final test split.
+- Project README, research question, initial architecture, research plan, security requirements, test plan and dataset provenance guidance documented.
+- Root ignore rules and environment-variable templates added; private uploaded datasets and generated model/data artifacts are excluded from Git.
+- Django REST Framework backend with environment-based production security settings, API throttling, credentialed CORS and CSRF-aware session authentication.
+- Server-side roles implemented for Administrator, Security Analyst and Research Evaluator, with a management command to create the role groups.
+- Database models and migrations implemented for dataset records, detection-run records, alerts, investigations and audit events.
+- Role-protected APIs implemented for overview counts, dataset records, queued runs, alerts, investigations and read-only audit history.
+- Audit events are generated for dataset, run, alert and investigation creation/update operations. Destructive API methods are disabled for core records; audit history is read-only through the API and Django admin.
+- Authenticated, CSRF-protected session login/logout and session-status endpoints implemented and tested.
+- Bounded CSV upload endpoint implemented. It stores original files under a private, non-served media directory and computes SHA-256 while streaming.
+- CSV upload inspection checks UTF-8 parsing, non-empty and unique headers (including punctuation-normalised duplicates), target-column presence, malformed rows, missing target labels and class distribution without loading the whole file into memory.
+- Dataset validation status means only that basic CSV structure and target-label checks passed. It does not mean the feature set is clean, leakage-free or approved for research training.
+- React/Vite analyst interface connected to the authenticated API for login/logout, overview counts, CSV upload and registry, queued run records, alert review, investigations and audit history.
+- Explainability and model-evaluation screens clearly state that they are not connected until validated model artifacts and real experiments exist.
+- Chunked ML CSV inspector implemented with checksums, class counts, missing values, numeric infinities and conservative feature-schema risk flags.
+- Reproducible two-stage stratified train/validation/test row splitter implemented, with validation and disjoint/exhaustive index checks.
+- Baseline ML experiment pipeline implemented for Logistic Regression, Decision Tree and Random Forest. Preprocessing is fitted on training rows only; candidate selection uses validation macro-F1.
 - Validation-only binary alert threshold selection maximises attack recall subject to a configurable benign false-positive-rate cap; the selected threshold is then applied once to final test data.
 - Metrics include accuracy, macro precision/recall/F1, confusion matrix, per-class metrics, benign false-positive rate and false alerts per 10,000 benign rows.
-- Synthetic-data unit tests cover baseline selection, unseen categories, benign-label validation, explicit feature exclusions, invalid splits and infinite-value handling. Schema-audit tests cover identifier, timestamp, endpoint/capture and possible target-proxy flags. Synthetic results are software tests, not research findings.
-- Benchmark source and acquisition guidance documented for CICIDS2017 and the independent UNSW-NB15 candidate; no PCAP download is required for the current tabular-flow design.
-- Django production configuration hardened: DEBUG defaults to false, production requires a real secret key, host/CORS/CSRF settings are environment-configurable, secure cookies and baseline security headers are configured, and API throttling is enabled.
-- Local versus production environment setup documented.
-- CI includes Django deployment security checks using production-like environment settings.
+- Synthetic unit tests cover the ML utilities, schema audit, upload validation, role permissions, session CSRF protection and analyst workflow APIs. Synthetic test results are software verification, not research findings.
+- CICIDS2017 and UNSW-NB15 source guidance documented. The current tabular-flow design does not require downloading PCAP captures.
 
 ## Verified in GitHub Actions
 
 - Security-hardening workflow run 34 passed all three jobs, including Django production security checks: https://github.com/Moana-star/SentinelAI/actions/runs/46895107259
-- Baseline implementation and test workflow run 41 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896047821
-- Follow-up threshold tests workflow run 42 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896065859
-- Project status documentation workflow run 44 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896099295
-- Feature-schema audit, its integration into CSV inspection, tests, ML workflow documentation and benchmark source guidance all passed CI runs 45–51. Latest run 51 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896672315.
+- Baseline ML pipeline run 41 and threshold test run 42 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896047821 and https://github.com/Moana-star/SentinelAI/actions/runs/46896065859
+- Feature-schema audit and benchmark-source milestone run 51 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896672315
+- Authenticated analyst API, migration checks, session/CSRF tests, React production build and ML test suite passed together in run 79: https://github.com/Moana-star/SentinelAI/actions/runs/46898528309
+- CSV upload API, frontend upload integration and all three CI jobs passed together in run 99: https://github.com/Moana-star/SentinelAI/actions/runs/46899249540
+- Follow-up punctuation-normalised CSV header validation is running in the latest CI workflow and must pass before that small follow-up is marked verified.
 
 ## Not yet completed or verified
 
-- No benchmark dataset has been downloaded, inspected, or approved for the actual research experiment.
-- No real-dataset model has been trained; no intrusion-detection performance metrics are available.
+- No real CICIDS2017 or UNSW-NB15 benchmark CSV has been uploaded or inspected in this project.
+- No real-dataset model has been trained; no intrusion-detection performance metrics or research findings are available.
 - The current splitter is row-stratified; duplicate-flow, capture-group and time-based leakage checks remain dataset-specific work.
-- Probability calibration has not been implemented; the threshold operates on model scores/probabilities and is not claimed to be calibrated.
-- No controlled memory benchmark or deployment-grade inference benchmark has been produced.
-- No authenticated analyst workflows or database models have been implemented.
-- No file-upload or batch-detection endpoint exists yet.
-- No SHAP integration exists yet.
-- No deployment has been configured.
+- Dataset upload inspection is structural only. Numeric cleaning, feature semantics, duplicate analysis, target-proxy review and research split approval remain outstanding.
+- Detection-run records can be queued, but background model execution and saved-model inference are not connected to the API.
+- SHAP global and per-event explanations are not integrated.
+- Controlled memory, latency and throughput benchmarks have not been produced.
+- Independent-dataset evaluation has not been run.
+- Production private object storage, PostgreSQL hosting, deployment and production smoke/security testing are not configured.
 
 ## Next implementation milestones
 
-1. Verify the latest schema-audit implementation and tests in GitHub Actions.
-2. Obtain the selected CICIDS2017 labelled CSV file(s), without downloading PCAP captures.
-3. Review exact duplicate/overlap risks, feature semantics and label mapping for the selected files.
-4. Implement dataset-specific leakage checks and a justified split design.
-5. Run recorded baseline experiments and false-alert/resource analyses on the real benchmark.
-6. Implement database-backed dataset runs, alerts, investigations, and audit trail.
-7. Integrate per-event explainability and independent dataset evaluation.
-8. Complete the final research report, security review, accessibility review, and technical defence.
-9. Configure and deploy the verified application to Vercel, then run production smoke and security tests.
+1. Finish verification of the latest CSV validation changes.
+2. Inspect the real labelled CICIDS2017 CSV selected for the research; record provenance, checksum, exact labels and feature semantics.
+3. Implement dataset-specific duplicate, capture and temporal leakage checks, and justify the final split design.
+4. Connect the approved training experiment to a reproducible offline job and persist versioned model artifacts and measured results.
+5. Add a controlled inference execution service and create alert records only from actual model predictions.
+6. Integrate SHAP explanations for supported model/input combinations and clearly label explanations as model-behaviour evidence, not causal proof.
+7. Evaluate the final protocol on the independent UNSW-NB15 dataset with transparent feature/label mapping limitations.
+8. Measure memory, latency, throughput and false alerts under controlled conditions; complete ablations and the research report.
+9. Configure durable private object storage, PostgreSQL and a Python-compatible backend host; deploy only after end-to-end and security verification.
