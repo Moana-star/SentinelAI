@@ -219,6 +219,19 @@ class SentinelWorkflowAPITests(APITestCase):
         )
         self.assertEqual(response.status_code, 401)
 
+    def test_user_without_sentinel_role_cannot_start_a_session(self):
+        client = APIClient(enforce_csrf_checks=True)
+        User.objects.create_user(username="unassigned", password="correct-password")
+        token = client.get("/api/auth/csrf/").data["csrfToken"]
+        response = client.post(
+            "/api/auth/login/",
+            {"username": "unassigned", "password": "correct-password"},
+            format="json",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("workspace role", response.data["detail"])
+
     def test_unauthenticated_user_cannot_access_research_data(self):
         self.client.force_authenticate(user=None)
         self.assertEqual(self.client.get("/api/overview/").status_code, 403)
