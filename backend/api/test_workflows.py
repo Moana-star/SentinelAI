@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient, APITestCase
 
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
@@ -56,6 +57,30 @@ class SentinelWorkflowAPITests(APITestCase):
         dataset_id = self.create_dataset()
         dataset = DatasetRecord.objects.get(pk=dataset_id)
         self.assertEqual(dataset.status, DatasetRecord.Status.PENDING)
+
+    def test_analyst_can_upload_and_register_a_structurally_valid_csv(self):
+        uploaded = SimpleUploadedFile(
+            "tiny-benchmark.csv",
+            b"Flow Duration,Label\\n10,BENIGN\\n20,DoS\\n",
+            content_type="text/csv",
+        )
+        response = self.client.post(
+            "/api/datasets/upload/",
+            {
+                "file": uploaded,
+                "name": "Tiny benchmark",
+                "source": "CICIDS2017",
+                "target_column": "Label",
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        dataset = DatasetRecord.objects.get(pk=response.data["id"])
+        self.assertEqual(dataset.status, DatasetRecord.Status.VALIDATED)
+        self.assertEqual(dataset.row_count, 2)
+        self.assertEqual(dataset.validation_report["class_distribution"], {"BENIGN": 1, "DoS": 1})
+        self.assertTrue(dataset.source_file.storage.exists(dataset.source_file.name))
+        dataset.source_file.delete(save=False)
 
     def test_dataset_records_cannot_be_deleted_through_api(self):
         dataset_id = self.create_dataset()
