@@ -301,7 +301,7 @@ function App() {
 
           {active === "Overview" && <OverviewPage overview={overview} apiStatus={apiStatus} />}
           {active === "Datasets" && <section className="content-panel">
-            <div className="panel-heading"><div><h3>Dataset registry</h3><p>Metadata records only. CSV upload and inspection are not connected to this screen yet.</p></div></div>
+            <div className="panel-heading"><div><h3>Dataset registry</h3><p>Upload a labelled CSV for private storage, structural inspection and provenance recording.</p></div></div>
             {!isResearchEvaluator && <form className="workflow-form" onSubmit={submitDataset}>
               <label>Dataset name<input required value={datasetForm.name} onChange={(e) => setDatasetForm({ ...datasetForm, name: e.target.value })} placeholder="CICIDS2017 selected flows" /></label>
               <label>Source<select value={datasetForm.source} onChange={(e) => setDatasetForm({ ...datasetForm, source: e.target.value })}><option>CICIDS2017</option><option>UNSW-NB15</option><option>Other</option></select></label>
@@ -309,7 +309,7 @@ function App() {
               <label>Target column<input required value={datasetForm.target_column} onChange={(e) => setDatasetForm({ ...datasetForm, target_column: e.target.value })} /></label>
               <span className="upload-hint">Maximum upload size: 50 MB. The original file is stored privately and is not publicly downloadable.</span>
               <label className="wide-field">Notes<textarea value={datasetForm.notes} onChange={(e) => setDatasetForm({ ...datasetForm, notes: e.target.value })} rows="2" placeholder="Source URL, acquisition date, provenance…" /></label>
-              <button className="primary-button" disabled={busy} type="submit">{busy ? "Saving…" : "Register metadata"} <span>→</span></button>
+              <button className="primary-button" disabled={busy} type="submit">{busy ? "Uploading…" : "Upload and inspect CSV"} <span>→</span></button>
             </form>}
             <DataTable columns={[
               { key: "name", label: "Dataset" }, { key: "source", label: "Source" },
