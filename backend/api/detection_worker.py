@@ -235,6 +235,10 @@ def process_detection_run(run: DetectionRun) -> dict:
             "explanation_method": explanation_result["method"],
             "shap_global_top_features": explanation_result["global_top_features"],
             "shap_explained_rows": explanation_result["explained_records"],
+            "shap_sample_scope": (
+                "Highest-scoring held-out alert rows" if len(alerts)
+                else "First up to 25 held-out test rows; no alert crossed the selected threshold"
+            ),
             "score_interpretation": (
                 "Attack score is 1 - P(benign) from the fitted classifier. "
                 "It is not probability-calibrated and is not proof of malicious activity."
