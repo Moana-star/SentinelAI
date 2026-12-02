@@ -2,7 +2,7 @@
 
 This workspace contains the research code for data inspection, preparation, model training, evaluation, explainability, and inference.
 
-The first tool inspects a labelled CSV in chunks. It does not silently edit the source file or claim that a dataset is suitable simply because it can be read.
+The first tools inspect labelled CSV files and create reproducible row-level train/validation/test splits. They do not silently edit the source file or claim that a dataset is suitable simply because it can be read.
 
 ## 1. Install dependencies
 
@@ -31,12 +31,36 @@ The tool reports file size, SHA-256 checksum, row and column counts, column name
 
 It reads the CSV in chunks to reduce memory pressure. The default chunk size is 50,000 rows and can be changed with `--chunk-size`.
 
-## 3. Run tests
+## 3. Create a reproducible split
+
+The splitting helper returns row positions for training (70%), validation (15%), and final testing (15%). It uses stratification and a fixed random seed by default.
+
+```python
+import pandas as pd
+from sentinelai_ml.splitting import create_stratified_split
+
+flows = pd.read_csv("flows.csv")
+split = create_stratified_split(flows["Label"], random_state=42)
+
+train_rows = flows.iloc[split["train"]]
+validation_rows = flows.iloc[split["validation"]]
+test_rows = flows.iloc[split["test"]]
+
+print(split["row_counts"])
+print(split["class_counts"])
+```
+
+The helper validates missing/blank labels, class count, split fractions, and that the resulting indices are disjoint and exhaustive. Save the returned metadata with the experiment record.
+
+**Important research limitation:** this is a stratified row-level split. It does not prevent leakage from duplicate flows, related capture sessions, temporal dependencies, or target-encoding features. Those must be investigated using the selected dataset's structure before treating results as independent. Keep the final test set untouched during model selection and threshold tuning.
+
+## 4. Run tests
+
+From the repository root:
 
 ```powershell
-pip install pytest
-$env:PYTHONPATH = "src"
-python -m pytest
+pip install -e "ml[test]"
+python -m pytest ml/tests -q
 ```
 
 ## Research safeguards
@@ -46,5 +70,6 @@ python -m pytest
 - Confirm the label column and meaning with the dataset documentation.
 - Investigate duplicates and overlapping captures before splitting.
 - Fit all learned preprocessing on training data only.
-- Never use the final test set to select models or thresholds.
+- Use validation data for model selection and threshold tuning.
+- Use the final test set only for the final evaluation.
 - Do not publish metrics until they have been produced by recorded experiments.
