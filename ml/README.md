@@ -27,7 +27,7 @@ For a CICIDS-style file whose target column is named `Label`:
 python scripts/inspect_dataset.py "C:\path\to\your\flows.csv" --target Label --output ..\research\experiment_logs\dataset-inspection.json
 ```
 
-The tool reports file size, row and column counts, column names, class distribution, missing values, numeric infinite values, and basic readiness checks.
+The tool reports file size, SHA-256 checksum, row and column counts, column names, class distribution, missing values, numeric infinite values, and basic readiness checks. It also flags when feature cleaning is required.
 
 It reads the CSV in chunks to reduce memory pressure. The default chunk size is 50,000 rows and can be changed with `--chunk-size`.
 
