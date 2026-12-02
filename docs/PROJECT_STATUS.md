@@ -16,9 +16,10 @@ Last updated: 2 December 2026.
 - Bounded CSV upload endpoint implemented. It stores original files under a private, non-served media directory and computes SHA-256 while streaming.
 - Dataset status distinguishes basic structural validation from separate research approval. An authorised administrator must review feature semantics and leakage risks before approving a dataset; approval changes are audited, and detection runs are blocked until approval.
 - CSV upload inspection checks UTF-8 parsing, non-empty and unique headers (including punctuation-normalised duplicates), target-column presence, malformed rows, missing target labels and class distribution without loading the whole file into memory.
-- Dataset validation status means only that basic CSV structure and target-label checks passed. It does not mean the feature set is clean, leakage-free or approved for research training.
+- Dataset upload validation now includes conservative identifier/timestamp/endpoint/target-proxy feature flags for manual review. These flags do not automatically remove columns and do not establish that the data is leakage-free.
+- Queue requests require explicit benign label, provenance, and keep/exclude decisions with research rationales for all flagged columns; configuration is validated server-side.
 - React/Vite analyst interface connected to the authenticated API for login/logout, overview counts, CSV upload and registry, queued run records, alert review, investigations and audit history.
-- Explainability and model-evaluation screens clearly state that they are not connected until validated model artifacts and real experiments exist.
+- Explainability and model-evaluation screens read completed run summaries and model-generated alert explanations; they remain empty until a real dataset is processed.
 - Chunked ML CSV inspector implemented with checksums, class counts, missing values, numeric infinities and conservative feature-schema risk flags.
 - Reproducible two-stage stratified train/validation/test row splitter implemented, with validation and disjoint/exhaustive index checks.
 - Baseline ML experiment pipeline implemented for Logistic Regression, Decision Tree and Random Forest. Preprocessing is fitted on training rows only; candidate selection uses validation macro-F1.
@@ -26,7 +27,12 @@ Last updated: 2 December 2026.
 - Metrics include accuracy, macro precision/recall/F1, confusion matrix, per-class metrics, benign false-positive rate and false alerts per 10,000 benign rows.
 - New offline experiment runner records source/version/licence/download date, file checksum, manual feature decisions, split metadata, selected model and measured results. It saves a versioned joblib model and JSON run manifest; all flagged schema columns require an explicit keep/exclude decision with a written rationale.
 - The runner checks that the CSV schema and row count have not changed between inspection and training load, and does not silently sample rows or modify the source file.
-- Synthetic unit tests cover ML utilities, runner decision validation and artifact/provenance persistence, schema audit, upload validation, role permissions, session CSRF protection and analyst workflow APIs. Synthetic test results are software verification, not research findings.
+- Separate Django management-command worker claims queued runs outside HTTP requests, verifies dataset approval and SHA-256 before execution, runs the offline experiment, reloads the saved model artifact, and predicts only on the held-out test partition.
+- Model artifacts are persisted through Django private file storage and their stored SHA-256 is checked. Run summaries retain experiment provenance, metrics, threshold, feature decisions and worker status.
+- SHAP explanations are generated using a bounded training-only background sample. The worker stores top per-alert feature contributions and a bounded-sample mean-absolute-SHAP summary; at most 100 highest-scoring test alerts are persisted per run.
+- Alerts include a one-based source CSV data-row reference, predicted attack class, uncalibrated `1 - P(benign)` score, documented heuristic severity band and SHAP explanation. They are test-benchmark decision-support signals, not live network detections.
+- Frontend queue form captures run provenance and feature decisions, displays schema flags, and renders completed-run metrics and SHAP summaries.
+- Synthetic unit tests cover worker execution, model artifact persistence, checksum validation and explained-alert creation using a mocked SHAP explainer. Synthetic test results are software verification, not research findings.
 - CICIDS2017 and UNSW-NB15 source guidance documented. The current tabular-flow design does not require downloading PCAP captures.
 
 ## Verified in GitHub Actions
@@ -38,7 +44,7 @@ Last updated: 2 December 2026.
 - CSV upload API, frontend upload integration and all three CI jobs passed together in run 99: https://github.com/Moana-star/SentinelAI/actions/runs/46899249540
 - Punctuation-normalised CSV header validation passed in run 103: https://github.com/Moana-star/SentinelAI/actions/runs/46899395472.
 - Authenticated CSV-only dataset registration, server-controlled provenance, explicit research approval gating, trusted model-only alert creation, admin approval auditing and the corresponding UI/API tests passed all three jobs in run 133: https://github.com/Moana-star/SentinelAI/actions/runs/46900387184.
-- The latest documentation-only status update passed all three CI jobs in run 135: https://github.com/Moana-star/SentinelAI/actions/runs/46900573339.
+- The latest fully successful worker integration CI run passed Django tests, React production build and ML tests in run 169: https://github.com/Moana-star/SentinelAI/actions/runs/46917450050.
 
 ## Not yet completed or verified
 
@@ -46,8 +52,8 @@ Last updated: 2 December 2026.
 - No real-dataset model has been trained; no intrusion-detection performance metrics or research findings are available.
 - The current splitter is row-stratified; duplicate-flow, capture-group and time-based leakage checks remain dataset-specific work.
 - Dataset upload inspection is structural only. Numeric cleaning, feature semantics, duplicate analysis, target-proxy review and human research approval remain outstanding; the application now requires that approval before queuing a run.
-- Detection-run records can be queued, but background model execution and saved-model inference are not connected to the API.
-- SHAP global and per-event explanations are not integrated.
+- The real SHAP library path is optional and is not exercised by the CI worker test, which mocks the explainer. A real-data SHAP smoke test remains outstanding.
+- The worker processes held-out rows from a labelled benchmark; it is not a live packet/flow ingestion service and has no online inference endpoint.
 - Controlled memory, latency and throughput benchmarks have not been produced.
 - Independent-dataset evaluation has not been run.
 - Production private object storage, PostgreSQL hosting, deployment and production smoke/security testing are not configured.
@@ -56,9 +62,9 @@ Last updated: 2 December 2026.
 
 1. Review a real labelled CICIDS2017 CSV selected for the research; record provenance, checksum, exact labels and feature semantics.
 2. Implement dataset-specific duplicate, capture and temporal leakage checks, and justify the final split design.
-3. Connect the approved training experiment to a reproducible background job and persist versioned model artifacts and measured results.
-4. Add a controlled inference execution service and create alert records only from actual model predictions.
-5. Integrate SHAP explanations for supported model/input combinations and clearly label explanations as model-behaviour evidence, not causal proof.
+3. Perform dataset-specific duplicate, capture-group and temporal leakage checks and justify whether a row, group or time split is scientifically appropriate.
+4. Run the worker on the real approved CICIDS2017 CSV and inspect model results, stored artifact integrity, alerts and real SHAP outputs; do not use synthetic metrics as research findings.
+5. Smoke-test the optional SHAP library against each supported selected estimator and document its output shape and runtime.
 6. Evaluate the final protocol on the independent UNSW-NB15 dataset with transparent feature/label mapping limitations.
 7. Measure memory, latency, throughput and false alerts under controlled conditions; complete ablations and the research report.
-8. Configure durable private object storage, PostgreSQL and a Python-compatible backend host; deploy only after end-to-end and security verification.
+8. Configure durable private object storage, PostgreSQL and a Python-compatible backend/worker host; deploy only after end-to-end and security verification.
