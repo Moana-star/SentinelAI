@@ -49,7 +49,7 @@ def _validate_inputs(
     target = pd.Series(labels).reset_index(drop=True)
     if target.isna().any():
         raise DatasetValidationError("Target labels contain missing values.")
-    target = target.astype("string").str.strip()
+    target = target.astype(str).str.strip()
     if target.eq("").any():
         raise DatasetValidationError("Target labels contain blank values.")
     if target.nunique() < 2:
@@ -98,7 +98,7 @@ def _build_preprocessor(features: pd.DataFrame) -> ColumnTransformer:
     if numeric_columns:
         numeric_pipeline = Pipeline(
             steps=[
-                ("imputer", SimpleImputer(strategy="median")),
+                ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
                 ("scaler", StandardScaler()),
             ]
         )
@@ -107,7 +107,7 @@ def _build_preprocessor(features: pd.DataFrame) -> ColumnTransformer:
     if categorical_columns:
         categorical_pipeline = Pipeline(
             steps=[
-                ("imputer", SimpleImputer(strategy="most_frequent")),
+                ("imputer", SimpleImputer(strategy="most_frequent", keep_empty_features=True)),
                 ("one_hot", OneHotEncoder(handle_unknown="ignore")),
             ]
         )
