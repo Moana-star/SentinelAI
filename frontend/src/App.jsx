@@ -305,7 +305,7 @@ function App() {
               { key: "name", label: "Dataset" }, { key: "source", label: "Source" },
               { key: "file_name", label: "File name" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status}</span> },
               { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
-            ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Register the metadata for a labelled CSV dataset when it is available."} />
+            ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Register the metadata for a labelled CSV dataset when it is available." />
           </section>}
 
           {active === "Detection runs" && <section className="content-panel">
@@ -319,7 +319,7 @@ function App() {
               { key: "model_version", label: "Model version" }, { key: "dataset", label: "Dataset", render: (r) => datasets.find((d) => d.id === r.dataset)?.name || String(r.dataset).slice(0, 8) },
               { key: "status", label: "Status", render: (r) => <span className="state-pill">{r.status}</span> },
               { key: "rows_processed", label: "Rows processed" }, { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
-            ]} rows={runs} emptyTitle="No detection runs" emptyDetail="A queued record will appear here after an analyst requests a run."} />
+            ]} rows={runs} emptyTitle="No detection runs" emptyDetail="A queued record will appear here after an analyst requests a run." />
           </section>}
 
           {active === "Threat alerts" && <section className="content-panel">
@@ -329,7 +329,7 @@ function App() {
               { key: "confidence", label: "Confidence" }, { key: "status", label: "Status" },
               { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "actions", label: "Review", render: (r) => <select aria-label={`Update alert ${r.id}`} value={r.status} disabled={busy} onChange={(e) => updateAlert(r, e.target.value)}><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select> },
-            ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified detection process produces them."} />
+            ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified detection process produces them." />
           </section>}
 
           {active === "Investigations" && <section className="content-panel">
@@ -343,7 +343,7 @@ function App() {
               { key: "alert", label: "Alert", render: (r) => alerts.find((a) => a.id === r.alert)?.predicted_label || String(r.alert).slice(0, 8) },
               { key: "status", label: "Status" }, { key: "outcome", label: "Outcome" }, { key: "notes", label: "Analyst notes" },
               { key: "actions", label: "Update", render: (r) => <div className="inline-actions"><select aria-label="Investigation status" value={r.status} disabled={busy || isResearchEvaluator} onChange={(e) => updateInvestigation(r, e.target.value, r.outcome)}><option value="open">Open</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option></select><select aria-label="Investigation outcome" value={r.outcome} disabled={busy || isResearchEvaluator} onChange={(e) => updateInvestigation(r, r.status, e.target.value)}><option value="pending">Pending</option><option value="true_positive">True positive</option><option value="false_positive">False positive</option><option value="inconclusive">Inconclusive</option></select></div> },
-            ]} rows={investigations} emptyTitle="No investigations opened" emptyDetail="Open an investigation from an existing alert to record analyst review."} />
+            ]} rows={investigations} emptyTitle="No investigations opened" emptyDetail="Open an investigation from an existing alert to record analyst review." />
           </section>}
 
           {active === "Audit trail" && <section className="content-panel">
@@ -352,7 +352,7 @@ function App() {
               { key: "created_at", label: "Timestamp", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "actor_username", label: "Actor" }, { key: "action", label: "Action" },
               { key: "entity_type", label: "Record type" }, { key: "summary", label: "Event" },
-            ]} rows={auditEvents} emptyTitle="Audit trail is empty" emptyDetail="Dataset, alert and investigation changes will be recorded here."} />
+            ]} rows={auditEvents} emptyTitle="Audit trail is empty" emptyDetail="Dataset, alert and investigation changes will be recorded here." />
           </section>}
 
           {active === "Explainability" && <PlaceholderPage title="Explainability laboratory" detail="Per-event and global SHAP explanations will be connected after a validated model artifact is available." />}
