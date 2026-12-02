@@ -18,11 +18,15 @@ Last updated: 2 December 2026.
 - Reproducible two-stage stratified train/validation/test row splitter implemented.
 - Splitter validates labels and fractions, records class/row counts and seed, and checks that indices are disjoint and exhaustive.
 - Unit tests cover dataset inspection and split validation.
+- Django production configuration hardened: DEBUG defaults to false, production requires a real secret key, host/CORS/CSRF settings are environment-configurable, secure cookies and baseline security headers are configured, and API throttling is enabled.
+- Local versus production environment setup documented.
+- CI now includes Django deployment security checks using production-like settings.
 
 ## Verified in GitHub Actions
 
-- Latest verified run: all three jobs passed — Django API tests, React production build, and ML data validation tests.
-- Run: https://github.com/Moana-star/SentinelAI/actions/runs/46893585386
+- Latest fully verified run before the security-hardening commits: all three jobs passed — Django API tests, React production build, and ML data validation tests.
+- Run: https://github.com/Moana-star/SentinelAI/actions/runs/46894522793
+- The new security-hardening and production-check workflow run is pending; do not treat it as passed until its jobs complete.
 
 ## Not yet completed or verified
 
@@ -37,11 +41,12 @@ Last updated: 2 December 2026.
 
 ## Next implementation milestones
 
-1. Verify the new split pipeline through CI.
-2. Inspect the exact CICIDS2017 CSV file(s) selected for the research.
+1. Confirm the production security check and full CI workflow are green.
+2. Inspect the exact CICIDS2017 labelled CSV file(s) selected for the research.
 3. Review duplicate/overlap risks and document label handling for the selected dataset.
-4. Build baseline ML experiments and validation-only model selection.
+4. Build leakage-aware preprocessing and baseline ML experiments with validation-only model selection.
 5. Add false-alert analysis and resource benchmarks.
 6. Implement database-backed dataset runs, alerts, investigations, and audit trail.
 7. Integrate per-event explainability and independent dataset evaluation.
-8. Complete the final research report and technical defence.
+8. Complete the final research report, security review, accessibility review, and technical defence.
+9. Configure and deploy the verified application to Vercel, then run production smoke and security tests.
