@@ -16,7 +16,8 @@ class TimestampedModel(models.Model):
 class DatasetRecord(TimestampedModel):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending review"
-        VALIDATED = "validated", "Validated"
+        VALIDATED = "validated", "Basic checks passed"
+        APPROVED = "approved", "Research review approved"
         REJECTED = "rejected", "Rejected"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
