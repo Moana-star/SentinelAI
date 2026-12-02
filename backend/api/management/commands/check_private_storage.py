@@ -22,7 +22,7 @@ class Command(BaseCommand):
                 "Private storage check requires STORAGE_BACKEND=s3; local filesystem is not production storage."
             )
 
-        key = f"sentinelai-private/health-check/{uuid4().hex}.txt"
+        key = f"health-check/{uuid4().hex}.txt"
         expected = b"SentinelAI private storage round-trip verification."
         stored_name = None
         try:
