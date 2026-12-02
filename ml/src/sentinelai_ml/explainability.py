@@ -49,6 +49,11 @@ def explain_pipeline_predictions(
             background.head(max_background_rows)
         )
         samples_transformed = preprocessor.transform(samples)
+        from scipy import sparse
+        if sparse.issparse(background_transformed):
+            background_transformed = background_transformed.toarray()
+        if sparse.issparse(samples_transformed):
+            samples_transformed = samples_transformed.toarray()
         feature_names = [str(name) for name in preprocessor.get_feature_names_out()]
         class_names = [str(name) for name in classifier.classes_]
 
