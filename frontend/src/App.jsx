@@ -208,6 +208,7 @@ function App() {
           file_name: datasetFile.name,
           name: datasetForm.name,
           source: datasetForm.source,
+          target_column: datasetForm.target_column,
           notes: datasetForm.notes,
         }),
       });
