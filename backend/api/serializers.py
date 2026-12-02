@@ -19,7 +19,7 @@ class DetectionRunSerializer(serializers.ModelSerializer):
         model = DetectionRun
         fields = "__all__"
         read_only_fields = (
-            "id", "created_by", "created_at", "updated_at",
+            "id", "created_by", "created_at", "updated_at", "status",
             "started_at", "completed_at", "rows_processed", "summary",
         )
 
@@ -45,5 +45,8 @@ class AuditEventSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AuditEvent
-        fields = "__all__"
-        read_only_fields = "__all__"
+        fields = (
+            "id", "actor", "actor_username", "action", "entity_type",
+            "entity_id", "summary", "metadata", "created_at",
+        )
+        read_only_fields = fields
