@@ -124,7 +124,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [datasetForm, setDatasetForm] = useState({ name: "", source: "CICIDS2017", file_name: "", sha256: "", target_column: "Label", notes: "" });
+  const [datasetForm, setDatasetForm] = useState({ name: "", source: "CICIDS2017", target_column: "Label", notes: "" });
+  const [datasetFile, setDatasetFile] = useState(null);
   const [runForm, setRunForm] = useState({ dataset: "", model_version: "baseline-random-forest-v1" });
   const [investigationForm, setInvestigationForm] = useState({ alert: "", notes: "" });
 
@@ -187,9 +188,17 @@ function App() {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
-      await apiRequest("/datasets/", { method: "POST", body: JSON.stringify(datasetForm) });
-      setDatasetForm({ name: "", source: "CICIDS2017", file_name: "", sha256: "", target_column: "Label", notes: "" });
-      setNotice("Dataset metadata registered. The source CSV has not been uploaded or inspected yet.");
+      if (!datasetFile) throw new Error("Choose a labelled CSV file before uploading.");
+      const payload = new FormData();
+      payload.append("file", datasetFile);
+      payload.append("name", datasetForm.name);
+      payload.append("source", datasetForm.source);
+      payload.append("target_column", datasetForm.target_column);
+      payload.append("notes", datasetForm.notes);
+      await apiRequest("/datasets/upload/", { method: "POST", body: payload });
+      setDatasetForm({ name: "", source: "CICIDS2017", target_column: "Label", notes: "" });
+      setDatasetFile(null);
+      setNotice("CSV uploaded and inspected. Structural and target-label checks are complete; feature leakage review is still required.");
       await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -295,17 +304,17 @@ function App() {
             {!isResearchEvaluator && <form className="workflow-form" onSubmit={submitDataset}>
               <label>Dataset name<input required value={datasetForm.name} onChange={(e) => setDatasetForm({ ...datasetForm, name: e.target.value })} placeholder="CICIDS2017 selected flows" /></label>
               <label>Source<select value={datasetForm.source} onChange={(e) => setDatasetForm({ ...datasetForm, source: e.target.value })}><option>CICIDS2017</option><option>UNSW-NB15</option><option>Other</option></select></label>
-              <label>CSV file name<input required value={datasetForm.file_name} onChange={(e) => setDatasetForm({ ...datasetForm, file_name: e.target.value })} placeholder="Monday-WorkingHours.csv" /></label>
-              <label>SHA-256 checksum<input value={datasetForm.sha256} onChange={(e) => setDatasetForm({ ...datasetForm, sha256: e.target.value })} placeholder="64 hexadecimal characters (optional)" /></label>
-              <label>Target column<input value={datasetForm.target_column} onChange={(e) => setDatasetForm({ ...datasetForm, target_column: e.target.value })} /></label>
+              <label className="wide-field">Labelled CSV file<input required type="file" accept=".csv,text/csv" onChange={(e) => setDatasetFile(e.target.files?.[0] || null)} /></label>
+              <label>Target column<input required value={datasetForm.target_column} onChange={(e) => setDatasetForm({ ...datasetForm, target_column: e.target.value })} /></label>
+              <span className="upload-hint">Maximum upload size: 50 MB. The original file is stored privately and is not publicly downloadable.</span>
               <label className="wide-field">Notes<textarea value={datasetForm.notes} onChange={(e) => setDatasetForm({ ...datasetForm, notes: e.target.value })} rows="2" placeholder="Source URL, acquisition date, provenance…" /></label>
               <button className="primary-button" disabled={busy} type="submit">{busy ? "Saving…" : "Register metadata"} <span>→</span></button>
             </form>}
             <DataTable columns={[
               { key: "name", label: "Dataset" }, { key: "source", label: "Source" },
-              { key: "file_name", label: "File name" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status}</span> },
+              { key: "file_name", label: "File name" }, { key: "row_count", label: "Rows" }, { key: "feature_count", label: "Features" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status}</span> },
               { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
-            ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Register the metadata for a labelled CSV dataset when it is available." />
+            ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Upload a labelled CSV file when you have one. The inspector will report its schema, labels and checksum." />
           </section>}
 
           {active === "Detection runs" && <section className="content-panel">
