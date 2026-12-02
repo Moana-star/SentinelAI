@@ -57,7 +57,7 @@ worker environment with the same Django settings, Neon database and private
 Blob token:
 
 ```powershell
-python manage.py validate_pending_datasets --max-datasets 1
+python manage.py validate_pending_datasets --max-datasets 1 --stale-after-minutes 30
 ```
 
 To validate one specific registered upload:
@@ -73,7 +73,7 @@ check the target column and label completeness, and run the feature-schema
 audit. It persists the validation report and an audit event. Only datasets
 whose basic checks pass move to `validated`; research approval remains a
 separate administrator/research-review decision. Validation errors do not
-grant approval. Infrastructure failures are recorded as retryable.
+grant approval. Infrastructure failures are recorded as retryable. Interrupted `processing` claims are eligible for recovery after the configured stale interval (default 30 minutes; adjustable from 5 minutes to 24 hours).
 
 Do not run this command inside a Vercel Function or on every web request.
 It is a one-shot management command intended for a bounded job runner. A
