@@ -53,19 +53,25 @@ class DetectionRunSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("; ".join(messages))
 
         benign_label = value.get("benign_label")
-        if not isinstance(benign_label, str) or not benign_label.strip():
-            raise serializers.ValidationError("benign_label must be a non-empty string.")
+        if not isinstance(benign_label, str) or not benign_label.strip() or len(benign_label.strip()) > 100:
+            raise serializers.ValidationError("benign_label must be a non-empty string of at most 100 characters.")
 
         decisions = value.get("feature_decisions")
         if not isinstance(decisions, dict):
             raise serializers.ValidationError("feature_decisions must be a JSON object keyed by exact CSV column names.")
+        if len(decisions) > 500:
+            raise serializers.ValidationError("At most 500 flagged feature decisions may be submitted.")
         for column, entry in decisions.items():
-            if not isinstance(column, str) or not isinstance(entry, dict):
-                raise serializers.ValidationError("Each feature decision must be an object keyed by a column name.")
-            if entry.get("decision") not in {"keep", "exclude"}:
+            if not isinstance(column, str) or not column.strip() or len(column) > 128 or not isinstance(entry, dict):
+                raise serializers.ValidationError("Each feature decision must use a non-empty CSV column name of at most 128 characters and an object value.")
+            if set(entry) != {"decision", "reason"}:
+                raise serializers.ValidationError(f"Feature '{column}' must contain only decision and reason.")
+            decision = entry.get("decision")
+            if not isinstance(decision, str) or decision not in {"keep", "exclude"}:
                 raise serializers.ValidationError(f"Feature '{column}' must have decision 'keep' or 'exclude'.")
-            if not isinstance(entry.get("reason"), str) or not entry["reason"].strip():
-                raise serializers.ValidationError(f"Feature '{column}' requires a non-empty research rationale.")
+            reason = entry.get("reason")
+            if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 1000:
+                raise serializers.ValidationError(f"Feature '{column}' requires a research rationale of 1-1000 characters.")
 
         provenance = value.get("provenance")
         if not isinstance(provenance, dict):
@@ -75,9 +81,17 @@ class DetectionRunSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Provenance requires dataset_version, source_url, licence and download_date."
             )
+        limits = {
+            "dataset_version": 160,
+            "source_url": 2048,
+            "licence": 500,
+            "download_date": 10,
+        }
         for key in provenance_required:
-            if not isinstance(provenance[key], str) or not provenance[key].strip():
-                raise serializers.ValidationError(f"Provenance field '{key}' must be a non-empty string.")
+            if not isinstance(provenance[key], str) or not provenance[key].strip() or len(provenance[key].strip()) > limits[key]:
+                raise serializers.ValidationError(
+                    f"Provenance field '{key}' must be a non-empty string of at most {limits[key]} characters."
+                )
         if not provenance["source_url"].startswith(("https://", "http://")):
             raise serializers.ValidationError("provenance.source_url must be an http or https URL.")
         try:
