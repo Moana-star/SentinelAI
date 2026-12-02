@@ -77,7 +77,7 @@ SHAP explanations should be generated only for supported model and input combina
 
 ## 5. Data storage
 
-PostgreSQL is planned for users, dataset metadata, detection runs, alerts, investigations, model versions, and audit records. Uploaded source files are stored separately from relational metadata in a private, non-served media directory with a configurable size limit and CSV structure checks. The current local filesystem storage is not yet a production durable-storage solution; deployment must configure private object storage and retention controls.
+PostgreSQL stores users, dataset metadata, detection runs, alerts, investigations and audit records. Source CSVs and model artifacts are stored separately through Django's storage abstraction. Local development uses a private filesystem directory; production requires a private S3-compatible object bucket shared by the API and worker. The API does not expose public media URLs: source CSV download is streamed through an authenticated Administrator/Security Analyst endpoint with no-store cache headers. Bucket public access must be blocked, access limited to a least-privilege service identity, and retention/backups configured to institutional policy.
 
 Do not store raw network data longer than required by the documented research and operational purpose.
 
