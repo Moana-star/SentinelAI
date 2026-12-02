@@ -14,6 +14,8 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[test]"
+# Install SHAP only when running explainable worker jobs:
+pip install -e ".[explain]"
 ```
 
 ## 2. Inspect a dataset
@@ -81,3 +83,22 @@ The original CSV is never modified. The full CSV is loaded into memory for train
 - Do not publish metrics until they have been produced by recorded experiments and leakage risks have been reviewed.
 
 The experiment uses synthetic data in unit tests only. No benchmark result is claimed until the pipeline has been run against a documented real dataset. Timing from a local experiment is not a controlled deployment benchmark. The alert threshold is selected using validation data and is not probability-calibrated. The false-positive-rate cap is a research setting: justify it in the methodology, report achieved validation and test false-alert rates, and do not change it after inspecting test results.
+
+
+## 6. SHAP explanations in the application worker
+
+SHAP is an optional dependency because it is larger than the core inspection and training stack. Install it in the same Python environment used by Django:
+
+```powershell
+pip install -e "ml[explain]"
+```
+
+The backend worker uses the fitted sklearn pipeline and a bounded background sample taken only from the training partition. It explains the model's predicted attack class for at most 100 highest-scoring held-out test rows per run, stores the top signed feature contributions with each alert, and calculates mean absolute SHAP values across that bounded explanation sample. If no alert crosses the validation-selected threshold, it explains up to 25 held-out test rows for a sample-level feature summary. This is not a full-dataset global analysis.
+
+Start the worker from the `backend` directory:
+
+```powershell
+python manage.py process_detection_runs --max-runs 1
+```
+
+Use `python manage.py process_detection_runs --watch --poll-interval 5` to keep a separate worker polling until it is interrupted. SHAP contributions describe model behaviour; they are not causal evidence. Correlated features, one-hot encoding and background selection can affect attributions. The score stored on an alert is `1 - P(benign)`, is not probability-calibrated, and must not be presented as certainty.
