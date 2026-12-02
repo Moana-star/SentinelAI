@@ -99,10 +99,15 @@ def inspect_csv(
             row_count += len(chunk)
 
             for column in columns:
-                missing_values[column] += int(chunk[column].isna().sum())
+                if column == cleaned_target:
+                    target_values = chunk[column].astype("string").str.strip()
+                    missing_mask = chunk[column].isna() | target_values.eq("")
+                    missing_values[column] += int(missing_mask.sum())
+                else:
+                    missing_values[column] += int(chunk[column].isna().sum())
 
-            labels = chunk[cleaned_target].dropna().astype(str).str.strip()
-            label_counts.update(label for label in labels if label)
+            labels = target_values.loc[~missing_mask]
+            label_counts.update(labels.astype(str))
 
             numeric_columns = chunk.select_dtypes(include="number")
             if not numeric_columns.empty:
