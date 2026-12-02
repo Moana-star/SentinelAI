@@ -111,6 +111,12 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
     queryset = DatasetRecord.objects.select_related("created_by").all()
     http_method_names = ["get", "post", "patch", "head", "options"]
 
+    def create(self, request, *args, **kwargs):
+        return Response(
+            {"detail": "Register datasets through the validated /api/datasets/upload/ endpoint."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
     @action(
         detail=False,
         methods=["post"],
