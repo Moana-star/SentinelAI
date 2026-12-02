@@ -137,6 +137,21 @@ python manage.py test
 
 CI installs the ML runtime for backend worker tests, installs the optional SHAP package for real binary/multiclass explanation tests, runs Django checks/migrations/tests, and builds the React frontend.
 
+## Container deployment
+
+Build the production image from the repository root (the Docker build context must include both `backend/` and `ml/`):
+
+```powershell
+docker build -f backend/Dockerfile -t sentinelai-api .
+```
+
+Run the same image as two separate services with the same environment, PostgreSQL database and private object-storage bucket:
+
+- **Web service start command:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120`
+- **Worker service start command:** `python manage.py process_detection_runs --watch --poll-interval 5`
+
+Set the service working directory to `/app/backend` inside the image. Run database migrations as a controlled release/pre-deploy step, not concurrently in every web or worker process. Configure the platform's HTTPS proxy headers correctly. Do not run the worker in the web process. The CI pipeline builds this image to catch container dependency and packaging errors.
+
 ## Production configuration
 
 Set environment variables in the hosting platform; never commit production secrets. Production settings deliberately fail closed unless all of the following are configured:
