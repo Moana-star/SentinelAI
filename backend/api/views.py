@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 
 from vercel.blob import sync as blob_storage
 
