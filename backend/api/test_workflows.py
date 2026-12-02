@@ -40,6 +40,29 @@ class SentinelWorkflowAPITests(APITestCase):
         self.assertEqual(event.actor, self.user)
         self.assertEqual(event.action, AuditEvent.Action.CREATE)
 
+    def test_dataset_provenance_fields_are_validated_and_status_is_server_controlled(self):
+        invalid_hash = self.client.post(
+            "/api/datasets/",
+            {"name": "bad", "file_name": "bad.csv", "sha256": "not-a-hash"},
+            format="json",
+        )
+        self.assertEqual(invalid_hash.status_code, 400)
+        path_name = self.client.post(
+            "/api/datasets/",
+            {"name": "bad path", "file_name": "../bad.csv"},
+            format="json",
+        )
+        self.assertEqual(path_name.status_code, 400)
+        dataset_id = self.create_dataset()
+        dataset = DatasetRecord.objects.get(pk=dataset_id)
+        self.assertEqual(dataset.status, DatasetRecord.Status.PENDING)
+
+    def test_dataset_records_cannot_be_deleted_through_api(self):
+        dataset_id = self.create_dataset()
+        response = self.client.delete(f"/api/datasets/{dataset_id}/")
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(DatasetRecord.objects.filter(pk=dataset_id).exists())
+
     def test_analyst_can_queue_detection_run_but_cannot_set_completion_state(self):
         dataset_id = self.create_dataset()
         response = self.client.post(
