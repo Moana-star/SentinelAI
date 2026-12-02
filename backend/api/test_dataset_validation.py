@@ -32,7 +32,7 @@ class UploadedCsvInspectionTests(SimpleTestCase):
             inspect_uploaded_csv(uploaded, target_column="Label")
 
     def test_duplicate_columns_with_punctuation_variants_are_rejected(self):
-        uploaded = self.upload("flows.csv", "Flow-ID,Flow_ID,Label\\n1,2,BENIGN\\n")
+        uploaded = self.upload("flows.csv", "Flow-ID,Flow_ID,Label\n1,2,BENIGN\n")
         with self.assertRaises(DatasetUploadError):
             inspect_uploaded_csv(uploaded, target_column="Label")
 
