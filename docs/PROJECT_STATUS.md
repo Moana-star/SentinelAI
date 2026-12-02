@@ -14,6 +14,7 @@ Last updated: 2 December 2026.
 - Audit events are generated for dataset, run, alert and investigation creation/update operations. Destructive API methods are disabled for core records; audit history is read-only through the API and Django admin.
 - Authenticated, CSRF-protected session login/logout and session-status endpoints implemented and tested.
 - Bounded CSV upload endpoint implemented. It stores original files under a private, non-served media directory and computes SHA-256 while streaming.
+- Dataset status distinguishes basic structural validation from separate research approval. An authorised administrator must review feature semantics and leakage risks before approving a dataset; approval changes are audited, and detection runs are blocked until approval.
 - CSV upload inspection checks UTF-8 parsing, non-empty and unique headers (including punctuation-normalised duplicates), target-column presence, malformed rows, missing target labels and class distribution without loading the whole file into memory.
 - Dataset validation status means only that basic CSV structure and target-label checks passed. It does not mean the feature set is clean, leakage-free or approved for research training.
 - React/Vite analyst interface connected to the authenticated API for login/logout, overview counts, CSV upload and registry, queued run records, alert review, investigations and audit history.
@@ -33,14 +34,15 @@ Last updated: 2 December 2026.
 - Feature-schema audit and benchmark-source milestone run 51 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896672315
 - Authenticated analyst API, migration checks, session/CSRF tests, React production build and ML test suite passed together in run 79: https://github.com/Moana-star/SentinelAI/actions/runs/46898528309
 - CSV upload API, frontend upload integration and all three CI jobs passed together in run 99: https://github.com/Moana-star/SentinelAI/actions/runs/46899249540
-- Follow-up punctuation-normalised CSV header validation is running in the latest CI workflow and must pass before that small follow-up is marked verified.
+- Punctuation-normalised CSV header validation passed in run 103: https://github.com/Moana-star/SentinelAI/actions/runs/46899395472.
+- Authenticated CSV-only dataset registration, server-controlled provenance, explicit research approval gating and the corresponding UI/API tests are in the latest CI workflow; the final run is still pending.
 
 ## Not yet completed or verified
 
 - No real CICIDS2017 or UNSW-NB15 benchmark CSV has been uploaded or inspected in this project.
 - No real-dataset model has been trained; no intrusion-detection performance metrics or research findings are available.
 - The current splitter is row-stratified; duplicate-flow, capture-group and time-based leakage checks remain dataset-specific work.
-- Dataset upload inspection is structural only. Numeric cleaning, feature semantics, duplicate analysis, target-proxy review and research split approval remain outstanding.
+- Dataset upload inspection is structural only. Numeric cleaning, feature semantics, duplicate analysis, target-proxy review and human research approval remain outstanding; the application now requires that approval before queuing a run.
 - Detection-run records can be queued, but background model execution and saved-model inference are not connected to the API.
 - SHAP global and per-event explanations are not integrated.
 - Controlled memory, latency and throughput benchmarks have not been produced.
