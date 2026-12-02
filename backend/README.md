@@ -46,7 +46,7 @@ The command claims queued work, verifies that the dataset is still research-appr
 To keep a worker polling for queued work:
 
 ```powershell
-python manage.py process_detection_runs --watch --poll-interval 5 --max-runs 100
+python manage.py process_detection_runs --watch --poll-interval 5
 ```
 
 Use one worker with SQLite for local development. For multiple concurrent workers in production, use PostgreSQL and a durable shared private file/object storage backend. The worker uses database row locking where supported. Run the worker as a separate process/service; do not start it in Django web-process startup hooks.
@@ -121,7 +121,7 @@ python manage.py migrate
 python manage.py test
 ```
 
-CI installs the ML runtime for backend worker tests, runs Django checks/migrations/tests, builds the React frontend, and runs the standalone ML tests.
+CI installs the ML runtime for backend worker tests, installs the optional SHAP package for real binary/multiclass explanation tests, runs Django checks/migrations/tests, and builds the React frontend.
 
 ## Production configuration
 
