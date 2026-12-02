@@ -37,3 +37,12 @@ class AuditEventAdmin(admin.ModelAdmin):
     list_filter = ("action", "entity_type", "created_at")
     search_fields = ("summary", "entity_id", "actor__username")
     readonly_fields = ("id", "actor", "action", "entity_type", "entity_id", "summary", "metadata", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
