@@ -27,7 +27,7 @@ def health_check(request):
     return Response({
         "status": "ok",
         "service": "SentinelAI API",
-        "message": "API is running. Detection execution is not connected yet.",
+        "message": "API is running. Queued research runs are processed by the separate ML worker command.",
     })
 
 
