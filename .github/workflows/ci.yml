@@ -2,7 +2,7 @@ name: SentinelAI checks
 
 on:
   push:
-    branches: [main, production-readiness]
+    branches: [main, production-readiness, private-storage-hardening]
   pull_request:
     branches: [main]
 
