@@ -1,8 +1,11 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.contrib import admin
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import RequestFactory
 from rest_framework.test import APIClient, APITestCase
 
+from .admin import DatasetRecordAdmin
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
 
 
@@ -49,6 +52,25 @@ class SentinelWorkflowAPITests(APITestCase):
             DatasetRecord.objects.get(pk=dataset_id).status,
             DatasetRecord.Status.PENDING,
         )
+
+    def test_admin_dataset_approval_change_is_audited(self):
+        admin_user = User.objects.create_superuser(
+            username="site-admin", email="admin@example.test", password="test-password-123"
+        )
+        dataset_id = self.create_dataset()
+        dataset = DatasetRecord.objects.get(pk=dataset_id)
+        dataset.status = DatasetRecord.Status.APPROVED
+        request = RequestFactory().post("/admin/api/datasetrecord/")
+        request.user = admin_user
+        DatasetRecordAdmin(DatasetRecord, admin.site).save_model(
+            request, dataset, form=None, change=True
+        )
+        event = AuditEvent.objects.get(
+            entity_id=str(dataset.pk), action=AuditEvent.Action.STATUS_CHANGE
+        )
+        self.assertEqual(event.metadata["previous_status"], "pending")
+        self.assertEqual(event.metadata["status"], "approved")
+        self.assertEqual(event.actor, admin_user)
 
     def test_dataset_metadata_cannot_be_created_without_validated_csv_upload(self):
         response = self.client.post(
