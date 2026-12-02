@@ -1,7 +1,13 @@
+# Core data inspection and modelling dependencies
 numpy>=2.0,<3.0
 pandas>=2.2,<4.0
 scikit-learn>=1.5,<2.0
-imbalanced-learn>=0.13,<1.0
-joblib>=1.4,<2.0
-shap>=0.46,<1.0
-# XGBoost is optional and can be installed after confirming local hardware support.
+
+# Add these when the corresponding experiments are implemented:
+# imbalanced-learn>=0.13,<1.0
+# joblib>=1.4,<2.0
+# shap>=0.46,<1.0
+# xgboost>=2.1,<4.0
+
+# Tests
+pytest>=8.0,<9.0
