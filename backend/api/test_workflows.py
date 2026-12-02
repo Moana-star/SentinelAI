@@ -108,6 +108,25 @@ class SentinelWorkflowAPITests(APITestCase):
         self.assertEqual(event.metadata["sha256"], dataset.sha256)
         dataset.source_file.delete(save=False)
 
+    def test_dataset_upload_reports_schema_flags_without_auto_excluding_columns(self):
+        uploaded = SimpleUploadedFile(
+            "review-flags.csv",
+            b"Flow ID,Timestamp,Flow Duration,Label\\nflow-1,2026-01-01,10,BENIGN\\nflow-2,2026-01-02,20,DoS\\n",
+            content_type="text/csv",
+        )
+        response = self.client.post(
+            "/api/datasets/upload/",
+            {"file": uploaded, "name": "Schema review fixture", "target_column": "Label"},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        dataset = DatasetRecord.objects.get(pk=response.data["id"])
+        findings = dataset.validation_report["feature_schema_audit"]["findings"]
+        flagged_columns = {finding["column"] for finding in findings}
+        self.assertEqual(flagged_columns, {"Flow ID", "Timestamp"})
+        self.assertEqual(dataset.validation_report["feature_schema_audit"]["automatic_exclusions"], [])
+        dataset.source_file.delete(save=False)
+
     def test_dataset_records_cannot_be_deleted_through_api(self):
         dataset_id = self.create_dataset()
         response = self.client.delete(f"/api/datasets/{dataset_id}/")
