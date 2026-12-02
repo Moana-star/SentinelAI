@@ -176,8 +176,9 @@ class SentinelWorkflowAPITests(APITestCase):
         self.assertEqual(login_response.status_code, 200, login_response.data)
         self.assertTrue(client.get("/api/auth/session/").data["authenticated"])
 
+        refreshed_csrf = client.get("/api/auth/csrf/").data["csrfToken"]
         logout_response = client.post(
-            "/api/auth/logout/", {}, format="json", HTTP_X_CSRFTOKEN=token
+            "/api/auth/logout/", {}, format="json", HTTP_X_CSRFTOKEN=refreshed_csrf
         )
         self.assertEqual(logout_response.status_code, 200)
         self.assertFalse(client.get("/api/auth/session/").data["authenticated"])
