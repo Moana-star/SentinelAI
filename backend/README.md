@@ -35,7 +35,9 @@ Django staff and superusers have administrator-level access. Security Analysts a
 
 ## API endpoints
 
-All endpoints except health require an authenticated user with an allowed role.
+Session endpoints: `GET /api/auth/csrf/` initialises the CSRF cookie, `GET /api/auth/session/` returns the current session identity, `POST /api/auth/login/` signs in with username/password and CSRF protection, and `POST /api/auth/logout/` ends the authenticated session. The frontend sends cookies with credentialed requests. In local development, the browser origin must be listed in `CSRF_TRUSTED_ORIGINS` (the root `.env.example` includes `http://localhost:5173`).
+
+All workflow endpoints except health, CSRF initialisation, session status and login require an authenticated user with an allowed role.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -61,7 +63,7 @@ The CI workflow checks migration state, applies migrations, runs Django tests an
 
 ## Production configuration
 
-Set environment variables in the hosting platform. Use a newly generated, high-entropy `DJANGO_SECRET_KEY`, set `DJANGO_DEBUG=False`, and provide exact comma-separated production hostnames in `DJANGO_ALLOWED_HOSTS`. Configure `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` with the exact HTTPS frontend origin. Enable `DJANGO_SECURE_SSL_REDIRECT=True` only after confirming the host's HTTPS proxy headers are configured. Enable HSTS only after HTTPS is stable.
+Set environment variables in the hosting platform. Use a newly generated, high-entropy `DJANGO_SECRET_KEY`, set `DJANGO_DEBUG=False`, and provide exact comma-separated production hostnames in `DJANGO_ALLOWED_HOSTS`. Configure `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` with the exact HTTPS frontend origin. For cross-site frontend/API hosting, set `SESSION_COOKIE_SAMESITE=None` and `CSRF_COOKIE_SAMESITE=None` only with HTTPS; credentialed CORS is enabled. Enable `DJANGO_SECURE_SSL_REDIRECT=True` only after confirming the host's HTTPS proxy headers are configured. Enable HSTS only after HTTPS is stable.
 
 Production startup intentionally fails if `DJANGO_SECRET_KEY` is missing while debug mode is disabled.
 
