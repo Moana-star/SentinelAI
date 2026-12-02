@@ -83,6 +83,7 @@ class SentinelWorkflowAPITests(APITestCase):
 
     def test_analyst_can_queue_detection_run_but_cannot_set_completion_state(self):
         dataset_id = self.create_dataset()
+        DatasetRecord.objects.filter(pk=dataset_id).update(status=DatasetRecord.Status.APPROVED)
         response = self.client.post(
             "/api/runs/",
             {"dataset": dataset_id, "model_version": "baseline-rf-v1", "status": "completed"},
@@ -92,6 +93,16 @@ class SentinelWorkflowAPITests(APITestCase):
         run = DetectionRun.objects.get(pk=response.data["id"])
         self.assertEqual(run.status, DetectionRun.Status.QUEUED)
         self.assertEqual(run.created_by, self.user)
+
+    def test_detection_run_is_rejected_until_dataset_is_research_approved(self):
+        dataset_id = self.create_dataset()
+        response = self.client.post(
+            "/api/runs/",
+            {"dataset": dataset_id, "model_version": "baseline-rf-v1"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("research approval", str(response.data).lower())
 
     def test_analyst_can_create_alert_and_investigation(self):
         dataset_id = self.create_dataset()
