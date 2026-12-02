@@ -111,7 +111,10 @@ class SentinelWorkflowAPITests(APITestCase):
     def test_dataset_upload_reports_schema_flags_without_auto_excluding_columns(self):
         uploaded = SimpleUploadedFile(
             "review-flags.csv",
-            b"Flow ID,Timestamp,Flow Duration,Label\\nflow-1,2026-01-01,10,BENIGN\\nflow-2,2026-01-02,20,DoS\\n",
+            b"""Flow ID,Timestamp,Flow Duration,Label
+flow-1,2026-01-01,10,BENIGN
+flow-2,2026-01-02,20,DoS
+""",
             content_type="text/csv",
         )
         response = self.client.post(
