@@ -105,6 +105,8 @@ def test_recorded_runner_saves_model_and_provenance_without_mutating_source(tmp_
     saved = json.loads(output.joinpath(PathName(result["summary_path"])).read_text(encoding="utf-8"))
     assert saved["dataset_provenance"]["sha256"] == original_checksum
     assert saved["feature_review"]["excluded_columns"] == ["Flow ID"]
+    assert saved["leakage_audit"]["split_supplied"] is True
+    assert "cross_split_feature_duplicates" in saved["leakage_audit"]
     assert saved["experiment"]["selected_model"] in {
         "logistic_regression", "decision_tree", "random_forest"
     }
