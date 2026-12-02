@@ -16,6 +16,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from sentinelai_ml.schema_audit import audit_feature_schema
+
 
 class DatasetValidationError(ValueError):
     """Raised when a dataset cannot safely enter the research pipeline."""
@@ -141,6 +143,8 @@ def inspect_csv(
     missing_target_rows = missing_values[cleaned_target]
     usable_label_count = sum(label_counts.values())
 
+    schema_audit = audit_feature_schema(columns, target_column=cleaned_target)
+
     return {
         "file_name": path.name,
         "file_size_bytes": path.stat().st_size,
@@ -156,6 +160,7 @@ def inspect_csv(
         ),
         "missing_values": missing_values,
         "numeric_infinite_values": numeric_infinite_values,
+        "feature_schema_audit": schema_audit,
         "ready_for_training": (
             usable_label_count > 0
             and missing_target_rows == 0
@@ -174,5 +179,6 @@ def inspect_csv(
             "Class labels are counted exactly as they appear after trimming whitespace.",
             "A successful inspection does not prove that the dataset is leakage-free.",
             "Review dataset provenance, feature meaning, duplicates and split design before training.",
+            "Schema flags identify columns for manual leakage review; no columns are automatically excluded.",
         ],
     }
