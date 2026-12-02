@@ -13,39 +13,42 @@ Last updated: 2 December 2026.
 - Public API health endpoint and initial Django test authored.
 - React/Vite dashboard shell created with responsive layout and honest empty states.
 - CI workflow covers Django checks/tests, React production build, and ML data validation tests.
-- Chunked CSV dataset inspector implemented.
-- Dataset checks cover missing labels, blank labels, duplicate headers, class distribution, missing feature values, numeric infinite values, and SHA-256 provenance.
-- Reproducible two-stage stratified train/validation/test row splitter implemented.
-- Splitter validates labels and fractions, records class/row counts and seed, and checks that indices are disjoint and exhaustive.
-- Unit tests cover dataset inspection and split validation.
+- Chunked CSV dataset inspector implemented, including class counts, missing values, numeric infinities and SHA-256 provenance.
+- Reproducible two-stage stratified train/validation/test row splitter implemented, with label/fraction checks and disjoint/exhaustive index validation.
+- Baseline ML experiment pipeline implemented for Logistic Regression, Decision Tree and Random Forest.
+- Numeric and categorical preprocessing is held inside scikit-learn pipelines and fitted on training rows only.
+- Candidate selection uses validation macro-F1; the selected candidate is evaluated on the final test split.
+- Metrics include accuracy, macro precision/recall/F1, confusion matrix, per-class metrics, benign false-positive rate and false alerts per 10,000 benign rows.
+- Synthetic-data unit tests cover baseline selection, unseen categories, benign-label validation, explicit feature exclusions, invalid splits and infinite-value handling. Synthetic results are software tests, not research findings.
 - Django production configuration hardened: DEBUG defaults to false, production requires a real secret key, host/CORS/CSRF settings are environment-configurable, secure cookies and baseline security headers are configured, and API throttling is enabled.
 - Local versus production environment setup documented.
-- CI now includes Django deployment security checks using production-like settings.
+- CI includes Django deployment security checks using production-like environment settings.
 
 ## Verified in GitHub Actions
 
-- Latest fully verified run before the security-hardening commits: all three jobs passed — Django API tests, React production build, and ML data validation tests.
-- Run: https://github.com/Moana-star/SentinelAI/actions/runs/46894522793
-- The new security-hardening and production-check workflow run is pending; do not treat it as passed until its jobs complete.
+- Security-hardening workflow run 34 passed all three jobs, including Django production security checks: https://github.com/Moana-star/SentinelAI/actions/runs/46895107259
+- Baseline implementation and test workflow run 37 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46895799055
+- A follow-up hardening change for string-label compatibility and all-empty feature columns is in the latest code; its new CI run is pending and must be checked before calling that revision verified.
 
 ## Not yet completed or verified
 
 - No benchmark dataset has been downloaded, inspected, or approved for the actual research experiment.
-- No ML model has been trained; no detection metrics are available.
-- The current splitter is row-stratified; duplicate-flow, capture-group, and time-based leakage checks remain dataset-specific work.
+- No real-dataset model has been trained; no intrusion-detection performance metrics are available.
+- The current splitter is row-stratified; duplicate-flow, capture-group and time-based leakage checks remain dataset-specific work.
+- No probability calibration or validation-based threshold tuning has been implemented.
+- No controlled memory benchmark or deployment-grade inference benchmark has been produced.
 - No authenticated analyst workflows or database models have been implemented.
 - No file-upload or batch-detection endpoint exists yet.
 - No SHAP integration exists yet.
-- No measured inference or memory benchmark has been produced.
 - No deployment has been configured.
 
 ## Next implementation milestones
 
-1. Confirm the production security check and full CI workflow are green.
-2. Inspect the exact CICIDS2017 labelled CSV file(s) selected for the research.
-3. Review duplicate/overlap risks and document label handling for the selected dataset.
-4. Build leakage-aware preprocessing and baseline ML experiments with validation-only model selection.
-5. Add false-alert analysis and resource benchmarks.
+1. Verify the latest ML pipeline hardening CI run.
+2. Obtain and inspect the exact CICIDS2017 labelled CSV file(s) selected for the research.
+3. Review duplicate/overlap risks, feature semantics and label mapping for the selected dataset.
+4. Implement dataset-specific leakage checks and validation-only threshold tuning.
+5. Run recorded baseline experiments and false-alert/resource analyses on the real benchmark.
 6. Implement database-backed dataset runs, alerts, investigations, and audit trail.
 7. Integrate per-event explainability and independent dataset evaluation.
 8. Complete the final research report, security review, accessibility review, and technical defence.
