@@ -52,6 +52,9 @@ jobs:
           DJANGO_SECURE_HSTS_SECONDS: "31536000"
           DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: "True"
           DJANGO_SECURE_HSTS_PRELOAD: "True"
+          STORAGE_BACKEND: "s3"
+          AWS_STORAGE_BUCKET_NAME: "sentinelai-ci-private"
+          AWS_S3_REGION_NAME: "us-east-1"
         run: python manage.py check --deploy
       - name: Check migration state
         working-directory: backend
