@@ -1,10 +1,15 @@
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import permissions, status, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
+from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
 from .permissions import IsAnalystOrAdmin, IsResearchRole
 from .serializers import (
@@ -96,6 +101,60 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAnalystOrAdmin]
     queryset = DatasetRecord.objects.select_related("created_by").all()
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="upload",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def upload_csv(self, request):
+        uploaded_file = request.FILES.get("file")
+        if uploaded_file is None:
+            return Response({"detail": "A CSV file is required in the 'file' field."}, status=400)
+        if uploaded_file.size > settings.MAX_DATASET_UPLOAD_BYTES:
+            return Response(
+                {"detail": f"File exceeds the {settings.MAX_DATASET_UPLOAD_BYTES}-byte upload limit."},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+
+        target_column = str(request.data.get("target_column", "")).strip()
+        try:
+            report = inspect_uploaded_csv(uploaded_file, target_column=target_column)
+        except DatasetUploadError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        safe_file_name = Path(uploaded_file.name.replace("\\", "/")).name
+        dataset_name = str(request.data.get("name", "")).strip() or Path(safe_file_name).stem
+        dataset = DatasetRecord.objects.create(
+            name=dataset_name[:160],
+            source=str(request.data.get("source", "CICIDS2017"))[:80],
+            file_name=safe_file_name[:255],
+            source_file=uploaded_file,
+            sha256=report["sha256"],
+            row_count=report["row_count"],
+            feature_count=report["feature_count"],
+            target_column=report["target_column"],
+            status=(
+                DatasetRecord.Status.VALIDATED
+                if report["basic_checks_passed"] else DatasetRecord.Status.PENDING
+            ),
+            validation_report=report,
+            notes=str(request.data.get("notes", "")),
+            created_by=request.user,
+        )
+        record_audit(
+            request,
+            action=AuditEvent.Action.CREATE,
+            instance=dataset,
+            summary=f"Uploaded dataset: {dataset.name}",
+            metadata={
+                "sha256": dataset.sha256,
+                "row_count": dataset.row_count,
+                "basic_checks_passed": report["basic_checks_passed"],
+            },
+        )
+        return Response(self.get_serializer(dataset).data, status=status.HTTP_201_CREATED)
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
