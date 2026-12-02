@@ -170,6 +170,8 @@ class PendingDatasetWorkerCommandTests(TestCase):
 
     def test_validation_runs_real_csv_inspector_after_stream_download(self):
         csv_bytes = b"duration,protocol,label\n1,tcp,BENIGN\n2,udp,ATTACK\n"
+        self.dataset.validation_report["file_size_bytes"] = len(csv_bytes)
+        self.dataset.save(update_fields=["validation_report"])
 
         def write_fixture(pathname, destination):
             destination.write_bytes(csv_bytes)
