@@ -168,7 +168,7 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(dataset).data, status=status.HTTP_201_CREATED)
 
-    @action(detail=True, methods=["get"], url_path="download")
+    @action(detail=True, methods=["get"], url_path="download", url_name="download")
     def download_source(self, request, pk=None):
         """Stream the original CSV only to authenticated analyst/admin roles."""
         dataset = self.get_object()
