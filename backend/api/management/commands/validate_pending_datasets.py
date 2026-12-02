@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import tempfile
 from pathlib import Path
 from uuid import UUID
@@ -121,7 +122,7 @@ class Command(BaseCommand):
         if not 5 <= stale_minutes <= 1440:
             raise CommandError("--stale-after-minutes must be between 5 and 1440.")
         stale_before = (
-            timezone.now() - timezone.timedelta(minutes=stale_minutes)
+            timezone.now() - timedelta(minutes=stale_minutes)
         ).isoformat()
 
         processed = failures = 0
