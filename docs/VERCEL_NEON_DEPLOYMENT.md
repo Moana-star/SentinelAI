@@ -77,3 +77,31 @@ No detection metrics, false-positive reductions, model quality, or resource
 efficiency claims should be reported until a documented dataset has been
 uploaded, reviewed, processed, and evaluated using the committed experiment
 protocol.
+
+
+## Large CSV uploads
+
+The dashboard uses Vercel Blob client uploads with multipart transfer. The browser
+sends file bytes directly to the private Blob store; they do not pass through
+the Django Function or its 4.5 MB request-body ceiling. The Node upload-token
+Function at `api/dataset-upload.js` checks the same-origin request, forwards
+the session cookie to Django's session-status endpoint, and only issues a
+private upload token to an authenticated Administrator or Security Analyst.
+The token restricts uploads to CSV-compatible content types, a 2 GiB maximum,
+a server-generated per-user pathname and a random suffix. The master Blob
+read-write token is never returned to the browser.
+
+After transfer, the browser submits the Blob pathname to
+`/api/datasets/finalize-client-upload/`. Django checks that the pathname is
+under the authenticated user's upload prefix and verifies the private object
+exists and is within the configured size limit before registering a dataset.
+The dataset is deliberately created with validation state `pending`: a
+successful transfer is not treated as successful CSV validation. The current
+upload path does not yet calculate the checksum, inspect labels/schema, or
+approve the dataset. A bounded validation worker must perform those steps
+before a dataset can be approved for experiments.
+
+Set `MAX_DATASET_FILE_BYTES` to the maximum accepted file size in bytes.
+The client upload token currently enforces a 2 GiB maximum; change both limits
+together if the research dataset policy changes. Multipart upload operations
+may incur Blob usage charges.
