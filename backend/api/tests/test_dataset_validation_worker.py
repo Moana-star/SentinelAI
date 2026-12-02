@@ -4,10 +4,11 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase
 
 from api.management.commands import validate_pending_datasets as worker
-from api.models import AuditEvent, DatasetRecord
+from api.dataset_validation import DatasetUploadError\nfrom api.models import AuditEvent, DatasetRecord
 
 
 class PrivateBlobStreamingTests(SimpleTestCase):
@@ -159,6 +160,26 @@ class PendingDatasetWorkerCommandTests(TestCase):
         self.assertEqual(
             self.dataset.validation_report["error_type"], "RuntimeError"
         )
+
+
+    def test_validation_runs_real_csv_inspector_after_stream_download(self):
+        csv_bytes = b"duration,protocol,label\\n1,tcp,BENIGN\\n2,udp,ATTACK\\n"
+
+        def write_fixture(pathname, destination):
+            destination.write_bytes(csv_bytes)
+            return len(csv_bytes)
+
+        with patch(
+            "api.management.commands.validate_pending_datasets._download_private_blob",
+            side_effect=write_fixture,
+        ):
+            report = worker._validate_dataset(self.dataset)
+
+        self.assertEqual(report["row_count"], 2)
+        self.assertEqual(report["feature_count"], 2)
+        self.assertEqual(report["target_column"], "label")
+        self.assertEqual(report["sha256"], __import__("hashlib").sha256(csv_bytes).hexdigest())
+        self.assertTrue(report["basic_checks_passed"])
 
     def test_command_rejects_unbounded_batch_size(self):
         with self.assertRaises(Exception):
