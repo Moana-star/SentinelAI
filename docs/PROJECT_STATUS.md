@@ -41,6 +41,8 @@ Last updated: 2 December 2026.
 - Dataset-specific leakage diagnostics added: repeated full records and feature vectors, cross-split feature-duplicate groups, optional group-identifier overlap and timestamp parsing/range/order checks. The standalone CLI emits a JSON report without modifying source data and warns that it loads the CSV into memory.
 - Synthetic tests cover duplicate vectors spanning splits, repeated group identifiers, temporal range ordering, invalid split coverage and JSON serialisation. These are software tests only; no real benchmark CSV has been audited.
 
+- Leakage audit implementation, experiment-manifest integration, CLI options and runner regression tests passed the complete CI workflow in run 202 (43 ML tests, Django API tests and React production build): https://github.com/Moana-star/SentinelAI/actions/runs/46921162034.
+
 ## Verified in GitHub Actions
 
 - Security-hardening workflow run 34 passed all three jobs, including Django production security checks: https://github.com/Moana-star/SentinelAI/actions/runs/46895107259
@@ -57,7 +59,7 @@ Last updated: 2 December 2026.
 
 - No real CICIDS2017 or UNSW-NB15 benchmark CSV has been uploaded or inspected in this project.
 - No real-dataset model has been trained; no intrusion-detection performance metrics or research findings are available.
-- The current splitter is row-stratified; duplicate-flow, capture-group and time-based leakage checks remain dataset-specific work.
+- The current splitter remains row-stratified. Automated duplicate-vector, optional group-overlap and timestamp diagnostics are implemented and recorded in experiment manifests; the real dataset's group definitions and scientifically appropriate final split still require human review.
 - Dataset upload inspection is structural only. Numeric cleaning, feature semantics, duplicate analysis, target-proxy review and human research approval remain outstanding; the application now requires that approval before queuing a run.
 - The backend worker integration test uses a mocked SHAP explainer for deterministic workflow testing; separate ML integration tests exercise the real optional SHAP library on synthetic binary and multiclass sklearn pipelines. A real-benchmark SHAP smoke test remains outstanding.
 - The worker processes held-out rows from a labelled benchmark; it is not a live packet/flow ingestion service and has no online inference endpoint.
@@ -68,8 +70,8 @@ Last updated: 2 December 2026.
 ## Next implementation milestones
 
 1. Review a real labelled CICIDS2017 CSV selected for the research; record provenance, checksum, exact labels and feature semantics.
-2. Implement dataset-specific duplicate, capture and temporal leakage checks, and justify the final split design.
-3. Perform dataset-specific duplicate, capture-group and temporal leakage checks and justify whether a row, group or time split is scientifically appropriate.
+2. Upload and inspect a real labelled CICIDS2017 CSV; identify exact capture/group/timestamp columns from its documentation and run the new leakage audit.
+3. Decide and justify whether row-, group- or time-aware evaluation is scientifically appropriate for that exact file; document manual findings and any protocol changes.
 4. Run the worker on the real approved CICIDS2017 CSV and inspect model results, stored artifact integrity, alerts and real SHAP outputs; do not use synthetic metrics as research findings.
 5. Smoke-test the optional SHAP library against each supported selected estimator and document its output shape and runtime.
 6. Evaluate the final protocol on the independent UNSW-NB15 dataset with transparent feature/label mapping limitations.
