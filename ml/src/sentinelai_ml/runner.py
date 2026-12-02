@@ -18,6 +18,7 @@ import pandas as pd
 
 from sentinelai_ml.dataset import DatasetValidationError, calculate_sha256, inspect_csv
 from sentinelai_ml.experiments import run_baseline_experiment
+from sentinelai_ml.leakage_audit import audit_dataset_leakage
 from sentinelai_ml.splitting import create_stratified_split
 
 
@@ -118,6 +119,8 @@ def run_recorded_experiment(
     n_estimators: int = 150,
     max_benign_fpr: float = 0.01,
     chunk_size: int = 50_000,
+    group_columns: tuple[str, ...] = (),
+    timestamp_column: str | None = None,
 ) -> dict[str, Any]:
     """Inspect, review, train and persist one fully described experiment."""
     source_path = Path(csv_path).expanduser()
@@ -161,6 +164,16 @@ def run_recorded_experiment(
 
     features = frame.drop(columns=[target_column])
     split = create_stratified_split(labels, random_state=random_state)
+    retained_feature_columns = [column for column in features.columns if column not in excluded_columns]
+    leakage_audit = audit_dataset_leakage(
+        frame,
+        target_column=target_column,
+        split=split,
+        group_columns=group_columns,
+        timestamp_column=timestamp_column,
+        duplicate_feature_columns=retained_feature_columns,
+    )
+
     experiment = run_baseline_experiment(
         features,
         labels,
@@ -211,6 +224,7 @@ def run_recorded_experiment(
                 "unflagged_features_retained_by_default": True,
             },
             "split": split_metadata,
+            "leakage_audit": leakage_audit,
             "experiment": experiment["summary"],
             "artifacts": {
                 "model_file": model_name,
