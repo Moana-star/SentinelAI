@@ -59,6 +59,12 @@ class SentinelWorkflowAPITests(APITestCase):
         )
         dataset_id = self.create_dataset()
         dataset = DatasetRecord.objects.get(pk=dataset_id)
+        dataset.source_file = SimpleUploadedFile(
+            "approved.csv", b"Flow Duration,Label\\n10,BENIGN\\n20,DoS\\n",
+            content_type="text/csv",
+        )
+        dataset.validation_report = {"basic_checks_passed": True}
+        dataset.notes = "Reviewed feature meanings and leakage risks; approval is for the documented research split only."
         dataset.status = DatasetRecord.Status.APPROVED
         request = RequestFactory().post("/admin/api/datasetrecord/")
         request.user = admin_user
@@ -71,6 +77,7 @@ class SentinelWorkflowAPITests(APITestCase):
         self.assertEqual(event.metadata["previous_status"], "pending")
         self.assertEqual(event.metadata["status"], "approved")
         self.assertEqual(event.actor, admin_user)
+        dataset.source_file.delete(save=False)
 
     def test_dataset_metadata_cannot_be_created_without_validated_csv_upload(self):
         response = self.client.post(
