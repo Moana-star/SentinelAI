@@ -57,6 +57,8 @@ class DetectionRun(TimestampedModel):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.QUEUED)
     rows_processed = models.PositiveBigIntegerField(default=0)
     summary = models.JSONField(default=dict, blank=True)
+    configuration = models.JSONField(default=dict, blank=True)
+    artifact_file = models.FileField(upload_to="sentinelai/models/%Y/%m/", blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(
