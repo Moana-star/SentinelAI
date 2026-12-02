@@ -326,7 +326,7 @@ function App() {
             </form>}
             <DataTable columns={[
               { key: "name", label: "Dataset" }, { key: "source", label: "Source" },
-              { key: "file_name", label: "File name" }, { key: "row_count", label: "Rows" }, { key: "feature_count", label: "Features" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status === "validated" ? "basic checks passed" : r.status === "approved" ? "research approved" : r.status}</span> },
+              { key: "file_name", label: "File name" }, { key: "row_count", label: "Rows" }, { key: "feature_count", label: "Features" }, { key: "schema_flags", label: "Schema review flags", render: (r) => (r.validation_report?.feature_schema_audit?.findings || []).map((item) => item.column).join(", ") || "No automatic flags" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status === "validated" ? "basic checks passed" : r.status === "approved" ? "research approved" : r.status}</span> },
               { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
             ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Upload a labelled CSV file when you have one. The inspector will report its schema, labels and checksum." />
           </section>}
