@@ -97,3 +97,12 @@ jobs:
         run: python -m pip install -e "ml[test,explain]"
       - name: Run ML tests
         run: python -m pytest ml/tests -q
+
+  container-build:
+    name: Backend container build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build production API and worker image
+        run: docker build -f backend/Dockerfile -t sentinelai-api:ci .
