@@ -1,15 +1,50 @@
-# Machine-learning workspace
+# SentinelAI machine-learning workspace
 
-This directory will contain reproducible data preparation, training, evaluation, explainability, and inference code.
+This workspace contains the research code for data inspection, preparation, model training, evaluation, explainability, and inference.
 
-Keep training separate from normal Django request handling. Do not commit downloaded benchmark datasets or trained model binaries by default.
+The first tool inspects a labelled CSV in chunks. It does not silently edit the source file or claim that a dataset is suitable simply because it can be read.
 
-Suggested modules:
-- `data_processing/`: schema checks, cleaning, label mapping and splits;
-- `feature_engineering/`: transformations fitted on training data only;
-- `training/`: baseline and candidate models;
-- `evaluation/`: metrics, validation threshold selection and benchmarking;
-- `explainability/`: SHAP integration and explanation validation;
-- `inference/`: versioned model loading and bounded batch predictions.
+## 1. Install dependencies
 
-No model performance is claimed until a documented experiment has produced the result.
+Use a separate Python environment for ML work. From the repository root:
+
+```powershell
+cd ml
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+pip install -e .
+```
+
+## 2. Inspect a dataset
+
+Place the dataset on your computer. Large benchmark files are intentionally excluded from Git.
+
+For a CICIDS-style file whose target column is named `Label`:
+
+```powershell
+python scripts/inspect_dataset.py "C:\path\to\your\flows.csv" --target Label --output ..\research\experiment_logs\dataset-inspection.json
+```
+
+The tool reports file size, row and column counts, column names, class distribution, missing values, numeric infinite values, and basic readiness checks.
+
+It reads the CSV in chunks to reduce memory pressure. The default chunk size is 50,000 rows and can be changed with `--chunk-size`.
+
+## 3. Run tests
+
+```powershell
+pip install pytest
+$env:PYTHONPATH = "src"
+python -m pytest
+```
+
+## Research safeguards
+
+- Keep the downloaded source dataset unchanged.
+- Record its source, version, licence, download date and selected filenames.
+- Confirm the label column and meaning with the dataset documentation.
+- Investigate duplicates and overlapping captures before splitting.
+- Fit all learned preprocessing on training data only.
+- Never use the final test set to select models or thresholds.
+- Do not publish metrics until they have been produced by recorded experiments.
