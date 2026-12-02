@@ -16,7 +16,7 @@ class DatasetUploadError(ValueError):
 
 
 def _normalise_column(name: str) -> str:
-    return re.sub(r"\s+", " ", name.strip()).casefold()
+    return re.sub(r"[^a-z0-9]+", " ", name.strip().casefold()).strip()
 
 
 def inspect_uploaded_csv(
