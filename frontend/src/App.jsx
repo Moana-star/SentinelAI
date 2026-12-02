@@ -1,28 +1,258 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api").replace(/\/$/, "");
 const navigation = [
   { label: "Overview", icon: "◫" },
-  { label: "Traffic analysis", icon: "⌁" },
+  { label: "Datasets", icon: "▤" },
+  { label: "Detection runs", icon: "⌁" },
   { label: "Threat alerts", icon: "⚑" },
   { label: "Investigations", icon: "⌕" },
+  { label: "Audit trail", icon: "≋" },
   { label: "Explainability", icon: "✳" },
   { label: "Model evaluation", icon: "▥" },
 ];
 
+function readCookie(name) {
+  const prefix = `${name}=`;
+  const value = document.cookie.split("; ").find((item) => item.startsWith(prefix));
+  return value ? decodeURIComponent(value.slice(prefix.length)) : "";
+}
+
+async function ensureCsrf() {
+  const response = await fetch(`${API_BASE}/auth/csrf/`, { credentials: "include" });
+  if (!response.ok) throw new Error("Could not initialise the secure session. Check the API connection.");
+  const data = await response.json();
+  return data.csrfToken || readCookie("csrftoken");
+}
+
+async function apiRequest(path, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = { ...(options.headers || {}) };
+  if (options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const token = readCookie("csrftoken") || await ensureCsrf();
+    headers["X-CSRFToken"] = token;
+  }
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    method,
+    headers,
+    credentials: "include",
+  });
+  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = data?.detail || Object.entries(data || {}).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : value}`).join(" · ");
+    throw new Error(detail || `Request failed (${response.status})`);
+  }
+  return data;
+}
+
+function LoginScreen({ onLogin }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await ensureCsrf();
+      const user = await apiRequest("/auth/login/", {
+        method: "POST",
+        body: JSON.stringify({ username, password }),
+      });
+      onLogin(user);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="auth-screen">
+      <form className="auth-card" onSubmit={submit}>
+        <a className="brand auth-brand" href="/" aria-label="SentinelAI home">
+          <span className="brand-mark">S</span>
+          <span>sentinel<span className="brand-light">ai</span><small>NETWORK INTELLIGENCE</small></span>
+        </a>
+        <div className="eyebrow"><span className="eyebrow-line" /> SECURE ANALYST WORKSPACE</div>
+        <h1>Welcome back.</h1>
+        <p>Sign in with your SentinelAI account to access authorised research workflows.</p>
+        {error && <div className="notice error-notice" role="alert">{error}</div>}
+        <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
+        <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+        <button className="primary-button full-button" disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in securely"} <span>→</span></button>
+        <div className="auth-foot">Access is managed by your SentinelAI administrator.</div>
+      </form>
+    </main>
+  );
+}
+
+function MetricCard({ label, value, detail, tone = "violet" }) {
+  return <article className="status-card">
+    <div className="status-card-top"><span className={`status-icon ${tone}`}>◈</span><span className="status-label">{label}</span></div>
+    <strong className="status-value">{value ?? "—"}</strong>
+    <span className="status-detail">{detail}</span>
+  </article>;
+}
+
+function EmptyState({ title, detail }) {
+  return <div className="table-empty"><div className="empty-graphic">⌁</div><strong>{title}</strong><span>{detail}</span></div>;
+}
+
+function DataTable({ columns, rows, emptyTitle = "Nothing here yet", emptyDetail = "Records will appear when the workflow has data." }) {
+  if (!rows?.length) return <EmptyState title={emptyTitle} detail={emptyDetail} />;
+  return <div className="table-wrap"><table><thead><tr>{columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead><tbody>
+    {rows.map((row) => <tr key={row.id}>{columns.map((column) => <td key={column.key}>{column.render ? column.render(row) : (row[column.key] ?? "—")}</td>)}</tr>)}
+  </tbody></table></div>;
+}
+
 function App() {
   const [active, setActive] = useState("Overview");
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
   const [apiStatus, setApiStatus] = useState("checking");
+  const [overview, setOverview] = useState(null);
+  const [datasets, setDatasets] = useState([]);
+  const [runs, setRuns] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [investigations, setInvestigations] = useState([]);
+  const [auditEvents, setAuditEvents] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [datasetForm, setDatasetForm] = useState({ name: "", source: "CICIDS2017", file_name: "", sha256: "", target_column: "Label", notes: "" });
+  const [runForm, setRunForm] = useState({ dataset: "", model_version: "baseline-random-forest-v1" });
+  const [investigationForm, setInvestigationForm] = useState({ alert: "", notes: "" });
+
+  const loadWorkspace = useCallback(async () => {
+    if (!user) return;
+    setError("");
+    try {
+      if (active === "Overview") {
+        const data = await apiRequest("/overview/");
+        setOverview(data);
+      } else if (active === "Datasets") {
+        const data = await apiRequest("/datasets/");
+        setDatasets(data.results || data);
+      } else if (active === "Detection runs") {
+        const data = await apiRequest("/runs/");
+        setRuns(data.results || data);
+        const ds = await apiRequest("/datasets/");
+        setDatasets(ds.results || ds);
+      } else if (active === "Threat alerts") {
+        const data = await apiRequest("/alerts/");
+        setAlerts(data.results || data);
+      } else if (active === "Investigations") {
+        const data = await apiRequest("/investigations/");
+        setInvestigations(data.results || data);
+        const alertData = await apiRequest("/alerts/");
+        setAlerts(alertData.results || alertData);
+      } else if (active === "Audit trail") {
+        const data = await apiRequest("/audit-events/");
+        setAuditEvents(data.results || data);
+      }
+      setApiStatus("online");
+    } catch (err) {
+      setError(err.message);
+      setApiStatus("offline");
+    }
+  }, [active, user]);
 
   useEffect(() => {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
-    fetch(`${baseUrl}/health/`)
-      .then((response) => {
-        if (!response.ok) throw new Error("API unavailable");
-        return response.json();
-      })
-      .then(() => setApiStatus("online"))
-      .catch(() => setApiStatus("offline"));
+    let mounted = true;
+    (async () => {
+      try {
+        await ensureCsrf();
+        const session = await apiRequest("/auth/session/");
+        if (mounted && session.authenticated) setUser(session);
+        setApiStatus("online");
+      } catch {
+        if (mounted) setApiStatus("offline");
+      } finally {
+        if (mounted) setAuthReady(true);
+      }
+    })();
+    return () => { mounted = false; };
   }, []);
+
+  useEffect(() => {
+    loadWorkspace();
+  }, [loadWorkspace]);
+
+  async function submitDataset(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/datasets/", { method: "POST", body: JSON.stringify(datasetForm) });
+      setDatasetForm({ name: "", source: "CICIDS2017", file_name: "", sha256: "", target_column: "Label", notes: "" });
+      setNotice("Dataset metadata registered. The source CSV has not been uploaded or inspected yet.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function submitRun(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/runs/", { method: "POST", body: JSON.stringify(runForm) });
+      setNotice("Detection run queued as a record. Model execution is not connected yet.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function updateAlert(alert, status) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest(`/alerts/${alert.id}/`, { method: "PATCH", body: JSON.stringify({ status }) });
+      setNotice(`Alert status updated to ${status.replace("_", " ")}.`);
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function submitInvestigation(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/investigations/", { method: "POST", body: JSON.stringify(investigationForm) });
+      setInvestigationForm({ alert: "", notes: "" });
+      setNotice("Investigation opened and recorded in the audit trail.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function updateInvestigation(item, status, outcome) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest(`/investigations/${item.id}/`, { method: "PATCH", body: JSON.stringify({ status, outcome }) });
+      setNotice("Investigation updated.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    try {
+      await apiRequest("/auth/logout/", { method: "POST", body: "{}" });
+    } catch (err) {
+      setError(err.message);
+      return;
+    }
+    setUser(null); setOverview(null); setNotice(""); setError("");
+  }
+
+  if (!authReady) return <main className="auth-screen"><div className="auth-loading">Connecting to SentinelAI securely…</div></main>;
+  if (!user) return <LoginScreen onLogin={setUser} />;
+
+  const isResearchEvaluator = user.roles?.includes("Research Evaluator") && !user.is_staff;
+  const pageTitle = active === "Overview" ? "Security overview" : active;
 
   return (
     <div className="app-shell">
@@ -31,28 +261,14 @@ function App() {
           <span className="brand-mark">S</span>
           <span>sentinel<span className="brand-light">ai</span><small>NETWORK INTELLIGENCE</small></span>
         </a>
-
         <div className="workspace-label">WORKSPACE</div>
         <nav className="navigation" aria-label="Main navigation">
-          {navigation.map((item) => (
-            <button
-              className={`nav-item ${active === item.label ? "active" : ""}`}
-              key={item.label}
-              onClick={() => setActive(item.label)}
-              type="button"
-            >
-              <span className="nav-icon">{item.icon}</span>
-              {item.label}
-              {item.label === "Threat alerts" && <span className="nav-soon">—</span>}
-            </button>
-          ))}
+          {navigation.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => { setActive(item.label); setError(""); setNotice(""); }} type="button">
+            <span className="nav-icon">{item.icon}</span>{item.label}
+          </button>)}
         </nav>
-
         <div className="sidebar-bottom">
-          <div className="environment-card">
-            <span className="environment-dot" />
-            <div><strong>Research environment</strong><small>Benchmark mode</small></div>
-          </div>
+          <div className="environment-card"><span className="environment-dot" /><div><strong>Research environment</strong><small>Human-reviewed workflow</small></div></div>
           <div className="sidebar-foot">SENTINELAI · RESEARCH BUILD</div>
         </div>
       </aside>
@@ -61,91 +277,115 @@ function App() {
         <header className="topbar">
           <div className="breadcrumb">Workspace <span>/</span> {active}</div>
           <div className="topbar-right">
-            <span className={`api-indicator ${apiStatus}`}>
-              <i /> API {apiStatus === "checking" ? "checking" : apiStatus}
-            </span>
-            <div className="user-chip"><span className="user-avatar">R</span><span>Research analyst</span></div>
+            <span className={`api-indicator ${apiStatus}`}><i /> API {apiStatus}</span>
+            <div className="user-chip"><span className="user-avatar">{user.username?.slice(0, 1).toUpperCase()}</span><span>{user.username} · {isResearchEvaluator ? "Research evaluator" : "Analyst"}</span></div>
+            <button className="signout-button" onClick={signOut} type="button">Sign out</button>
           </div>
         </header>
 
         <section className="page-content">
           <div className="eyebrow"><span className="eyebrow-line" /> SECURITY OPERATIONS / RESEARCH</div>
-          <div className="page-heading">
-            <div>
-              <h1>{active === "Overview" ? "Security overview" : active}</h1>
-              <p>Explainable network threat detection, built around evidence and analyst review.</p>
-            </div>
-            <span className="build-tag">EARLY DEVELOPMENT</span>
-          </div>
+          <div className="page-heading"><div><h1>{pageTitle}</h1><p>Explainable network threat detection, built around evidence and analyst review.</p></div><span className="build-tag">RESEARCH PROTOTYPE</span></div>
+          {error && <div className="notice error-notice" role="alert">{error}</div>}
+          {notice && <div className="notice success-notice" role="status">{notice}</div>}
 
-          <div className="welcome-panel">
-            <div className="welcome-copy">
-              <div className="welcome-kicker">WELCOME TO SENTINELAI</div>
-              <h2>Clarity behind<br />every security signal.</h2>
-              <p>Analyse network-flow datasets, understand model decisions, and focus investigations on the events that matter.</p>
-              <div className="welcome-actions">
-                <button className="primary-button" onClick={() => setActive("Traffic analysis")} type="button">Explore traffic analysis <span>↗</span></button>
-                <span className="quiet-label">No live network monitoring enabled</span>
-              </div>
-            </div>
-            <div className="signal-visual" aria-hidden="true">
-              <div className="signal-ring ring-one" />
-              <div className="signal-ring ring-two" />
-              <div className="signal-ring ring-three" />
-              <div className="signal-core"><span>◎</span></div>
-              <span className="signal-point point-one" />
-              <span className="signal-point point-two" />
-              <span className="signal-point point-three" />
-              <span className="signal-caption">MODEL INSIGHT<br /><b>AWAITING DATA</b></span>
-            </div>
-          </div>
+          {active === "Overview" && <OverviewPage overview={overview} apiStatus={apiStatus} />}
+          {active === "Datasets" && <section className="content-panel">
+            <div className="panel-heading"><div><h3>Dataset registry</h3><p>Metadata records only. CSV upload and inspection are not connected to this screen yet.</p></div></div>
+            {!isResearchEvaluator && <form className="workflow-form" onSubmit={submitDataset}>
+              <label>Dataset name<input required value={datasetForm.name} onChange={(e) => setDatasetForm({ ...datasetForm, name: e.target.value })} placeholder="CICIDS2017 selected flows" /></label>
+              <label>Source<select value={datasetForm.source} onChange={(e) => setDatasetForm({ ...datasetForm, source: e.target.value })}><option>CICIDS2017</option><option>UNSW-NB15</option><option>Other</option></select></label>
+              <label>CSV file name<input required value={datasetForm.file_name} onChange={(e) => setDatasetForm({ ...datasetForm, file_name: e.target.value })} placeholder="Monday-WorkingHours.csv" /></label>
+              <label>SHA-256 checksum<input value={datasetForm.sha256} onChange={(e) => setDatasetForm({ ...datasetForm, sha256: e.target.value })} placeholder="64 hexadecimal characters (optional)" /></label>
+              <label>Target column<input value={datasetForm.target_column} onChange={(e) => setDatasetForm({ ...datasetForm, target_column: e.target.value })} /></label>
+              <label className="wide-field">Notes<textarea value={datasetForm.notes} onChange={(e) => setDatasetForm({ ...datasetForm, notes: e.target.value })} rows="2" placeholder="Source URL, acquisition date, provenance…" /></label>
+              <button className="primary-button" disabled={busy} type="submit">{busy ? "Saving…" : "Register metadata"} <span>→</span></button>
+            </form>}
+            <DataTable columns={[
+              { key: "name", label: "Dataset" }, { key: "source", label: "Source" },
+              { key: "file_name", label: "File name" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status}</span> },
+              { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
+            ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Register the metadata for a labelled CSV dataset when it is available."} />
+          </section>}
 
-          <div className="section-title-row">
-            <div><h3>Platform status</h3><p>Live application readiness, not detection results.</p></div>
-            <span className="section-note">SYSTEM CHECK</span>
-          </div>
+          {active === "Detection runs" && <section className="content-panel">
+            <div className="panel-heading"><div><h3>Detection run queue</h3><p>Run records are persisted; execution is not connected to a trained model yet.</p></div></div>
+            {!isResearchEvaluator && <form className="workflow-form compact-form" onSubmit={submitRun}>
+              <label>Dataset<select required value={runForm.dataset} onChange={(e) => setRunForm({ ...runForm, dataset: e.target.value })}><option value="">Select a dataset</option>{datasets.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.status}</option>)}</select></label>
+              <label>Model version<input required value={runForm.model_version} onChange={(e) => setRunForm({ ...runForm, model_version: e.target.value })} /></label>
+              <button className="primary-button" disabled={busy || !datasets.length} type="submit">Queue run <span>→</span></button>
+            </form>}
+            <DataTable columns={[
+              { key: "model_version", label: "Model version" }, { key: "dataset", label: "Dataset", render: (r) => datasets.find((d) => d.id === r.dataset)?.name || String(r.dataset).slice(0, 8) },
+              { key: "status", label: "Status", render: (r) => <span className="state-pill">{r.status}</span> },
+              { key: "rows_processed", label: "Rows processed" }, { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
+            ]} rows={runs} emptyTitle="No detection runs" emptyDetail="A queued record will appear here after an analyst requests a run."} />
+          </section>}
 
-          <div className="status-grid">
-            <article className="status-card">
-              <div className="status-card-top"><span className="status-icon violet">⌘</span><span className="status-label">API SERVICE</span></div>
-              <strong className="status-value">{apiStatus === "online" ? "Connected" : apiStatus === "checking" ? "Checking" : "Offline"}</strong>
-              <span className="status-detail">{apiStatus === "online" ? "Django health endpoint responded" : apiStatus === "checking" ? "Contacting local Django service" : "Start the Django backend to connect"}</span>
-            </article>
-            <article className="status-card">
-              <div className="status-card-top"><span className="status-icon blue">▤</span><span className="status-label">DATASETS</span></div>
-              <strong className="status-value">Not configured</strong>
-              <span className="status-detail">Benchmark data has not been imported</span>
-            </article>
-            <article className="status-card">
-              <div className="status-card-top"><span className="status-icon green">✳</span><span className="status-label">ML MODEL</span></div>
-              <strong className="status-value">Not trained</strong>
-              <span className="status-detail">No model artefact is registered</span>
-            </article>
-            <article className="status-card">
-              <div className="status-card-top"><span className="status-icon amber">⚑</span><span className="status-label">THREAT ALERTS</span></div>
-              <strong className="status-value">No data</strong>
-              <span className="status-detail">Alerts appear after a detection run</span>
-            </article>
-          </div>
+          {active === "Threat alerts" && <section className="content-panel">
+            <div className="panel-heading"><div><h3>Threat alert queue</h3><p>Predictions are investigation signals, not proof of malicious activity.</p></div></div>
+            <DataTable columns={[
+              { key: "predicted_label", label: "Predicted label" }, { key: "severity", label: "Severity", render: (r) => <span className={`severity-pill ${r.severity}`}>{r.severity}</span> },
+              { key: "confidence", label: "Confidence" }, { key: "status", label: "Status" },
+              { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "actions", label: "Review", render: (r) => <select aria-label={`Update alert ${r.id}`} value={r.status} disabled={busy} onChange={(e) => updateAlert(r, e.target.value)}><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select> },
+            ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified detection process produces them."} />
+          </section>}
 
-          <div className="lower-grid">
-            <section className="empty-panel">
-              <div className="panel-heading"><div><h3>Detection activity</h3><p>Model activity will appear here after the first run.</p></div><span className="panel-menu">···</span></div>
-              <div className="empty-state"><div className="empty-graphic">⌁</div><strong>Waiting for your first dataset</strong><span>Import a supported, labelled CSV dataset to begin the research workflow.</span><button type="button" onClick={() => setActive("Traffic analysis")}>Go to traffic analysis <span>→</span></button></div>
-            </section>
-            <section className="principle-panel">
-              <div className="principle-top"><span className="principle-icon">✳</span><span>OUR PRINCIPLE</span></div>
-              <h3>Evidence first.<br />Explanations always.</h3>
-              <p>Model predictions are signals for investigation, not proof of malicious activity. Human review remains central to every decision.</p>
-              <div className="principle-rule" />
-              <div className="principle-foot"><span>01</span> HUMAN-IN-THE-LOOP BY DESIGN</div>
-            </section>
-          </div>
-          <footer className="page-footer"><span>SentinelAI · Research prototype</span><span>DETECTION METRICS WILL BE SHOWN ONLY AFTER VERIFIED EXPERIMENTS</span></footer>
+          {active === "Investigations" && <section className="content-panel">
+            <div className="panel-heading"><div><h3>Incident investigations</h3><p>Record analyst notes, status and review outcomes.</p></div></div>
+            {!isResearchEvaluator && <form className="workflow-form compact-form" onSubmit={submitInvestigation}>
+              <label>Alert<select required value={investigationForm.alert} onChange={(e) => setInvestigationForm({ ...investigationForm, alert: e.target.value })}><option value="">Select an alert</option>{alerts.map((a) => <option key={a.id} value={a.id}>{a.predicted_label} · {a.severity} · {a.id.slice(0, 8)}</option>)}</select></label>
+              <label>Initial notes<input value={investigationForm.notes} onChange={(e) => setInvestigationForm({ ...investigationForm, notes: e.target.value })} placeholder="Evidence to review…" /></label>
+              <button className="primary-button" disabled={busy || !alerts.length} type="submit">Open investigation <span>→</span></button>
+            </form>}
+            <DataTable columns={[
+              { key: "alert", label: "Alert", render: (r) => alerts.find((a) => a.id === r.alert)?.predicted_label || String(r.alert).slice(0, 8) },
+              { key: "status", label: "Status" }, { key: "outcome", label: "Outcome" }, { key: "notes", label: "Analyst notes" },
+              { key: "actions", label: "Update", render: (r) => <div className="inline-actions"><select aria-label="Investigation status" value={r.status} disabled={busy || isResearchEvaluator} onChange={(e) => updateInvestigation(r, e.target.value, r.outcome)}><option value="open">Open</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option></select><select aria-label="Investigation outcome" value={r.outcome} disabled={busy || isResearchEvaluator} onChange={(e) => updateInvestigation(r, r.status, e.target.value)}><option value="pending">Pending</option><option value="true_positive">True positive</option><option value="false_positive">False positive</option><option value="inconclusive">Inconclusive</option></select></div> },
+            ]} rows={investigations} emptyTitle="No investigations opened" emptyDetail="Open an investigation from an existing alert to record analyst review."} />
+          </section>}
+
+          {active === "Audit trail" && <section className="content-panel">
+            <div className="panel-heading"><div><h3>Immutable audit history</h3><p>System-generated events are read-only in the API and Django admin.</p></div></div>
+            <DataTable columns={[
+              { key: "created_at", label: "Timestamp", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "actor_username", label: "Actor" }, { key: "action", label: "Action" },
+              { key: "entity_type", label: "Record type" }, { key: "summary", label: "Event" },
+            ]} rows={auditEvents} emptyTitle="Audit trail is empty" emptyDetail="Dataset, alert and investigation changes will be recorded here."} />
+          </section>}
+
+          {active === "Explainability" && <PlaceholderPage title="Explainability laboratory" detail="Per-event and global SHAP explanations will be connected after a validated model artifact is available." />}
+          {active === "Model evaluation" && <PlaceholderPage title="Model evaluation" detail="Only measured benchmark results will be shown after the experiment pipeline is run against the selected datasets." />}
+          <footer className="page-footer"><span>SentinelAI · Research prototype</span><span>NO UNVERIFIED DETECTION METRICS ARE DISPLAYED</span></footer>
         </section>
       </main>
     </div>
   );
+}
+
+function OverviewPage({ overview, apiStatus }) {
+  return <>
+    <div className="welcome-panel">
+      <div className="welcome-copy"><div className="welcome-kicker">EVIDENCE-LED NETWORK SECURITY</div><h2>Clarity behind<br />every security signal.</h2><p>Register datasets, track detection runs, review alerts and document investigations with an auditable analyst workflow.</p><div className="welcome-actions"><span className="quiet-label">No live network monitoring or automated blocking enabled</span></div></div>
+      <div className="signal-visual" aria-hidden="true"><div className="signal-ring ring-one" /><div className="signal-ring ring-two" /><div className="signal-ring ring-three" /><div className="signal-core"><span>◎</span></div><span className="signal-point point-one" /><span className="signal-point point-two" /><span className="signal-point point-three" /><span className="signal-caption">MODEL INSIGHT<br /><b>AWAITING VERIFIED DATA</b></span></div>
+    </div>
+    <div className="section-title-row"><div><h3>Operational records</h3><p>Persisted workflow counts from the Django API.</p></div><span className="section-note">DATABASE SUMMARY</span></div>
+    <div className="status-grid">
+      <MetricCard label="DATASETS" value={overview?.datasets ?? "—"} detail={`${overview?.validated_datasets ?? 0} validated records`} tone="blue" />
+      <MetricCard label="DETECTION RUNS" value={overview?.detection_runs ?? "—"} detail={`${overview?.active_runs ?? 0} queued or running`} tone="violet" />
+      <MetricCard label="OPEN ALERTS" value={overview?.open_alerts ?? "—"} detail={`${overview?.critical_alerts ?? 0} critical unresolved`} tone="amber" />
+      <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" />
+    </div>
+    <div className="lower-grid">
+      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>Model inference execution</span><b>Not connected</b></div><div><span>SHAP explanations</span><b>Not connected</b></div><div><span>CSV file storage</span><b>Not connected</b></div></div></section>
+      <section className="principle-panel"><div className="principle-top"><span className="principle-icon">✳</span><span>OUR PRINCIPLE</span></div><h3>Evidence first.<br />Explanations always.</h3><p>Model predictions are signals for investigation, not proof of malicious activity. Human review remains central to every decision.</p><div className="principle-rule" /><div className="principle-foot"><span>01</span> HUMAN-IN-THE-LOOP BY DESIGN</div></section>
+    </div>
+  </>;
+}
+
+function PlaceholderPage({ title, detail }) {
+  return <section className="content-panel"><div className="placeholder-state"><div className="empty-graphic">✳</div><h3>{title}</h3><p>{detail}</p><span className="state-pill">NOT CONNECTED YET</span></div></section>;
 }
 
 export default App;
