@@ -14,20 +14,21 @@ Last updated: 2 December 2026.
 - React/Vite dashboard shell created with responsive layout and honest empty states.
 - CI workflow covers Django checks/tests, React production build, and ML data validation tests.
 - Chunked CSV dataset inspector implemented.
-- Dataset checks cover missing labels, blank labels, duplicate headers, class distribution, missing feature values, and numeric infinite values.
-- Unit tests added for dataset inspection and validation.
+- Dataset checks cover missing labels, blank labels, duplicate headers, class distribution, missing feature values, numeric infinite values, and SHA-256 provenance.
+- Reproducible two-stage stratified train/validation/test row splitter implemented.
+- Splitter validates labels and fractions, records class/row counts and seed, and checks that indices are disjoint and exhaustive.
+- Unit tests cover dataset inspection and split validation.
 
 ## Verified in GitHub Actions
 
-- Django system checks passed.
-- Django backend tests passed.
-- React production build passed.
-- ML validation job has been added; its latest run is still being checked.
+- Latest verified run: all three jobs passed — Django API tests, React production build, and ML data validation tests.
+- Run: https://github.com/Moana-star/SentinelAI/actions/runs/46893585386
 
 ## Not yet completed or verified
 
 - No benchmark dataset has been downloaded, inspected, or approved for the actual research experiment.
 - No ML model has been trained; no detection metrics are available.
+- The current splitter is row-stratified; duplicate-flow, capture-group, and time-based leakage checks remain dataset-specific work.
 - No authenticated analyst workflows or database models have been implemented.
 - No file-upload or batch-detection endpoint exists yet.
 - No SHAP integration exists yet.
@@ -36,9 +37,9 @@ Last updated: 2 December 2026.
 
 ## Next implementation milestones
 
-1. Confirm the complete CI run, including ML unit tests.
+1. Verify the new split pipeline through CI.
 2. Inspect the exact CICIDS2017 CSV file(s) selected for the research.
-3. Implement documented label handling and leakage-aware train/validation/test splitting.
+3. Review duplicate/overlap risks and document label handling for the selected dataset.
 4. Build baseline ML experiments and validation-only model selection.
 5. Add false-alert analysis and resource benchmarks.
 6. Implement database-backed dataset runs, alerts, investigations, and audit trail.
