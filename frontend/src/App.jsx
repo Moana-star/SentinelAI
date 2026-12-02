@@ -401,8 +401,8 @@ function ExplainabilityPage({ runs, alerts }) {
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Explainability laboratory</h3><p>SHAP values describe the fitted model's behaviour; they are not causal evidence.</p></div></div>
     {!completed ? <EmptyState title="No completed explainable run" detail="Queue an approved dataset and run the background worker. Global and per-alert explanations will appear here." /> : <>
-      <div className="status-list"><div><span>Latest completed run</span><b>{String(completed.id).slice(0, 8)}</b></div><div><span>Explanation method</span><b>{completed.summary?.experiment?.inference?.explanation_method || "SHAP"}</b></div><div><span>Explained test rows</span><b>{completed.summary?.experiment?.inference?.shap_explained_rows ?? 0}</b></div></div>
-      <div className="section-title-row"><div><h3>Global top features</h3><p>Mean absolute SHAP contribution for the bounded explained sample.</p></div></div>
+      <div className="status-list"><div><span>Latest completed run</span><b>{String(completed.id).slice(0, 8)}</b></div><div><span>Explanation method</span><b>{completed.summary?.experiment?.inference?.explanation_method || "SHAP"}</b></div><div><span>Explained test rows</span><b>{completed.summary?.experiment?.inference?.shap_explained_rows ?? 0}</b></div><div><span>Sample scope</span><b>{completed.summary?.experiment?.inference?.shap_sample_scope || "Bounded sample"}</b></div></div>
+      <div className="section-title-row"><div><h3>Global top features</h3><p>Mean absolute SHAP contribution across the bounded explained sample, not the full dataset.</p></div></div>
       <DataTable columns={[{ key: "feature", label: "Transformed feature" }, { key: "mean_absolute_shap", label: "Mean |SHAP|", render: (r) => Number(r.mean_absolute_shap).toFixed(6) }]} rows={globalFeatures.map((item, index) => ({ ...item, id: String(index) }))} />
     </>}
     <div className="section-title-row"><div><h3>Per-alert explanations</h3><p>Top contributing transformed features for each model-generated alert.</p></div></div>
