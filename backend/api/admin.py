@@ -8,6 +8,22 @@ class DatasetRecordAdmin(admin.ModelAdmin):
     list_display = ("name", "source", "status", "row_count", "created_by", "created_at")
     list_filter = ("source", "status", "created_at")
     search_fields = ("name", "file_name", "sha256")
+    readonly_fields = ("created_at", "updated_at", "sha256", "row_count", "feature_count", "target_column", "source_file", "validation_report")
+
+    def save_model(self, request, obj, form, change):
+        previous_status = None
+        if change:
+            previous_status = DatasetRecord.objects.get(pk=obj.pk).status
+        super().save_model(request, obj, form, change)
+        if change and previous_status != obj.status:
+            AuditEvent.objects.create(
+                actor=request.user,
+                action=AuditEvent.Action.STATUS_CHANGE,
+                entity_type="DatasetRecord",
+                entity_id=str(obj.pk),
+                summary=f"Changed dataset review status: {obj.name}",
+                metadata={"previous_status": previous_status, "status": obj.status},
+            )
 
 
 @admin.register(DetectionRun)
