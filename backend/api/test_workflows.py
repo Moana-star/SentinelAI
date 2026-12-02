@@ -39,6 +39,17 @@ class SentinelWorkflowAPITests(APITestCase):
         )
         self.assertEqual(event.actor, self.user)
 
+    def test_dataset_research_approval_cannot_be_set_through_the_api(self):
+        dataset_id = self.create_dataset()
+        response = self.client.patch(
+            f"/api/datasets/{dataset_id}/", {"status": "approved"}, format="json"
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(
+            DatasetRecord.objects.get(pk=dataset_id).status,
+            DatasetRecord.Status.PENDING,
+        )
+
     def test_dataset_metadata_cannot_be_created_without_validated_csv_upload(self):
         response = self.client.post(
             "/api/datasets/",
