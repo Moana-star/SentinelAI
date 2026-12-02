@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
 
@@ -152,6 +152,44 @@ class SentinelWorkflowAPITests(APITestCase):
             ).status_code,
             403,
         )
+
+    def test_session_login_requires_csrf_and_logout_clears_session(self):
+        client = APIClient(enforce_csrf_checks=True)
+        user = User.objects.create_user(username="session-user", password="correct-password")
+        csrf_response = client.get("/api/auth/csrf/")
+        self.assertEqual(csrf_response.status_code, 200)
+        token = csrf_response.data["csrfToken"]
+
+        blocked = client.post(
+            "/api/auth/login/",
+            {"username": "session-user", "password": "correct-password"},
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, 403)
+
+        login_response = client.post(
+            "/api/auth/login/",
+            {"username": "session-user", "password": "correct-password"},
+            format="json",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(login_response.status_code, 200, login_response.data)
+        self.assertTrue(client.get("/api/auth/session/").data["authenticated"])
+
+        logout_response = client.post(
+            "/api/auth/logout/", {}, format="json", HTTP_X_CSRFTOKEN=token
+        )
+        self.assertEqual(logout_response.status_code, 200)
+        self.assertFalse(client.get("/api/auth/session/").data["authenticated"])
+
+    def test_invalid_session_credentials_are_rejected(self):
+        client = APIClient()
+        response = client.post(
+            "/api/auth/login/",
+            {"username": "unknown", "password": "wrong"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 401)
 
     def test_unauthenticated_user_cannot_access_research_data(self):
         self.client.force_authenticate(user=None)
