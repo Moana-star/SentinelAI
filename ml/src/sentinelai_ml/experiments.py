@@ -137,7 +137,7 @@ def _build_candidates(random_state: int, n_estimators: int) -> dict[str, Any]:
             n_estimators=n_estimators,
             class_weight="balanced_subsample",
             random_state=random_state,
-            n_jobs=-1,
+            n_jobs=1,
             min_samples_leaf=2,
         ),
     }
@@ -299,10 +299,15 @@ def run_baseline_experiment(
 
     candidates = _build_candidates(random_state, n_estimators)
     validation_results: dict[str, Any] = {}
-    fitted_models: dict[str, Any] = {}
     process = psutil.Process()
+    selected_name: str | None = None
+    selected_model = None
+    best_validation_f1 = -1.0
 
-    for name, estimator in candidates.items():
+    # Keep only the current best pipeline in memory instead of retaining all
+    # candidate estimators simultaneously. Sorted names provide stable tie-breaks.
+    for name in sorted(candidates):
+        estimator = candidates[name]
         pipeline = Pipeline(
             steps=[
                 ("preprocessing", _build_preprocessor(X_train)),
@@ -336,14 +341,14 @@ def run_baseline_experiment(
         metrics["validation_rows_per_second"] = float(len(X_validation) / prediction_seconds) if prediction_seconds else None
         metrics["validation_rss_after_bytes"] = int(process.memory_info().rss)
         validation_results[name] = metrics
-        fitted_models[name] = pipeline
+        candidate_f1 = metrics["f1_macro"]
+        if candidate_f1 > best_validation_f1:
+            selected_name = name
+            selected_model = pipeline
+            best_validation_f1 = candidate_f1
 
-    # Deterministic tie-breaking: candidate names are sorted alphabetically.
-    selected_name = sorted(
-        validation_results,
-        key=lambda name: (-validation_results[name]["f1_macro"], name),
-    )[0]
-    selected_model = fitted_models[selected_name]
+    if selected_model is None or selected_name is None:
+        raise DatasetValidationError("No baseline model candidate completed validation.")
 
     # Choose an operational binary alert threshold using validation rows only.
     validation_started = perf_counter()
@@ -387,6 +392,7 @@ def run_baseline_experiment(
         "selected_model": selected_name,
         "random_state": int(random_state),
         "n_estimators": int(n_estimators),
+        "random_forest_n_jobs": 1,
         "threshold_selection": {
             "method": "maximum validation attack recall subject to a benign false-positive-rate cap",
             "max_benign_fpr": float(max_benign_fpr),
