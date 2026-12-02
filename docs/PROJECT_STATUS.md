@@ -24,7 +24,9 @@ Last updated: 2 December 2026.
 - Baseline ML experiment pipeline implemented for Logistic Regression, Decision Tree and Random Forest. Preprocessing is fitted on training rows only; candidate selection uses validation macro-F1.
 - Validation-only binary alert threshold selection maximises attack recall subject to a configurable benign false-positive-rate cap; the selected threshold is then applied once to final test data.
 - Metrics include accuracy, macro precision/recall/F1, confusion matrix, per-class metrics, benign false-positive rate and false alerts per 10,000 benign rows.
-- Synthetic unit tests cover the ML utilities, schema audit, upload validation, role permissions, session CSRF protection and analyst workflow APIs. Synthetic test results are software verification, not research findings.
+- New offline experiment runner records source/version/licence/download date, file checksum, manual feature decisions, split metadata, selected model and measured results. It saves a versioned joblib model and JSON run manifest; all flagged schema columns require an explicit keep/exclude decision with a written rationale.
+- The runner checks that the CSV schema and row count have not changed between inspection and training load, and does not silently sample rows or modify the source file.
+- Synthetic unit tests cover ML utilities, runner decision validation and artifact/provenance persistence, schema audit, upload validation, role permissions, session CSRF protection and analyst workflow APIs. Synthetic test results are software verification, not research findings.
 - CICIDS2017 and UNSW-NB15 source guidance documented. The current tabular-flow design does not require downloading PCAP captures.
 
 ## Verified in GitHub Actions
@@ -36,6 +38,7 @@ Last updated: 2 December 2026.
 - CSV upload API, frontend upload integration and all three CI jobs passed together in run 99: https://github.com/Moana-star/SentinelAI/actions/runs/46899249540
 - Punctuation-normalised CSV header validation passed in run 103: https://github.com/Moana-star/SentinelAI/actions/runs/46899395472.
 - Authenticated CSV-only dataset registration, server-controlled provenance, explicit research approval gating, trusted model-only alert creation, admin approval auditing and the corresponding UI/API tests passed all three jobs in run 133: https://github.com/Moana-star/SentinelAI/actions/runs/46900387184.
+- The latest documentation-only status update passed all three CI jobs in run 135: https://github.com/Moana-star/SentinelAI/actions/runs/46900573339.
 
 ## Not yet completed or verified
 
@@ -51,12 +54,11 @@ Last updated: 2 December 2026.
 
 ## Next implementation milestones
 
-1. Finish verification of the latest CSV validation changes.
-2. Inspect the real labelled CICIDS2017 CSV selected for the research; record provenance, checksum, exact labels and feature semantics.
-3. Implement dataset-specific duplicate, capture and temporal leakage checks, and justify the final split design.
-4. Connect the approved training experiment to a reproducible offline job and persist versioned model artifacts and measured results.
-5. Add a controlled inference execution service and create alert records only from actual model predictions.
-6. Integrate SHAP explanations for supported model/input combinations and clearly label explanations as model-behaviour evidence, not causal proof.
-7. Evaluate the final protocol on the independent UNSW-NB15 dataset with transparent feature/label mapping limitations.
-8. Measure memory, latency, throughput and false alerts under controlled conditions; complete ablations and the research report.
-9. Configure durable private object storage, PostgreSQL and a Python-compatible backend host; deploy only after end-to-end and security verification.
+1. Review a real labelled CICIDS2017 CSV selected for the research; record provenance, checksum, exact labels and feature semantics.
+2. Implement dataset-specific duplicate, capture and temporal leakage checks, and justify the final split design.
+3. Connect the approved training experiment to a reproducible background job and persist versioned model artifacts and measured results.
+4. Add a controlled inference execution service and create alert records only from actual model predictions.
+5. Integrate SHAP explanations for supported model/input combinations and clearly label explanations as model-behaviour evidence, not causal proof.
+6. Evaluate the final protocol on the independent UNSW-NB15 dataset with transparent feature/label mapping limitations.
+7. Measure memory, latency, throughput and false alerts under controlled conditions; complete ablations and the research report.
+8. Configure durable private object storage, PostgreSQL and a Python-compatible backend host; deploy only after end-to-end and security verification.
