@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sentinelai-ml"
-version = "0.1.0"
+version = "0.2.0"
 description = "Reproducible machine-learning research tools for SentinelAI"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=2.0,<3.0",
     "pandas>=2.2,<4.0",
     "scikit-learn>=1.5,<2.0",
+    "joblib>=1.4,<2.0",
 ]
 
 [project.optional-dependencies]
