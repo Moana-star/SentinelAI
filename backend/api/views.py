@@ -261,6 +261,9 @@ def overview(request):
         "validated_datasets": DatasetRecord.objects.filter(
             status=DatasetRecord.Status.VALIDATED
         ).count(),
+        "approved_datasets": DatasetRecord.objects.filter(
+            status=DatasetRecord.Status.APPROVED
+        ).count(),
         "detection_runs": DetectionRun.objects.count(),
         "active_runs": DetectionRun.objects.filter(
             status__in=[DetectionRun.Status.QUEUED, DetectionRun.Status.RUNNING]
