@@ -32,7 +32,7 @@ Last updated: 2 December 2026.
 - Baseline implementation and test workflow run 41 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896047821
 - Follow-up threshold tests workflow run 42 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896065859
 - Project status documentation workflow run 44 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896099295
-- The latest schema-audit implementation and tests have been committed after run 44; their new CI run must pass before this latest revision is marked verified.
+- Feature-schema audit, its integration into CSV inspection, tests, ML workflow documentation and benchmark source guidance all passed CI runs 45–51. Latest run 51 passed all three jobs: https://github.com/Moana-star/SentinelAI/actions/runs/46896672315.
 
 ## Not yet completed or verified
 
