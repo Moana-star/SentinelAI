@@ -72,3 +72,29 @@ def test_inspection_report_is_json_serialisable(tmp_path):
     report = inspect_csv(dataset, "Label")
 
     assert json.loads(json.dumps(report))["row_count"] == 2
+
+
+
+def test_blank_target_labels_are_counted_as_missing(tmp_path):
+    dataset = tmp_path / "blank-labels.csv"
+    pd.DataFrame(
+        {"duration": [1, 2, 3], "Label": ["BENIGN", "   ", "DoS"]}
+    ).to_csv(dataset, index=False)
+
+    report = inspect_csv(dataset, "Label")
+
+    assert report["missing_target_rows"] == 1
+    assert report["rows_with_usable_labels"] == 2
+    assert report["ready_for_training"] is False
+
+
+def test_infinite_numeric_values_are_counted_separately(tmp_path):
+    dataset = tmp_path / "infinite.csv"
+    pd.DataFrame(
+        {"duration": [1.0, float("inf"), None], "Label": ["normal", "attack", "normal"]}
+    ).to_csv(dataset, index=False)
+
+    report = inspect_csv(dataset, "Label")
+
+    assert report["numeric_infinite_values"] == 1
+    assert report["missing_values"]["duration"] == 1
