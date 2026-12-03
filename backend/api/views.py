@@ -3,6 +3,8 @@ from pathlib import Path
 from vercel.blob import sync as blob_storage
 
 from django.conf import settings
+from django.db import connections
+from django.db.utils import OperationalError
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -26,10 +28,18 @@ from .serializers import (
 @api_view(["GET"])
 @permission_classes([permissions.AllowAny])
 def health_check(request):
+    try:
+        connections["default"].ensure_connection()
+    except OperationalError:
+        return Response(
+            {"status": "degraded", "service": "SentinelAI API", "database": "unavailable"},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
     return Response({
         "status": "ok",
         "service": "SentinelAI API",
-        "message": "API is running. Queued research runs are processed by the separate ML worker command.",
+        "database": "connected",
+        "message": "API and PostgreSQL connection are available. Queued research runs are processed by the separate ML worker command.",
     })
 
 
