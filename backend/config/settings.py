@@ -2,11 +2,18 @@ import os
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+import sys
+
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPOSITORY_ROOT = BASE_DIR.parent
+
+# Make the local research package importable in Django and Vercel runtimes.
+ML_SOURCE = REPOSITORY_ROOT / "ml" / "src"
+if ML_SOURCE.is_dir() and str(ML_SOURCE) not in sys.path:
+    sys.path.insert(0, str(ML_SOURCE))
 
 # Load a local root .env for development. Production secrets are injected by the host.
 load_dotenv(REPOSITORY_ROOT / ".env")
