@@ -13,7 +13,6 @@ from .views import (
     session_login,
     session_logout,
     session_status,
-    run_deployment_migrations,
 )
 
 router = DefaultRouter()
@@ -25,7 +24,6 @@ router.register("audit-events", AuditEventViewSet, basename="audit-event")
 
 urlpatterns = [
     path("health/", health_check, name="health-check"),
-    path("ops/migrate/", run_deployment_migrations, name="deployment-migrations"),
     path("overview/", overview, name="overview"),
     path("auth/csrf/", csrf_cookie, name="auth-csrf"),
     path("auth/session/", session_status, name="auth-session"),
