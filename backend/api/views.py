@@ -1,15 +1,11 @@
 from pathlib import Path
-import os
-import secrets
-from io import StringIO
 
 from vercel.blob import sync as blob_storage
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
-from django.core.management import call_command
 from django.middleware.csrf import get_token
-from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -35,26 +31,6 @@ def health_check(request):
         "service": "SentinelAI API",
         "message": "API is running. Queued research runs are processed by the separate ML worker command.",
     })
-
-
-@api_view(["POST"])
-@permission_classes([permissions.AllowAny])
-@csrf_exempt
-def run_deployment_migrations(request):
-    """One-time, bearer-protected deployment migration operation."""
-    expected = os.environ.get("DJANGO_MIGRATION_TOKEN", "")
-    supplied = request.headers.get("Authorization", "")
-    if not expected or not secrets.compare_digest(supplied, f"Bearer {expected}"):
-        return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
-    output = StringIO()
-    try:
-        call_command("migrate", interactive=False, verbosity=1, stdout=output)
-    except Exception:
-        return Response(
-            {"detail": "Database migration failed. Inspect deployment function logs."},
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
-        )
-    return Response({"status": "migrations_applied", "output": output.getvalue()})
 
 
 def record_audit(request, *, action, instance, summary, metadata=None):
