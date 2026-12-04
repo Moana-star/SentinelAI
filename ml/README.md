@@ -120,3 +120,8 @@ python ml/scripts/audit_dataset.py "C:\path\to\your\flows.csv" --target Label --
 Use only columns present in the selected file. The CLI loads the complete CSV into memory, so check available RAM first. It reports repeated full records and feature vectors, optional group overlap and timestamp parsing/ranges. It does not create a split or infer that a column is a valid group identifier.
 
 The function audit_dataset_leakage(data, target_column=..., split=..., group_columns=..., timestamp_column=...) can compare a proposed positional train/validation/test split. It reports identical feature vectors and specified group identifiers spanning splits, plus whether timestamp ranges are strictly ordered train → validation → test. A clean report is not proof that leakage is absent. Review feature semantics, capture construction, duplicate-flow definitions and the research question before choosing a row, group or temporal protocol. Do not automatically change the split method.
+
+
+## 8. Official benchmark acquisition status
+
+Follow [`research/DATASET_ACQUISITION.md`](../research/DATASET_ACQUISITION.md) for publisher links, acquisition status, local inspection commands, citation requirements and the research gates that must be completed before reporting CICIDS2017 or UNSW-NB15 metrics. Official benchmark files are not committed to Git.
