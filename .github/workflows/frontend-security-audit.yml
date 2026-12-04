@@ -91,7 +91,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add frontend/package-lock.json
+          git add package-lock.json
           if git diff --cached --quiet; then
             echo "The audited lockfile is already current."
           else
@@ -105,7 +105,7 @@ jobs:
         with:
           name: sentinelai-dependency-audit-and-lockfile
           path: |
-            frontend/npm-audit.json
-            frontend/package-lock.json
+            npm-audit.json
+            package-lock.json
           if-no-files-found: error
           retention-days: 14
