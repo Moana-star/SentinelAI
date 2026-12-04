@@ -2,9 +2,10 @@ name: SentinelAI checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, vercel-neon-deployment]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
