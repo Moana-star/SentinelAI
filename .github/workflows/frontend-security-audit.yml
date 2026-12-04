@@ -105,7 +105,7 @@ jobs:
         with:
           name: sentinelai-dependency-audit-and-lockfile
           path: |
-            npm-audit.json
-            package-lock.json
+            frontend/npm-audit.json
+            frontend/package-lock.json
           if-no-files-found: error
           retention-days: 14
