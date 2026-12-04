@@ -1,0 +1,74 @@
+name: SentinelAI frontend dependency security audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/frontend-security-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinelai-frontend-security-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install declared frontend dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: Run npm security audit
+        id: audit
+        continue-on-error: true
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          const summary = report.metadata?.vulnerabilities ?? {};
+          console.log('AUDIT_SUMMARY=' + JSON.stringify(summary));
+          for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+            console.log(JSON.stringify({
+              package: name,
+              severity: item.severity,
+              direct: item.isDirect,
+              range: item.range,
+              fixAvailable: item.fixAvailable,
+              advisories: (item.via ?? []).filter(v => typeof v === 'object').map(v => ({
+                title: v.title,
+                url: v.url,
+                range: v.range
+              }))
+            }));
+          }
+          NODE
+
+      - name: Verify frontend production build
+        run: npm run build
+
+      - name: Upload dependency audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinelai-npm-audit-report
+          path: frontend/npm-audit.json
+          if-no-files-found: warn
+          retention-days: 14
