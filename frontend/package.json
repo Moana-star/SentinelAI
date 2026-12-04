@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "description": "SentinelAI research and analyst workspace frontend with private CSV dataset upload",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
