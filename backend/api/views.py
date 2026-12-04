@@ -433,11 +433,11 @@ def request_password_reset(request):
             send_mail(
                 "Reset your SentinelAI password",
                 (
-                    f"Hello {user.get_username()},\\n\\n"
+                    f"Hello {user.get_username()},\n\n"
                     "We received a request to reset your SentinelAI password. "
                     "Use the secure link below to choose a new password. "
-                    "The link expires and can only be used once.\\n\\n"
-                    f"{reset_url}\\n\\n"
+                    "The link expires and can only be used once.\n\n"
+                    f"{reset_url}\n\n"
                     "If you did not request this change, you can ignore this email."
                 ),
                 settings.DEFAULT_FROM_EMAIL,
