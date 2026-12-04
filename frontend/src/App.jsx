@@ -49,28 +49,79 @@ async function apiRequest(path, options = {}) {
 }
 
 function LoginScreen({ onLogin }) {
+  const resetParams = new URLSearchParams(window.location.search);
+  const resetUid = resetParams.get("uid") || "";
+  const resetToken = resetParams.get("token") || "";
+  const [mode, setMode] = useState(resetUid && resetToken ? "reset" : "login");
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  function changeMode(nextMode) {
+    setMode(nextMode);
+    setError("");
+    setNotice("");
+    setPassword("");
+    setConfirmPassword("");
+  }
 
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await ensureCsrf();
-      const user = await apiRequest("/auth/login/", {
-        method: "POST",
-        body: JSON.stringify({ username, password }),
-      });
-      onLogin(user);
+      if (mode === "login") {
+        const user = await apiRequest("/auth/login/", {
+          method: "POST",
+          body: JSON.stringify({ username, password }),
+        });
+        onLogin(user);
+      } else if (mode === "register") {
+        const result = await apiRequest("/auth/register/", {
+          method: "POST",
+          body: JSON.stringify({ username, email, password }),
+        });
+        setNotice(result.detail || "Your account has been created. Sign in to continue.");
+        setPassword("");
+        setConfirmPassword("");
+        setMode("login");
+      } else if (mode === "forgot") {
+        const result = await apiRequest("/auth/password-reset/request/", {
+          method: "POST",
+          body: JSON.stringify({ email }),
+        });
+        setNotice(result.detail || "If an active account uses that email, a reset link will be sent.");
+      } else {
+        if (password !== confirmPassword) throw new Error("The passwords do not match.");
+        const result = await apiRequest("/auth/password-reset/confirm/", {
+          method: "POST",
+          body: JSON.stringify({ uid: resetUid, token: resetToken, password }),
+        });
+        setNotice(result.detail || "Your password has been updated. You can now sign in.");
+        setPassword("");
+        setConfirmPassword("");
+        window.history.replaceState({}, "", window.location.pathname);
+        setMode("login");
+      }
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
   }
+
+  const titles = {
+    login: ["Welcome back.", "Sign in to your secure SentinelAI workspace."],
+    register: ["Create your account.", "Register for controlled access to SentinelAI research tools."],
+    forgot: ["Reset your password.", "Enter the email address associated with your SentinelAI account."],
+    reset: ["Choose a new password.", "Create a strong password to secure your account."],
+  };
 
   return (
     <main className="auth-screen">
@@ -80,13 +131,43 @@ function LoginScreen({ onLogin }) {
           <span>sentinel<span className="brand-light">ai</span><small>NETWORK INTELLIGENCE</small></span>
         </a>
         <div className="eyebrow"><span className="eyebrow-line" /> SECURE ANALYST WORKSPACE</div>
-        <h1>Welcome back.</h1>
-        <p>Sign in with your SentinelAI account to access authorised research workflows.</p>
+        <h1>{titles[mode][0]}</h1>
+        <p>{titles[mode][1]}</p>
         {error && <div className="notice error-notice" role="alert">{error}</div>}
-        <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
-        <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-        <button className="primary-button full-button" disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in securely"} <span>→</span></button>
-        <div className="auth-foot">Access is managed by your SentinelAI administrator.</div>
+        {notice && <div className="notice success-notice" role="status">{notice}</div>}
+
+        {mode === "login" && <>
+          <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
+          <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          <div className="auth-link-row"><button type="button" className="text-link" onClick={() => changeMode("forgot")}>Forgot password?</button></div>
+          <button className="primary-button full-button" disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in securely"} <span>→</span></button>
+          <div className="auth-switch">New to SentinelAI? <button type="button" className="text-link" onClick={() => changeMode("register")}>Create an account</button></div>
+        </>}
+
+        {mode === "register" && <>
+          <label>Username<input autoComplete="username" maxLength="150" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
+          <label>Email address<input type="email" autoComplete="email" maxLength="254" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+          <label>Password<input type="password" autoComplete="new-password" minLength="8" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          <label>Confirm password<input type="password" autoComplete="new-password" minLength="8" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>
+          <button className="primary-button full-button" disabled={busy} type="submit">{busy ? "Creating account…" : "Create secure account"} <span>→</span></button>
+          <div className="auth-switch">Already registered? <button type="button" className="text-link" onClick={() => changeMode("login")}>Sign in</button></div>
+          <div className="auth-foot">New accounts receive the limited Research Evaluator role. Elevated permissions require administrator approval.</div>
+        </>}
+
+        {mode === "forgot" && <>
+          <label>Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+          <button className="primary-button full-button" disabled={busy} type="submit">{busy ? "Sending…" : "Send password reset link"} <span>→</span></button>
+          <div className="auth-switch"><button type="button" className="text-link" onClick={() => changeMode("login")}>Back to sign in</button></div>
+        </>}
+
+        {mode === "reset" && <>
+          <label>New password<input type="password" autoComplete="new-password" minLength="8" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          <label>Confirm new password<input type="password" autoComplete="new-password" minLength="8" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>
+          <button className="primary-button full-button" disabled={busy} type="submit">{busy ? "Updating password…" : "Update password"} <span>→</span></button>
+          <div className="auth-switch"><button type="button" className="text-link" onClick={() => changeMode("login")}>Back to sign in</button></div>
+        </>}
+
+        {mode !== "register" && <div className="auth-foot">Protected access · Passwords are securely hashed · Administrator-managed roles</div>}
       </form>
     </main>
   );
