@@ -1,5 +1,8 @@
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+import sys
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -7,8 +10,12 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPOSITORY_ROOT = BASE_DIR.parent
 
-# Load a local root .env for development. Production should inject environment
-# variables through the hosting platform, never through a committed file.
+# Make the local research package importable in Django and Vercel runtimes.
+ML_SOURCE = REPOSITORY_ROOT / "ml" / "src"
+if ML_SOURCE.is_dir() and str(ML_SOURCE) not in sys.path:
+    sys.path.insert(0, str(ML_SOURCE))
+
+# Load a local root .env for development. Production secrets are injected by the host.
 load_dotenv(REPOSITORY_ROOT / ".env")
 
 
@@ -34,6 +41,13 @@ ALLOWED_HOSTS = [
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
     if host.strip()
 ]
+# Vercel supplies these hostnames at runtime. They are hostnames, not full URLs.
+for vercel_host in (
+    os.getenv("VERCEL_URL", ""),
+    os.getenv("VERCEL_PROJECT_PRODUCTION_URL", ""),
+):
+    if vercel_host and vercel_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(vercel_host)
 if not DEBUG and not ALLOWED_HOSTS:
     raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must contain production hostnames.")
 
@@ -78,8 +92,36 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-DB_ENGINE = os.getenv("DB_ENGINE", "sqlite").lower()
-if DB_ENGINE == "postgres":
+# Neon/Vercel Marketplace supplies a PostgreSQL URL. Keep serverless connections
+# short-lived and use Neon's pooled transaction URL for application requests.
+database_url = (
+    os.getenv("DATABASE_URL")
+    or os.getenv("POSTGRES_URL")
+    or os.getenv("POSTGRES_PRISMA_URL")
+)
+DB_ENGINE = os.getenv("DB_ENGINE", "postgres" if database_url else "sqlite").lower()
+if database_url:
+    parsed = urlparse(database_url)
+    if parsed.scheme not in {"postgres", "postgresql"}:
+        raise ImproperlyConfigured("DATABASE_URL must be a PostgreSQL connection URL.")
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": unquote(parsed.path.lstrip("/")),
+            "USER": unquote(parsed.username or ""),
+            "PASSWORD": unquote(parsed.password or ""),
+            "HOST": parsed.hostname or "",
+            "PORT": str(parsed.port or 5432),
+            "CONN_MAX_AGE": 0,
+            "CONN_HEALTH_CHECKS": False,
+            "DISABLE_SERVER_SIDE_CURSORS": True,
+            "OPTIONS": {
+                "connect_timeout": 5,
+                "sslmode": "require",
+            },
+        }
+    }
+elif DB_ENGINE == "postgres":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -88,7 +130,7 @@ if DB_ENGINE == "postgres":
             "PASSWORD": os.getenv("DB_PASSWORD", ""),
             "HOST": os.getenv("DB_HOST", "localhost"),
             "PORT": os.getenv("DB_PORT", "5432"),
-            "CONN_MAX_AGE": 60,
+            "CONN_MAX_AGE": 0 if os.getenv("VERCEL") else 60,
             "OPTIONS": {"connect_timeout": 5},
         }
     }
@@ -125,6 +167,14 @@ CSRF_TRUSTED_ORIGINS = [
     for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+for vercel_host in (
+    os.getenv("VERCEL_URL", ""),
+    os.getenv("VERCEL_PROJECT_PRODUCTION_URL", ""),
+):
+    if vercel_host:
+        origin = f"https://{vercel_host}"
+        if origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(origin)
 
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
@@ -146,12 +196,45 @@ REST_FRAMEWORK = {
     },
 }
 
-DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("MAX_UPLOAD_SIZE", "10485760"))
-FILE_UPLOAD_MAX_MEMORY_SIZE = DATA_UPLOAD_MAX_MEMORY_SIZE
-MAX_DATASET_UPLOAD_BYTES = int(os.getenv("MAX_DATASET_UPLOAD_BYTES", "52428800"))
+# Vercel Functions have a 4.5 MB request-body ceiling. Larger research datasets
+# need a separate direct-to-Blob multipart upload flow before the limit is raised.
+default_upload_bytes = 4 * 1024 * 1024 if os.getenv("VERCEL") else 50 * 1024 * 1024
+MAX_DATASET_UPLOAD_BYTES = int(os.getenv("MAX_DATASET_UPLOAD_BYTES", str(default_upload_bytes)))
+MAX_DATASET_FILE_BYTES = int(os.getenv("MAX_DATASET_FILE_BYTES", str(2 * 1024 * 1024 * 1024)))
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", str(default_upload_bytes))
+)
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", str(default_upload_bytes))
+)
 MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(REPOSITORY_ROOT / "private_uploads")))
 
-# Set DJANGO_SECURE_SSL_REDIRECT=True behind a correctly configured HTTPS proxy.
+# Never silently fall back to ephemeral local disk on Vercel.
+use_vercel_blob = bool(os.getenv("VERCEL")) or env_bool("USE_VERCEL_BLOB")
+if use_vercel_blob:
+    if not os.getenv("BLOB_READ_WRITE_TOKEN"):
+        raise ImproperlyConfigured(
+            "BLOB_READ_WRITE_TOKEN is required for SentinelAI private file storage."
+        )
+    STORAGES = {
+        "default": {
+            "BACKEND": "api.storage.VercelPrivateBlobStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+else:
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+
+# Set DJANGO_SECURE_SSL_REDIRECT=True only behind the correctly configured HTTPS proxy.
 SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", False)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = not DEBUG

@@ -1,3 +1,4 @@
+import { upload } from "@vercel/blob/client";
 import { useCallback, useEffect, useState } from "react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api").replace(/\/$/, "");
@@ -193,16 +194,27 @@ function App() {
     setBusy(true); setError(""); setNotice("");
     try {
       if (!datasetFile) throw new Error("Choose a labelled CSV file before uploading.");
-      const payload = new FormData();
-      payload.append("file", datasetFile);
-      payload.append("name", datasetForm.name);
-      payload.append("source", datasetForm.source);
-      payload.append("target_column", datasetForm.target_column);
-      payload.append("notes", datasetForm.notes);
-      await apiRequest("/datasets/upload/", { method: "POST", body: payload });
+      if (!datasetFile.name.toLowerCase().endsWith(".csv")) throw new Error("Only .csv files are accepted.");
+      const uploaded = await upload(datasetFile.name, datasetFile, {
+        access: "private",
+        handleUploadUrl: "/api/dataset-upload",
+        multipart: true,
+        contentType: "text/csv",
+      });
+      await apiRequest("/datasets/finalize-client-upload/", {
+        method: "POST",
+        body: JSON.stringify({
+          pathname: uploaded.pathname,
+          file_name: datasetFile.name,
+          name: datasetForm.name,
+          source: datasetForm.source,
+          target_column: datasetForm.target_column,
+          notes: datasetForm.notes,
+        }),
+      });
       setDatasetForm({ name: "", source: "CICIDS2017", target_column: "Label", notes: "" });
       setDatasetFile(null);
-      setNotice("CSV uploaded and inspected. Structural and target-label checks are complete; feature leakage review is still required.");
+      setNotice("CSV uploaded directly to private Blob storage. The upload is registered; structural validation and feature review are still pending.");
       await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -320,7 +332,7 @@ function App() {
               <label>Source<select value={datasetForm.source} onChange={(e) => setDatasetForm({ ...datasetForm, source: e.target.value })}><option>CICIDS2017</option><option>UNSW-NB15</option><option>Other</option></select></label>
               <label className="wide-field">Labelled CSV file<input key={datasetFile?.name || "no-file"} required type="file" accept=".csv,text/csv" onChange={(e) => setDatasetFile(e.target.files?.[0] || null)} /></label>
               <label>Target column<input required value={datasetForm.target_column} onChange={(e) => setDatasetForm({ ...datasetForm, target_column: e.target.value })} /></label>
-              <span className="upload-hint">Maximum upload size: 50 MB. The original file is stored privately and is not publicly downloadable.</span>
+              <span className="upload-hint">Large CSVs upload directly to private Blob storage using multipart transfer. Structural validation and research approval happen after upload.</span>
               <label className="wide-field">Notes<textarea value={datasetForm.notes} onChange={(e) => setDatasetForm({ ...datasetForm, notes: e.target.value })} rows="2" placeholder="Source URL, acquisition date, provenance…" /></label>
               <button className="primary-button" disabled={busy} type="submit">{busy ? "Uploading…" : "Upload and inspect CSV"} <span>→</span></button>
             </form>}

@@ -1,0 +1,96 @@
+name: Bootstrap SentinelAI production administrator
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_bootstrap:
+        description: "Type BOOTSTRAP_ADMIN to create the initial administrator and role groups"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinelai-production-admin-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    if: ${{ inputs.confirm_bootstrap == 'BOOTSTRAP_ADMIN' }}
+    environment: SENTINELAI_DATABASE_URL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
+      DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+      DJANGO_DEBUG: "False"
+      DB_ENGINE: postgres
+      SENTINELAI_ADMIN_USERNAME: ${{ secrets.SENTINELAI_ADMIN_USERNAME }}
+      SENTINELAI_ADMIN_EMAIL: ${{ secrets.SENTINELAI_ADMIN_EMAIL }}
+      SENTINELAI_ADMIN_PASSWORD: ${{ secrets.SENTINELAI_ADMIN_PASSWORD }}
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in DATABASE_URL DJANGO_SECRET_KEY SENTINELAI_ADMIN_USERNAME SENTINELAI_ADMIN_EMAIL SENTINELAI_ADMIN_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::The environment secret for $name is missing."
+              exit 1
+            fi
+          done
+          case "$DATABASE_URL" in
+            postgres://*|postgresql://*) ;;
+            *) echo "::error::DATABASE_URL must be a PostgreSQL URL."; exit 1 ;;
+          esac
+          if [ "${#SENTINELAI_ADMIN_PASSWORD}" -lt 14 ]; then
+            echo "::error::Use an administrator password of at least 14 characters."
+            exit 1
+          fi
+
+      - name: Create SentinelAI role groups
+        working-directory: backend
+        run: python manage.py setup_sentinel_roles
+
+      - name: Create the initial administrator if absent
+        working-directory: backend
+        run: |
+          python manage.py shell <<'PY'
+          import os
+          from django.contrib.auth import get_user_model
+
+          User = get_user_model()
+          username = os.environ["SENTINELAI_ADMIN_USERNAME"].strip()
+          email = os.environ["SENTINELAI_ADMIN_EMAIL"].strip()
+          password = os.environ["SENTINELAI_ADMIN_PASSWORD"]
+
+          user = User.objects.filter(username=username).first()
+          if user is None:
+              User.objects.create_superuser(
+                  username=username,
+                  email=email,
+                  password=password,
+              )
+              print("Initial SentinelAI administrator created.")
+          elif user.is_staff and user.is_superuser:
+              print("An administrator with this username already exists; credentials were not changed.")
+          else:
+              raise SystemExit(
+                  "That username already belongs to a non-administrator account. "
+                  "Choose a different SENTINELAI_ADMIN_USERNAME."
+              )
+          PY

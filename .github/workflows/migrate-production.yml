@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 15
     env:
       DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
+      DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
       DB_ENGINE: postgres
       DJANGO_DEBUG: "False"
     steps:
@@ -39,16 +40,40 @@ jobs:
       - name: Install backend dependencies
         run: python -m pip install -r backend/requirements.txt
 
-      - name: Verify database secret is configured
+      - name: Verify production secrets are configured
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::Add SENTINELAI_DATABASE_URL in GitHub Actions secrets before running this workflow."
+            echo "::error::Add SENTINELAI_DATABASE_URL in the GitHub Actions environment secrets before running this workflow."
             exit 1
           fi
           case "$DATABASE_URL" in
             postgres://*|postgresql://*) echo "PostgreSQL connection secret is configured." ;;
             *) echo "::error::SENTINELAI_DATABASE_URL must be a PostgreSQL URL."; exit 1 ;;
           esac
+          if [ -z "$DJANGO_SECRET_KEY" ]; then
+            echo "::error::Add DJANGO_SECRET_KEY in the GitHub Actions environment secrets before running this workflow."
+            exit 1
+          fi
+          echo "Django production secret is configured."
+
+      - name: Verify target Neon database before migration
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+
+          parsed = urlparse(os.environ["DATABASE_URL"])
+          expected_host = "ep-fragrant-morning-bj6rkz55.c-3.eu-west-2.aws.neon.tech"
+          expected_database = "sentinelai"
+
+          if parsed.hostname != expected_host or parsed.path.strip("/") != expected_database:
+              raise SystemExit(
+                  "::error::Database URL must target the SentinelAI production branch "
+                  "and database 'sentinelai' using the direct Neon endpoint. No migrations were run."
+              )
+
+          print("Confirmed target: SentinelAI production branch / sentinelai database.")
+          PY
 
       - name: Apply Django migrations
         working-directory: backend
