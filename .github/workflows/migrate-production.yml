@@ -56,6 +56,25 @@ jobs:
           fi
           echo "Django production secret is configured."
 
+      - name: Verify target Neon database before migration
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+
+          parsed = urlparse(os.environ["DATABASE_URL"])
+          expected_host = "ep-fragrant-morning-bj6rkz55.c-3.eu-west-2.aws.neon.tech"
+          expected_database = "sentinelai"
+
+          if parsed.hostname != expected_host or parsed.path.strip("/") != expected_database:
+              raise SystemExit(
+                  "::error::Database URL must target the SentinelAI production branch "
+                  "and database 'sentinelai' using the direct Neon endpoint. No migrations were run."
+              )
+
+          print("Confirmed target: SentinelAI production branch / sentinelai database.")
+          PY
+
       - name: Apply Django migrations
         working-directory: backend
         run: python manage.py migrate --noinput
