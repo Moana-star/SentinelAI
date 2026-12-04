@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: sentinelai-frontend-security-audit
@@ -84,6 +84,20 @@ jobs:
 
       - name: Verify frontend production build
         run: npm run build
+
+      - name: Commit generated lockfile on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/package-lock.json
+          if git diff --cached --quiet; then
+            echo "The audited lockfile is already current."
+          else
+            git commit -m "Add audited frontend package lockfile"
+            git push origin HEAD:main
+          fi
 
       - name: Upload dependency audit and lockfile
         if: always()
