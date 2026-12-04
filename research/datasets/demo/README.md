@@ -1,7 +1,5 @@
 # SentinelAI synthetic network-flow demonstration sample
 
-<badge not used>
-
 ## Status and intended use
 
 **DATA CLASSIFICATION: SYNTHETIC DEMONSTRATION DATA — NOT A BENCHMARK DATASET**
