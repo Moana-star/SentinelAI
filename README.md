@@ -66,6 +66,12 @@ To reduce evaluation leakage:
 - Document the split strategy and dataset limitations.
 - Report per-class performance as well as aggregate metrics.
 
+## Account access and recovery
+
+SentinelAI supports username/password sign-in, public account registration, and email-based password recovery. New registrations receive only the **Research Evaluator** role; analyst and administrator privileges must be granted separately by an authorised administrator. Passwords are validated with Django's configured password validators and stored using Django's password hashing.
+
+Password reset uses Django's time-limited, single-use reset tokens. Configure the following secrets in the production hosting environment before enabling email recovery: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`, and `FRONTEND_BASE_URL`. Never commit SMTP credentials. The reset-request endpoint returns a generic response to avoid revealing whether an email address is registered.
+
 ## Safety and authorised use
 
 Use public benchmark datasets or traffic collected in a controlled environment with explicit authorisation. Do not capture, inspect, or test networks without permission. The initial project does not automatically block traffic or execute defensive actions on external systems.
