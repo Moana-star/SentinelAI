@@ -38,8 +38,11 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install declared frontend dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Generate a reproducible lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install exactly from the lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run npm security audit
         id: audit
@@ -82,11 +85,13 @@ jobs:
       - name: Verify frontend production build
         run: npm run build
 
-      - name: Upload dependency audit report
+      - name: Upload dependency audit and lockfile
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sentinelai-npm-audit-report
-          path: frontend/npm-audit.json
-          if-no-files-found: warn
+          name: sentinelai-dependency-audit-and-lockfile
+          path: |
+            frontend/npm-audit.json
+            frontend/package-lock.json
+          if-no-files-found: error
           retention-days: 14
