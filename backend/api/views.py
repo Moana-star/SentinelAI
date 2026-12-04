@@ -12,6 +12,7 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
@@ -355,7 +356,7 @@ def overview(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
-@throttle_classes([__import__("rest_framework.throttling", fromlist=["AnonRateThrottle"]).AnonRateThrottle])
+@throttle_classes([AnonRateThrottle])
 @csrf_protect
 def register_account(request):
     """Create a least-privilege Research Evaluator account; never grant staff access."""
