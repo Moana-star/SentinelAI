@@ -154,3 +154,15 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .upload-hint{align-self:end;color:#7185a2;font-size:9px;line-height:1.5;padding:0 2px 8px}
 .workflow-form input[type=file]{padding:8px;font-size:9px;color:#94a6c0}
 .workflow-form input[type=file]::file-selector-button{border:1px solid #3b4d70;border-radius:4px;background:#1a2b47;color:#c5d0e7;padding:6px 8px;margin-right:9px;font:9px 'DM Sans',sans-serif;cursor:pointer}
+
+/* Accessible account creation and recovery controls */
+.auth-link-row{display:flex;justify-content:flex-end;margin:-5px 0 10px}
+.text-link{border:0;background:transparent;padding:0;color:#aab5ff;font:600 10px 'DM Sans',sans-serif;text-decoration:none}
+.text-link:hover{color:#d5dcff;text-decoration:underline}
+.text-link:focus-visible{outline:2px solid #9ba8ff;outline-offset:4px;border-radius:2px}
+.auth-switch{margin-top:17px;text-align:center;color:#8092ad;font-size:10px}
+.auth-switch .text-link{margin-left:4px}
+.auth-card input:focus-visible{outline:none}
+.auth-card label input{min-height:41px}
+.auth-card .notice{margin-bottom:16px}
+.auth-card .auth-foot{line-height:1.6}
