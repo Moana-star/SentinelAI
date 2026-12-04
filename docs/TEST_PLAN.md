@@ -41,22 +41,34 @@ Measure inference latency, throughput, and memory on documented hardware. Separa
 - Keep independent-dataset evaluation separate from model selection.
 - Record failed runs and deviations from the planned protocol.
 
-## Verified CI execution — 4 December 2026
+## Verified main-branch CI — 4 December 2026
 
-GitHub Actions run #256 passed on the merge-updated branch, and run #258 passed on the merged `main` commit:
+Main CI run #275 passed:
 
 | Suite/check | Result |
 |---|---:|
-| Django backend tests | 33 passed |
-| ML pipeline tests | 43 passed |
+| Django backend tests | Passed |
+| ML data validation tests | Passed |
 | React production build | Passed |
 | Django system checks | Passed |
 | Django production security checks | Passed |
 | Migration drift check | Passed |
 
-- Run #256: https://github.com/Moana-star/SentinelAI/actions/runs/47342048164
-- Main run #258: https://github.com/Moana-star/SentinelAI/actions/runs/47342314992
-- Production Neon migration run #6: https://github.com/Moana-star/SentinelAI/actions/runs/47335958927
+Run: https://github.com/Moana-star/SentinelAI/actions/runs/47345133301
+
+## Verified frontend dependency security checks
+
+Audit workflow run #13 passed all steps:
+
+- Generated the frontend lockfile.
+- Installed dependencies with `npm ci`.
+- `npm audit` reported 0 vulnerabilities.
+- Verified the `@vercel/blob/client` `handleUpload` export.
+- Built the frontend successfully.
+- Committed `frontend/package-lock.json` to `main`.
+
+Run: https://github.com/Moana-star/SentinelAI/actions/runs/47345133310  
+Security remediation: https://github.com/Moana-star/SentinelAI/pull/4
 
 ## Live production smoke checks
 
@@ -66,19 +78,20 @@ Public production URL: https://sentinelai-ruddy-pi.vercel.app
 - `GET /api/health/` returns `status=ok` and `database=connected`.
 - `GET /api/auth/csrf/` returns a CSRF token.
 - `GET /api/auth/session/` returns `authenticated=false` when signed out.
-- Unauthenticated `GET /api/overview/`, `/api/datasets/`, and `/api/alerts/` return HTTP 403, as expected for protected endpoints.
+- Unauthenticated `GET /api/overview/`, `/api/datasets/`, and `/api/alerts/` return HTTP 403.
+- `GET /api/dataset-upload/` returns HTTP 405, confirming the route is present and POST-only.
 
 These checks establish public page availability, API routing, database connectivity, CSRF setup, and anonymous access control. They do not establish a successful authenticated session or a complete analyst workflow.
 
 ## Still pending
 
-- Provision the initial administrator and SentinelAI role groups using `.github/workflows/bootstrap-production-admin.yml`.
-- Sign in and test the authenticated dashboard, dataset upload/finalization, research approval, detection queue, worker processing, alert review, investigations, and audit history.
-- Run a real CICIDS2017 dataset after provenance, feature semantics, label mapping, and leakage review.
-- Run the independent UNSW-NB15 evaluation.
+- Add the three administrator secrets to GitHub environment `SENTINELAI_DATABASE_URL` and run the guarded administrator bootstrap workflow.
+- Sign in and test the authenticated dashboard, role permissions, dataset upload/finalization, research approval, detection queue, worker processing, private download, alert review, investigations, and audit history.
+- Obtain and admit real CICIDS2017 and UNSW-NB15 labelled CSV data.
+- Review feature semantics, label mapping, duplicates, capture/session overlap, timestamps and possible target proxies. The current runner's group/timestamp options are diagnostics only; they do not create group-aware or time-aware splits.
+- Run reproducible real-dataset experiments and report confusion matrices, class-wise metrics, FPR, macro-F1, and independently evaluated results.
 - Measure latency, throughput, peak memory, and artifact size on documented hardware.
-- Review and remediate the four high-severity npm dependency audit findings reported during the Vercel build.
 
-No real benchmark dataset has been registered in Neon as of this verification. The production tables currently contain zero users, role groups, datasets, detection runs, alerts, investigations, and audit events. Synthetic CI fixtures are software tests only and must not be presented as research findings.
+Neon currently contains zero users, role groups, datasets, detection runs, alerts, investigations, and audit events. No real benchmark data has been registered. Synthetic CI fixtures are software tests only and must not be presented as research findings.
 
-Tests are reported as passed only when an actual CI run or documented local execution confirms them. See `docs/SUBMISSION_READINESS.md` for the complete deployment and submission boundary.
+See `docs/SUBMISSION_READINESS.md` and `docs/RESEARCH_PROTOCOL.md` for the submission boundary and research method.
