@@ -9,7 +9,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import permissions, status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
@@ -351,3 +351,135 @@ def overview(request):
             status=Investigation.Status.RESOLVED
         ).count(),
     })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([__import__("rest_framework.throttling", fromlist=["AnonRateThrottle"]).AnonRateThrottle])
+@csrf_protect
+def register_account(request):
+    """Create a least-privilege Research Evaluator account; never grant staff access."""
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Group
+    from django.contrib.auth.password_validation import validate_password
+    from django.core.exceptions import ValidationError
+
+    User = get_user_model()
+    username = str(request.data.get("username", "")).strip()
+    email = str(request.data.get("email", "")).strip().lower()
+    password = request.data.get("password", "")
+    if not username or not email or not isinstance(password, str) or not password:
+        return Response({"detail": "Username, email and password are required."}, status=400)
+    if len(username) > 150 or any(char.isspace() for char in username):
+        return Response({"detail": "Use a username of up to 150 characters without spaces."}, status=400)
+    if User.objects.filter(username__iexact=username).exists():
+        return Response({"detail": "That username is unavailable. Choose another."}, status=400)
+    if User.objects.filter(email__iexact=email).exists():
+        return Response({"detail": "An account with that email already exists."}, status=400)
+
+    candidate = User(username=username, email=email)
+    try:
+        validate_password(password, user=candidate)
+    except ValidationError as exc:
+        return Response({"password": list(exc.messages)}, status=400)
+    try:
+        user = User.objects.create_user(username=username, email=email, password=password)
+        evaluator_group, _ = Group.objects.get_or_create(name="Research Evaluator")
+        user.groups.add(evaluator_group)
+    except Exception:
+        # Do not leave a partially-created account if role assignment fails.
+        if "user" in locals():
+            user.delete()
+        return Response({"detail": "Account creation is temporarily unavailable. Please try again."}, status=503)
+    return Response({
+        "created": True,
+        "detail": "Your SentinelAI account has been created. Sign in to continue.",
+        "username": user.get_username(),
+        "roles": ["Research Evaluator"],
+    }, status=status.HTTP_201_CREATED)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([__import__("rest_framework.throttling", fromlist=["AnonRateThrottle"]).AnonRateThrottle])
+@csrf_protect
+def request_password_reset(request):
+    """Send a time-limited, single-use password reset link without revealing account existence."""
+    import logging
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.tokens import default_token_generator
+    from django.core.mail import send_mail
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    logger = logging.getLogger(__name__)
+    email = str(request.data.get("email", "")).strip().lower()
+    generic = {"detail": "If an active account uses that email, a password reset link will be sent."}
+    if not email or len(email) > 254:
+        return Response(generic, status=200)
+
+    User = get_user_model()
+    users = User.objects.filter(email__iexact=email, is_active=True).exclude(password="")
+    try:
+        for user in users:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            reset_url = (
+                f"{settings.FRONTEND_BASE_URL}/?password-reset=1"
+                f"&uid={uid}&token={token}"
+            )
+            send_mail(
+                "Reset your SentinelAI password",
+                (
+                    f"Hello {user.get_username()},\\n\\n"
+                    "We received a request to reset your SentinelAI password. "
+                    "Use the secure link below to choose a new password. "
+                    "The link expires and can only be used once.\\n\\n"
+                    f"{reset_url}\\n\\n"
+                    "If you did not request this change, you can ignore this email."
+                ),
+                settings.DEFAULT_FROM_EMAIL,
+                [user.email],
+                fail_silently=False,
+            )
+    except Exception:
+        logger.exception("SentinelAI password reset email delivery failed")
+        return Response(
+            {"detail": "Password reset email delivery is temporarily unavailable. Please try again later."},
+            status=503,
+        )
+    return Response(generic, status=200)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([__import__("rest_framework.throttling", fromlist=["AnonRateThrottle"]).AnonRateThrottle])
+@csrf_protect
+def confirm_password_reset(request):
+    """Validate a Django one-time reset token and set a new password."""
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.password_validation import validate_password
+    from django.contrib.auth.tokens import default_token_generator
+    from django.core.exceptions import ValidationError
+    from django.utils.encoding import force_str
+    from django.utils.http import urlsafe_base64_decode
+
+    uid = str(request.data.get("uid", "")).strip()
+    token = str(request.data.get("token", "")).strip()
+    password = request.data.get("password", "")
+    if not uid or not token or not isinstance(password, str) or not password:
+        return Response({"detail": "The reset link or new password is missing."}, status=400)
+    try:
+        user_id = force_str(urlsafe_base64_decode(uid))
+        user = get_user_model().objects.get(pk=user_id, is_active=True)
+    except (ValueError, TypeError, OverflowError, get_user_model().DoesNotExist):
+        return Response({"detail": "This password reset link is invalid or has expired. Request a new one."}, status=400)
+    if not default_token_generator.check_token(user, token):
+        return Response({"detail": "This password reset link is invalid or has expired. Request a new one."}, status=400)
+    try:
+        validate_password(password, user=user)
+    except ValidationError as exc:
+        return Response({"password": list(exc.messages)}, status=400)
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    return Response({"reset": True, "detail": "Your password has been updated. You can now sign in."})
