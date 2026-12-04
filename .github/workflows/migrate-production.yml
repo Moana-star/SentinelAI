@@ -17,13 +17,14 @@ concurrency:
 
 jobs:
   migrate:
+    environment: SENTINELAI_DATABASE_URL
     if: ${{ inputs.confirm_production == 'MIGRATE' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
       DB_ENGINE: postgres
-      DJANGO_DEBUG: "True"
+      DJANGO_DEBUG: "False"
     steps:
       - name: Check out selected branch
         uses: actions/checkout@v4
