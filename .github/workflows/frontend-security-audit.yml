@@ -7,6 +7,12 @@ on:
       - "frontend/package.json"
       - "frontend/package-lock.json"
       - ".github/workflows/frontend-security-audit.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/frontend-security-audit.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,7 +30,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - name: Check out main
+      - name: Check out candidate
         uses: actions/checkout@v4
 
       - name: Set up Node.js
