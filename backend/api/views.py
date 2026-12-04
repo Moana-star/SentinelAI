@@ -79,6 +79,7 @@ def session_status(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([AnonRateThrottle])
 @csrf_protect
 def session_login(request):
     username = str(request.data.get("username", "")).strip()
