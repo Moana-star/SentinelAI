@@ -4,7 +4,7 @@
 **Repository:** `Moana-star/SentinelAI`  
 **Production branch:** `main`  
 **Research-platform code merge:** PR #8, squash commit `f2ec3309bb89f1a3f926e3e89c95e45fa86a1591`  
-**Latest documentation commit:** `f8b06f5452f092e87507c8563efc8882ffd207fb`
+**Research protocol update commit:** `75248e65497cb4d226aa72b61906d6daaf9b6ad6`
 
 ## 1. Release and Vercel state
 
