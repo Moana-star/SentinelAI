@@ -105,6 +105,10 @@ def inspect_uploaded_csv(
             pass
         uploaded_file.seek(0)
 
+    raw_counts = Counter(value.casefold() for value in raw_columns)
+    duplicate_source_headers = list(dict.fromkeys(
+        value for value in raw_columns if raw_counts[value.casefold()] > 1
+    ))
     basic_checks_passed = (
         row_count > 0 and missing_target_rows == 0 and len(labels) >= 2
     )
@@ -115,14 +119,11 @@ def inspect_uploaded_csv(
         "column_count": len(columns),
         "feature_count": len(columns) - 1,
         "columns": columns,
-        "duplicate_source_headers": [
-            name for name, count in Counter(
-                [item.rsplit(".", 1)[0] if item.rsplit(".", 1)[-1].isdigit() else item for item in columns]
-            ).items() if count > 1
-        ],
+        "duplicate_source_headers": duplicate_source_headers,
         "target_column": columns[target_index],
         "feature_schema_audit": audit_feature_schema(
-            columns, target_column=columns[target_index]
+            columns, target_column=columns[target_index],
+            duplicate_source_headers=duplicate_source_headers,
         ),
         "missing_target_rows": missing_target_rows,
         "class_distribution": dict(sorted(labels.items())),
