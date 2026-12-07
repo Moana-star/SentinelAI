@@ -136,7 +136,13 @@ def test_recorded_runner_preserves_official_external_test_partition(tmp_path):
             "label": labels,
         })
 
-    make_frame(240, 120, "train").to_csv(training_file, index=False)
+    training_frame = make_frame(240, 120, "train")
+    ambiguous_duplicate = training_frame.iloc[[0]].copy()
+    ambiguous_duplicate["id"] = "train-conflicting-label-duplicate"
+    ambiguous_duplicate["label"] = "1"
+    ambiguous_duplicate["attack_cat"] = "DoS"
+    training_frame = pd.concat([training_frame, ambiguous_duplicate], ignore_index=True)
+    training_frame.to_csv(training_file, index=False)
     make_frame(80, 40, "test").to_csv(test_file, index=False)
     decisions.write_text(json.dumps({
         "id": {"decision": "exclude", "reason": "Unique row identifier."},
@@ -167,4 +173,6 @@ def test_recorded_runner_preserves_official_external_test_partition(tmp_path):
     assert saved["external_test_dataset_inspection"]["row_count"] == 80
     assert saved["dataset_provenance"]["external_test_sha256"]
     assert saved["leakage_audit"]["cross_split_feature_duplicates"]["duplicate_groups_spanning_splits"] == 0
+    assert saved["split"]["conflicting_label_feature_groups"]["training"]["groups"] == 1
+    assert saved["split"]["conflicting_label_feature_groups"]["training"]["rows"] == 2
     assert saved["feature_review"]["excluded_columns"] == ["attack_cat", "id"]
