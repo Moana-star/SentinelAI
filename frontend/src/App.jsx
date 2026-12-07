@@ -553,12 +553,27 @@ function ModelEvaluationPage({ runs }) {
       { key: "model_version", label: "Run version" },
       { key: "selected_model", label: "Selected candidate", render: (r) => r.summary?.experiment?.experiment?.selected_model || "—" },
       { key: "accuracy", label: "Test accuracy", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.accuracy) },
+      { key: "roc_auc", label: "ROC-AUC", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.roc_auc_ovr_macro) },
+      { key: "pr_auc", label: "PR-AUC", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.pr_auc_macro) },
       { key: "macro_f1", label: "Test macro F1", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.f1_macro) },
       { key: "benign_fpr", label: "Test benign FPR", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.benign_false_positive_rate) },
+      { key: "throughput", label: "Test rows / sec", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.prediction_rows_per_second) },
       { key: "alerts", label: "Alerts stored", render: (r) => r.summary?.alert_count ?? 0 },
       { key: "status", label: "Status" },
     ]} rows={completed.map((run) => ({ ...run, id: run.id }))} emptyTitle="No measured experiment results" emptyDetail="Run the worker on a research-approved labelled CSV. No benchmark results are fabricated or pre-filled." />
-    <p className="upload-hint">Review the run manifest for split counts, threshold selection, provenance, feature decisions, confusion matrix, per-class results and known leakage limitations before reporting metrics.</p>
+    <div className="section-title-row"><div><h3>Per-class test performance</h3><p>Class-level precision, recall, F1 and support from each completed run.</p></div></div>
+    <DataTable columns={[
+      { key: "run", label: "Run", render: (r) => String(r.run_id).slice(0, 8) },
+      { key: "class_name", label: "Class" }, { key: "precision", label: "Precision", render: (r) => formatMetric(r.precision) },
+      { key: "recall", label: "Recall", render: (r) => formatMetric(r.recall) },
+      { key: "f1", label: "F1", render: (r) => formatMetric(r.f1_score) }, { key: "support", label: "Support" },
+    ]} rows={completed.flatMap((run) => Object.entries(run.summary?.experiment?.experiment?.final_test_results?.per_class || {}).map(([class_name, metrics], index) => ({ id: `${run.id}-${index}`, run_id: run.id, class_name, ...metrics })))} emptyTitle="No per-class results" emptyDetail="Per-class metrics appear after a completed experiment." />
+    <div className="section-title-row"><div><h3>Confusion matrices</h3><p>Actual rows and predicted columns, using the class order recorded in each run manifest.</p></div></div>
+    {completed.map((run) => {
+      const metrics = run.summary?.experiment?.experiment?.final_test_results || {};
+      return <div className="analytics-card" key={run.id}><h3>Run {String(run.id).slice(0, 8)} · {metrics.class_labels?.join(" / ") || "Classes"}</h3><pre className="matrix-output">{(metrics.confusion_matrix || []).map((row) => row.join("   ")).join("\\n") || "No confusion matrix recorded"}</pre></div>;
+    })}
+    <p className="upload-hint">Review the run manifest for split counts, threshold selection, provenance, feature decisions, confusion matrix, per-class results and known leakage limitations before reporting metrics. AUC values may be unavailable when a split lacks a required class.</p>
   </section>;
 }
 
@@ -602,10 +617,13 @@ function ModelComparisonPage({ runs }) {
       { key: "dataset", label: "Dataset", render: (r) => r.summary?.experiment?.dataset_provenance?.dataset_name || "Recorded dataset" },
       { key: "candidate", label: "Selected model", render: (r) => r.summary?.experiment?.experiment?.selected_model || "—" },
       { key: "accuracy", label: "Accuracy", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.accuracy) },
+      { key: "roc_auc", label: "ROC-AUC", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.roc_auc_ovr_macro) },
+      { key: "pr_auc", label: "PR-AUC", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.pr_auc_macro) },
       { key: "precision", label: "Macro precision", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.precision_macro) },
       { key: "recall", label: "Macro recall", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.recall_macro) },
       { key: "f1", label: "Macro F1", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.f1_macro) },
       { key: "fpr", label: "Benign FPR", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.benign_false_positive_rate) },
+      { key: "throughput", label: "Test rows/sec", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.prediction_rows_per_second) },
     ]} rows={completed} emptyTitle="No completed models to compare" emptyDetail="Complete a benchmark experiment to populate this comparison. No model scores are pre-filled." />
   </section>;
 }
