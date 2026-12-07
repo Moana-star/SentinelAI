@@ -23,3 +23,24 @@ class IsResearchRole(BasePermission):
 
     def has_permission(self, request, view):
         return _in_groups(request.user, RESEARCH_GROUPS)
+
+
+class IsAdministrator(BasePermission):
+    message = "An Administrator role is required."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return user.is_authenticated and (
+            user.is_superuser or user.is_staff or user.groups.filter(name="Administrator").exists()
+        )
+
+
+class IsAnalystOrAdminOrReadOnlyResearch(BasePermission):
+    """Research roles may inspect workspace records but cannot mutate them."""
+
+    message = "An authorised research role is required for read access; analyst or administrator access is required to change records."
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return _in_groups(request.user, RESEARCH_GROUPS)
+        return _in_groups(request.user, ANALYST_GROUPS)
