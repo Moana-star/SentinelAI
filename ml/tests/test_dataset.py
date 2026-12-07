@@ -42,12 +42,25 @@ def test_missing_target_column_is_rejected(tmp_path):
         inspect_csv(dataset, "Label")
 
 
-def test_duplicate_headers_after_trimming_are_rejected(tmp_path):
+def test_duplicate_source_headers_are_preserved_and_flagged_for_review(tmp_path):
     dataset = tmp_path / "duplicate.csv"
-    dataset.write_text("Label, Label ,duration\nnormal,attack,10\n", encoding="utf-8")
+    dataset.write_text(
+        "duration,duration,Label\n1,10,BENIGN\n2,20,DDoS\n",
+        encoding="utf-8",
+    )
 
-    with pytest.raises(DatasetValidationError, match="Duplicate column"):
-        read_column_names(dataset)
+    columns = read_column_names(dataset)
+    report = inspect_csv(dataset, "Label")
+
+    assert columns == ["duration", "duration.1", "Label"]
+    assert report["columns"] == columns
+    assert report["duplicate_source_headers"] == ["duration"]
+    assert report["ready_for_training"] is True
+    assert any(
+        finding["column"] == "duration.1"
+        and finding["category"] == "duplicate_source_column"
+        for finding in report["feature_schema_audit"]["findings"]
+    )
 
 
 def test_header_only_file_is_rejected(tmp_path):
