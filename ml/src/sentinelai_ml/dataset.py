@@ -151,7 +151,18 @@ def inspect_csv(
     missing_target_rows = missing_values[cleaned_target]
     usable_label_count = sum(label_counts.values())
 
-    schema_audit = audit_feature_schema(columns, target_column=cleaned_target)
+    with path.open("r", encoding="utf-8-sig", newline="") as source:
+        raw_header = next(csv.reader(source), [])
+    raw_counts = Counter(name.strip().casefold() for name in raw_header)
+    duplicate_source_headers = [
+        name.strip() for name in raw_header
+        if raw_counts[name.strip().casefold()] > 1
+    ]
+    duplicate_source_headers = list(dict.fromkeys(duplicate_source_headers))
+    schema_audit = audit_feature_schema(
+        columns, target_column=cleaned_target,
+        duplicate_source_headers=duplicate_source_headers,
+    )
 
     return {
         "file_name": path.name,
@@ -160,11 +171,7 @@ def inspect_csv(
         "row_count": row_count,
         "column_count": len(columns),
         "columns": columns,
-        "duplicate_source_headers": [
-            name for name, count in Counter(
-                [item.rsplit(".", 1)[0] if item.rsplit(".", 1)[-1].isdigit() else item for item in columns]
-            ).items() if count > 1
-        ],
+        "duplicate_source_headers": duplicate_source_headers,
         "target_column": cleaned_target,
         "missing_target_rows": missing_target_rows,
         "rows_with_usable_labels": usable_label_count,
