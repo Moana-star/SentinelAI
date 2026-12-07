@@ -3,19 +3,19 @@ import { useCallback, useEffect, useState } from "react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api").replace(/\/$/, "");
 const navigation = [
-  { label: "Overview", icon: "◫" },
-  { label: "Datasets", icon: "▤" },
-  { label: "Detection runs", icon: "⌁" },
-  { label: "Threat alerts", icon: "⚑" },
-  { label: "Investigations", icon: "⌕" },
-  { label: "Audit trail", icon: "≋" },
-  { label: "Explainability", icon: "✳" },
-  { label: "Model evaluation", icon: "▥" },
-  { label: "Threat analytics", icon: "◒" },
-  { label: "Model comparison", icon: "⇄" },
-  { label: "Research reports", icon: "▧" },
-  { label: "Notifications", icon: "♧" },
-  { label: "System health", icon: "⌁" },
+  { section: "SECURITY OPERATIONS", label: "Overview", icon: "◫" },
+  { section: "SECURITY OPERATIONS", label: "Datasets", icon: "▤" },
+  { section: "SECURITY OPERATIONS", label: "Detection runs", icon: "⌁" },
+  { section: "SECURITY OPERATIONS", label: "Threat alerts", icon: "⚑" },
+  { section: "SECURITY OPERATIONS", label: "Investigations", icon: "⌕" },
+  { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
+  { section: "AI RESEARCH LAB", label: "Model evaluation", icon: "▥" },
+  { section: "AI RESEARCH LAB", label: "Model comparison", icon: "⇄" },
+  { section: "AI RESEARCH LAB", label: "Explainability", icon: "✳" },
+  { section: "AI RESEARCH LAB", label: "Research reports", icon: "▧" },
+  { section: "ADMINISTRATION", label: "Audit trail", icon: "≋" },
+  { section: "ADMINISTRATION", label: "Notifications", icon: "♧" },
+  { section: "ADMINISTRATION", label: "System health", icon: "⌁" },
 ];
 
 function readCookie(name) {
@@ -399,7 +399,7 @@ function App() {
   const isResearchEvaluator = user.roles?.includes("Research Evaluator") && !user.roles?.some((role) => ["Administrator", "Security Analyst"].includes(role)) && !user.is_staff;
   const isAdministrator = user.is_staff || user.roles?.includes("Administrator");
   const visibleNavigation = isAdministrator
-    ? [...navigation, { label: "User management", icon: "♙" }]
+    ? [...navigation, { section: "ADMINISTRATION", label: "User management", icon: "♙" }]
     : navigation;
   const userRoleLabel = isAdministrator
     ? "Administrator"
@@ -416,9 +416,17 @@ function App() {
         </a>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="navigation" aria-label="Main navigation">
-          {visibleNavigation.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => { setActive(item.label); setError(""); setNotice(""); }} type="button">
-            <span className="nav-icon">{item.icon}</span>{item.label}
-          </button>)}
+          {visibleNavigation.reduce((groups, item) => {
+            const last = groups[groups.length - 1];
+            if (!last || last.section !== item.section) groups.push({ section: item.section, items: [item] });
+            else last.items.push(item);
+            return groups;
+          }, []).map((group) => <div className="nav-section" key={group.section}>
+            <div className="nav-section-label">{group.section}</div>
+            {group.items.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => { setActive(item.label); setError(""); setNotice(""); }} type="button">
+              <span className="nav-icon">{item.icon}</span>{item.label}
+            </button>)}
+          </div>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="environment-card"><span className="environment-dot" /><div><strong>Research environment</strong><small>Human-reviewed workflow</small></div></div>
