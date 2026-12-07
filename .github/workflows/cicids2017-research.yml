@@ -64,6 +64,7 @@ jobs:
           FEATURE_DECISIONS_JSON: ${{ inputs.feature_decisions_json }}
           DATASET_TERMS: ${{ inputs.dataset_terms }}
         run: |
+          python -m pip install -e "ml[explain,boosting]"
           if [ -z "$FEATURE_DECISIONS_JSON" ]; then
             echo "feature_decisions_json is required. Inspect the artifact and document a keep/exclude decision with a rationale for every flagged feature."
             exit 1
@@ -85,7 +86,9 @@ jobs:
             --source-url "https://www.unb.ca/cic/datasets/ids-2017.html" \
             --licence "$DATASET_TERMS" \
             --download-date "$DOWNLOAD_DATE" \
-            --output-dir research/artifacts
+            --output-dir research/artifacts \
+            --explain \
+            --max-explanation-rows 100
       - name: Upload source CSV, provenance, inspection and experiment artifacts
         uses: actions/upload-artifact@v4
         with:
