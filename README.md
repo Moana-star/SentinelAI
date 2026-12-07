@@ -100,7 +100,9 @@ SentinelAI/
 
 **Current stage — connected research workflow:** authenticated dataset registry, research approval gate, reproducible ML experiment runner, separate background worker, private model artifact storage, held-out test-split prediction records, SHAP explanations, analyst review and audit trail are implemented and covered by CI.
 
-The background worker is started separately from Django HTTP requests:
+The background worker is started separately from Django HTTP requests. The repository also includes a scheduled GitHub Actions runner that can validate one pending upload and process one approved run every 15 minutes after the production Neon, Django and Vercel Blob secrets are configured. Vercel continues to host the application and API; Railway is not used. See the [backend worker guide](backend/README.md) for the required GitHub environment secrets and verification steps.
+
+For local one-shot worker execution:
 
 ```powershell
 cd backend
