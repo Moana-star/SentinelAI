@@ -25,7 +25,7 @@ def audit_feature_schema(
         (
             "high",
             "identifier",
-            re.compile(r"\b(flow id|flowid|record id|row id|session id|capture id|"
+            re.compile(r"\b(id|flow id|flowid|record id|row id|session id|capture id|"
                        r"connection id|packet id|src ip|dst ip|source ip|destination ip|"
                        r"source address|destination address|src address|dst address)\b"),
             "May identify a host, flow, capture or record and allow memorisation or split overlap.",
