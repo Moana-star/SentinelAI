@@ -44,6 +44,9 @@ def test_baseline_experiment_selects_on_validation_and_reports_test():
         "random_forest",
     }
     assert 0.0 <= result["summary"]["final_test_results"]["accuracy"] <= 1.0
+    assert 0.0 <= result["summary"]["final_test_results"]["roc_auc_ovr_macro"] <= 1.0
+    assert 0.0 <= result["summary"]["final_test_results"]["pr_auc_macro"] <= 1.0
+    assert result["summary"]["final_test_results"]["prediction_rows_per_second"] > 0
     assert result["summary"]["final_test_results"]["benign_rows"] > 0
     assert result["summary"]["final_test_results"]["false_alerts_per_10000_benign"] >= 0
     threshold = result["summary"]["threshold_selection"]

@@ -14,7 +14,8 @@ def _normalise(name: str) -> str:
 
 
 def audit_feature_schema(
-    columns: Iterable[str], *, target_column: str
+    columns: Iterable[str], *, target_column: str,
+    duplicate_source_headers: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Flag likely identifiers, timestamps and label proxies for human review."""
     target = _normalise(target_column)
@@ -24,7 +25,7 @@ def audit_feature_schema(
         (
             "high",
             "identifier",
-            re.compile(r"\b(flow id|flowid|record id|row id|session id|capture id|"
+            re.compile(r"\b(id|flow id|flowid|record id|row id|session id|capture id|"
                        r"connection id|packet id|src ip|dst ip|source ip|destination ip|"
                        r"source address|destination address|src address|dst address)\b"),
             "May identify a host, flow, capture or record and allow memorisation or split overlap.",
@@ -52,9 +53,21 @@ def audit_feature_schema(
         ),
     )
 
-    for column in columns:
+    column_list = [str(column) for column in columns]
+    duplicate_names = {_normalise(name) for name in duplicate_source_headers}
+    for column in column_list:
         normalised = _normalise(column)
         if normalised == target:
+            continue
+        duplicate_base = re.sub(r"\.\d+$", "", str(column))
+        if duplicate_base != str(column) and _normalise(duplicate_base) in duplicate_names:
+            findings.append({
+                "column": str(column),
+                "severity": "medium",
+                "category": "duplicate_source_column",
+                "reason": f"The source CSV repeats the '{duplicate_base}' header. Review whether this duplicated measurement should be retained.",
+                "action": "manual_review_before_training",
+            })
             continue
         for severity, category, pattern, reason in patterns:
             if pattern.search(normalised):

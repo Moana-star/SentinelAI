@@ -43,13 +43,37 @@ def inspect_uploaded_csv(
         except StopIteration as exc:
             raise DatasetUploadError("The CSV file is empty.") from exc
 
-        columns = [value.strip() for value in raw_header]
-        if not columns or any(not value for value in columns):
+        raw_columns = [value.strip() for value in raw_header]
+        if not raw_columns or any(not value for value in raw_columns):
             raise DatasetUploadError("Every CSV column must have a non-empty name.")
 
+        # Preserve literally repeated source headers with deterministic suffixes.
+        # Distinct headers that collapse to the same case/punctuation-normalised
+        # name are ambiguous and must be rejected rather than silently renamed.
+        seen_exact: Counter[str] = Counter()
+        columns: list[str] = []
+        used_normalised: set[str] = set()
+        for value in raw_columns:
+            occurrence = seen_exact[value]
+            candidate = value if occurrence == 0 else f"{value}.{occurrence}"
+            normalised_candidate = _normalise_column(candidate)
+
+            if occurrence == 0 and normalised_candidate in used_normalised:
+                raise DatasetUploadError(
+                    "Two different CSV headers become identical after case and punctuation normalisation. "
+                    "Rename the ambiguous columns before uploading."
+                )
+
+            while normalised_candidate in used_normalised:
+                occurrence += 1
+                candidate = f"{value}.{occurrence}"
+                normalised_candidate = _normalise_column(candidate)
+
+            seen_exact[value] += 1
+            columns.append(candidate)
+            used_normalised.add(normalised_candidate)
+
         normalised = [_normalise_column(value) for value in columns]
-        if len(set(normalised)) != len(normalised):
-            raise DatasetUploadError("Duplicate column names were found after trimming and case normalisation.")
 
         target_normalised = _normalise_column(target_column)
         try:
@@ -93,6 +117,10 @@ def inspect_uploaded_csv(
             pass
         uploaded_file.seek(0)
 
+    raw_counts = Counter(value.casefold() for value in raw_columns)
+    duplicate_source_headers = list(dict.fromkeys(
+        value for value in raw_columns if raw_counts[value.casefold()] > 1
+    ))
     basic_checks_passed = (
         row_count > 0 and missing_target_rows == 0 and len(labels) >= 2
     )
@@ -103,9 +131,11 @@ def inspect_uploaded_csv(
         "column_count": len(columns),
         "feature_count": len(columns) - 1,
         "columns": columns,
+        "duplicate_source_headers": duplicate_source_headers,
         "target_column": columns[target_index],
         "feature_schema_audit": audit_feature_schema(
-            columns, target_column=columns[target_index]
+            columns, target_column=columns[target_index],
+            duplicate_source_headers=duplicate_source_headers,
         ),
         "missing_target_rows": missing_target_rows,
         "class_distribution": dict(sorted(labels.items())),

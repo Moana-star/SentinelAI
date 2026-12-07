@@ -13,7 +13,9 @@ button{cursor:pointer}
 .brand small{display:block;font:500 8px 'DM Mono',monospace;letter-spacing:1.55px;color:#7588a4;margin-top:2px}
 .workspace-label,.eyebrow,.status-label,.section-note,.principle-top,.principle-foot,.sidebar-foot{font:500 9px 'DM Mono',monospace;letter-spacing:1.35px}
 .workspace-label{color:#657892;margin:49px 9px 13px}
-.navigation{display:grid;gap:5px}
+.navigation{display:grid;gap:15px}
+.nav-section{display:grid;gap:5px}
+.nav-section-label{color:#657892;font:500 9px 'DM Mono',monospace;letter-spacing:1.25px;padding:0 12px 3px}
 .nav-item{border:0;background:transparent;color:#91a1b9;text-align:left;padding:12px 12px;border-radius:8px;display:flex;align-items:center;gap:12px;font-size:12px;transition:.2s}
 .nav-item:hover{background:#15243a;color:#e9eef8}
 .nav-item.active{background:#1c2d4b;color:#dfe7ff;box-shadow:inset 2px 0 #7887ff}
@@ -166,3 +168,48 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .auth-card label input{min-height:41px}
 .auth-card .notice{margin-bottom:16px}
 .auth-card .auth-foot{line-height:1.6}
+
+
+/* Additional research workspace modules */
+.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:14px}
+.analytics-card,.health-card{border:1px solid #203149;border-radius:9px;background:#101c2e;padding:17px;margin-top:14px}
+.analytics-grid .analytics-card{margin-top:0}
+.analytics-card h3{font:600 13px Manrope,sans-serif;color:#e8edf7;margin:0 0 15px}
+.bar-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(80px,2fr) 32px;gap:12px;align-items:center;margin:12px 0;color:#9aabc4;font-size:10px;text-transform:capitalize}
+.bar-row b{text-align:right;color:#e4ebf8;font:600 10px 'DM Mono',monospace}
+.bar-track{height:7px;border-radius:20px;background:#1d2c43;overflow:hidden}
+.bar-track i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#6678d8,#4fc4b0);min-width:0}
+.trend-card{margin-top:14px}
+.report-actions{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0}
+.secondary-button,.small-action{border:1px solid #334866;border-radius:6px;padding:10px 13px;background:#17263d;color:#cbd7ec;font:600 10px Manrope,sans-serif;cursor:pointer}
+.secondary-button:hover,.small-action:hover{border-color:#7789d8;color:#fff}
+.secondary-button:disabled,.small-action:disabled{opacity:.45;cursor:not-allowed}
+.small-action{padding:6px 9px;font-size:9px}
+.danger-action{border-color:#67434a;color:#f0a4a8}
+.health-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.health-card{margin:0;min-height:120px}
+.health-card small{display:block;color:#8294b0;font-size:9px;margin-bottom:10px}
+.health-card strong{display:block;color:#e5edfb;font:600 16px Manrope,sans-serif;text-transform:capitalize}
+.health-card p{color:#8496b2;font-size:10px;line-height:1.6;margin:8px 0 0}
+.activity-list{display:grid;gap:0}
+.activity-item{display:grid;grid-template-columns:12px 1fr;gap:12px;padding:15px 0;border-bottom:1px solid #203149}
+.activity-dot{width:7px;height:7px;border-radius:50%;background:#7d8de1;margin:5px auto 0;box-shadow:0 0 0 4px #242d4a}
+.activity-item small{display:block;color:#8092ae;font:9px 'DM Mono',monospace;margin-bottom:6px}
+.activity-item strong{display:block;color:#e5edf9;font:600 11px Manrope,sans-serif}
+.activity-item p{color:#91a1ba;font-size:10px;line-height:1.6;margin:5px 0 0}
+.inline-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+@media(max-width:720px){.analytics-grid,.health-grid{grid-template-columns:1fr}.bar-row{grid-template-columns:minmax(80px,1fr) minmax(65px,1.4fr) 26px}.report-actions{display:grid}.report-actions button{width:100%}}
+@media print{
+  body,.app-shell,.main-area,.page-content{background:#fff!important;color:#111!important}
+  .sidebar,.topbar,.page-heading .build-tag,.report-actions,.notice,.signout-button{display:none!important}
+  .main-area{margin:0!important}
+  .page-content{padding:0!important}
+  .content-panel,.analytics-card,.health-card,.status-card{background:#fff!important;border:1px solid #bbb!important;color:#111!important;break-inside:avoid}
+  h1,h2,h3,strong,b,td,th,p,span{color:#111!important}
+  .page-footer{color:#555!important}
+}
+
+.matrix-output{white-space:pre-wrap;overflow:auto;color:#b9c8e2;font:11px 'DM Mono',monospace;line-height:1.8;margin:0}
+
+.admin-link{display:inline-block;margin-top:13px;color:#aebcff;font-size:10px;font-weight:600;text-decoration:none}
+.admin-link:hover{color:#fff;text-decoration:underline}

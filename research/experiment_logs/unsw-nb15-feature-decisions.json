@@ -1,0 +1,10 @@
+{
+  "id": {
+    "decision": "exclude",
+    "reason": "The row identifier is a record key, not a network-flow measurement. Exclude it to reduce the risk of record memorisation and accidental split-specific identifiers."
+  },
+  "attack_cat": {
+    "decision": "exclude",
+    "reason": "This is the alternative attack-category label. The experiment predicts the binary label column, so retaining attack_cat would leak the answer into the feature matrix."
+  }
+}

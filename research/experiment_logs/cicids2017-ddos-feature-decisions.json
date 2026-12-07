@@ -1,0 +1,10 @@
+{
+  "Destination Port": {
+    "decision": "exclude",
+    "reason": "Destination port is endpoint/service context that can be specific to the captured DDoS scenario. Exclude it from the primary benchmark model to reduce dependence on this capture's service distribution; preserve the source column and document this choice for later sensitivity analysis."
+  },
+  "Fwd Header Length.1": {
+    "decision": "exclude",
+    "reason": "The source CSV repeats the Fwd Header Length header. Direct comparison of the two columns across all 225745 rows in the checksum-verified file found them exactly equal. Exclude the redundant duplicate while retaining the original source CSV unchanged."
+  }
+}

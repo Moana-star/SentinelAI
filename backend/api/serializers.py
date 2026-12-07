@@ -141,6 +141,15 @@ class AlertSerializer(serializers.ModelSerializer):
 class InvestigationSerializer(serializers.ModelSerializer):
     assigned_to_username = serializers.ReadOnlyField(source="assigned_to.username")
 
+    def validate_alert(self, alert):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user and user.is_authenticated and not (
+            user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists()
+        ) and alert.detection_run.created_by_id != user.pk:
+            raise serializers.ValidationError("You cannot open an investigation for another user's alert.")
+        return alert
+
     class Meta:
         model = Investigation
         fields = "__all__"

@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase
@@ -13,6 +14,26 @@ from django.utils import timezone
 from api.dataset_validation import DatasetUploadError
 from api.management.commands import validate_pending_datasets as worker
 from api.models import AuditEvent, DatasetRecord
+
+
+class UploadedCsvDuplicateHeaderTests(SimpleTestCase):
+    def test_repeated_headers_are_canonicalised_and_flagged(self):
+        uploaded = SimpleUploadedFile(
+            "flows.csv",
+            b"duration,duration,Label\n1,10,BENIGN\n2,20,DDoS\n",
+            content_type="text/csv",
+        )
+        report = __import__(
+            "api.dataset_validation", fromlist=["inspect_uploaded_csv"]
+        ).inspect_uploaded_csv(uploaded, target_column="Label")
+
+        self.assertEqual(report["columns"], ["duration", "duration.1", "Label"])
+        self.assertEqual(report["duplicate_source_headers"], ["duration"])
+        self.assertTrue(report["basic_checks_passed"])
+        self.assertTrue(any(
+            finding["category"] == "duplicate_source_column"
+            for finding in report["feature_schema_audit"]["findings"]
+        ))
 
 
 class PrivateBlobStreamingTests(SimpleTestCase):

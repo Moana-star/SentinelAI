@@ -1,0 +1,94 @@
+name: UNSW-NB15 independent benchmark and external holdout
+
+on:
+  push:
+    branches: [work/professional-research-platform]
+    paths:
+      - ".github/workflows/unsw-nb15-research.yml"
+      - "ml/scripts/acquire_unsw_nb15.py"
+      - "ml/scripts/run_experiment.py"
+      - "ml/src/sentinelai_ml/**"
+      - "research/experiment_logs/unsw-nb15-feature-decisions.json"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/unsw-nb15-research.yml"
+      - "ml/scripts/acquire_unsw_nb15.py"
+      - "ml/scripts/run_experiment.py"
+      - "ml/src/sentinelai_ml/**"
+      - "research/experiment_logs/unsw-nb15-feature-decisions.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinelai-unsw-nb15-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: Acquire, inspect and evaluate official UNSW-NB15 partitions
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ml/requirements.txt
+      - name: Install ML runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "ml[test]"
+      - name: Download pinned UNSW-NB15 train/test partitions and verify SHA-256
+        run: python ml/scripts/acquire_unsw_nb15.py --output-dir research/datasets/unsw_nb15
+      - name: Inspect official training partition
+        run: |
+          mkdir -p research/experiment_logs
+          python ml/scripts/inspect_dataset.py \
+            research/datasets/unsw_nb15/UNSW_NB15_training-set.csv \
+            --target label \
+            --output research/experiment_logs/unsw-nb15-training-inspection.json
+      - name: Inspect untouched official test partition
+        run: |
+          python ml/scripts/inspect_dataset.py \
+            research/datasets/unsw_nb15/UNSW_NB15_testing-set.csv \
+            --target label \
+            --output research/experiment_logs/unsw-nb15-test-inspection.json
+      - name: Run binary benchmark with official external holdout and SHAP
+        if: ${{ hashFiles('research/experiment_logs/unsw-nb15-feature-decisions.json') != '' }}
+        run: |
+          python -m pip install -e "ml[explain,boosting]"
+          python -m pytest ml/tests/test_optional_research_extras.py -q
+          python -m json.tool research/experiment_logs/unsw-nb15-feature-decisions.json >/dev/null
+          DOWNLOAD_DATE="$(date -u +%F)"
+          python ml/scripts/run_experiment.py \
+            research/datasets/unsw_nb15/UNSW_NB15_training-set.csv \
+            --target label \
+            --benign-label 0 \
+            --decisions research/experiment_logs/unsw-nb15-feature-decisions.json \
+            --dataset-name UNSW-NB15 \
+            --dataset-version "official train/test partitions; mirror pinned to 6f5f54594dfc80c84264aec4c7cc3d9b162f1e2f" \
+            --source-url "https://research.unsw.edu.au/projects/unsw-nb15-dataset" \
+            --licence "Free academic research use in perpetuity; cite the UNSW-NB15 papers. Commercial use requires agreement by the authors." \
+            --download-date "$DOWNLOAD_DATE" \
+            --external-test-file research/datasets/unsw_nb15/UNSW_NB15_testing-set.csv \
+            --output-dir research/artifacts/unsw \
+            --explain \
+            --max-explanation-rows 25
+      - name: Upload provenance, inspections and experiment artifacts (not raw dataset files)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinelai-unsw-nb15-${{ github.run_id }}
+          path: |
+            research/datasets/unsw_nb15/unsw-nb15-provenance.json
+            research/experiment_logs/unsw-nb15-training-inspection.json
+            research/experiment_logs/unsw-nb15-test-inspection.json
+            research/experiment_logs/unsw-nb15-feature-decisions.json
+            research/artifacts/unsw/
+          if-no-files-found: warn
+          retention-days: 14

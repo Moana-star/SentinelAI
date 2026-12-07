@@ -16,7 +16,13 @@ from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
 from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
-from .permissions import IsAnalystOrAdmin, IsResearchRole, RESEARCH_GROUPS
+from .permissions import (
+    IsAdministrator,
+    IsAnalystOrAdmin,
+    IsAnalystOrAdminOrReadOnlyResearch,
+    IsResearchRole,
+    RESEARCH_GROUPS,
+)
 from .serializers import (
     AlertSerializer,
     AuditEventSerializer,
@@ -122,9 +128,62 @@ def session_logout(request):
 
 class DatasetRecordViewSet(viewsets.ModelViewSet):
     serializer_class = DatasetRecordSerializer
-    permission_classes = [IsAnalystOrAdmin]
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
     queryset = DatasetRecord.objects.select_related("created_by").all()
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(created_by=user)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAdministrator], url_path="approve")
+    def approve(self, request, pk=None):
+        dataset = self.get_object()
+        if dataset.status != DatasetRecord.Status.VALIDATED:
+            return Response(
+                {"detail": "Only datasets that have passed basic CSV validation can be approved."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        report = dataset.validation_report or {}
+        if not report.get("basic_checks_passed"):
+            return Response(
+                {"detail": "The dataset validation report does not confirm that basic checks passed."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if not dataset.notes.strip():
+            return Response(
+                {"detail": "Add the human feature and leakage review rationale to dataset notes before approval."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        previous_status = dataset.status
+        dataset.status = DatasetRecord.Status.APPROVED
+        dataset.save(update_fields=["status", "updated_at"])
+        record_audit(
+            request, action=AuditEvent.Action.STATUS_CHANGE, instance=dataset,
+            summary=f"Research approval granted: {dataset.name}",
+            metadata={"previous_status": previous_status, "status": dataset.status},
+        )
+        return Response(self.get_serializer(dataset).data)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAdministrator], url_path="reject")
+    def reject(self, request, pk=None):
+        dataset = self.get_object()
+        if dataset.status not in {DatasetRecord.Status.PENDING, DatasetRecord.Status.VALIDATED}:
+            return Response(
+                {"detail": "Only pending or basic-validated datasets can be rejected."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        previous_status = dataset.status
+        dataset.status = DatasetRecord.Status.REJECTED
+        dataset.save(update_fields=["status", "updated_at"])
+        record_audit(
+            request, action=AuditEvent.Action.STATUS_CHANGE, instance=dataset,
+            summary=f"Dataset rejected: {dataset.name}",
+            metadata={"previous_status": previous_status, "status": dataset.status},
+        )
+        return Response(self.get_serializer(dataset).data)
 
     def create(self, request, *args, **kwargs):
         return Response(
@@ -262,9 +321,15 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
 
 class DetectionRunViewSet(viewsets.ModelViewSet):
     serializer_class = DetectionRunSerializer
-    permission_classes = [IsAnalystOrAdmin]
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
     queryset = DetectionRun.objects.select_related("dataset", "created_by").all()
     http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(created_by=user)
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
@@ -276,9 +341,15 @@ class DetectionRunViewSet(viewsets.ModelViewSet):
 
 class AlertViewSet(viewsets.ModelViewSet):
     serializer_class = AlertSerializer
-    permission_classes = [IsAnalystOrAdmin]
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
     queryset = Alert.objects.select_related("detection_run", "detection_run__dataset").all()
     http_method_names = ["get", "patch", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(detection_run__created_by=user)
 
     def perform_update(self, serializer):
         previous_status = self.get_object().status
@@ -296,9 +367,15 @@ class AlertViewSet(viewsets.ModelViewSet):
 
 class InvestigationViewSet(viewsets.ModelViewSet):
     serializer_class = InvestigationSerializer
-    permission_classes = [IsAnalystOrAdmin]
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
     queryset = Investigation.objects.select_related("alert", "assigned_to").all()
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(alert__detection_run__created_by=user)
 
     def perform_create(self, serializer):
         instance = serializer.save()
@@ -326,32 +403,34 @@ class AuditEventViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsResearchRole]
     queryset = AuditEvent.objects.select_related("actor").all()
 
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(actor=user)
+
 
 @api_view(["GET"])
 @permission_classes([IsResearchRole])
 def overview(request):
+    user = request.user
+    is_admin = user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists()
+    datasets = DatasetRecord.objects.all() if is_admin else DatasetRecord.objects.filter(created_by=user)
+    runs = DetectionRun.objects.all() if is_admin else DetectionRun.objects.filter(created_by=user)
+    alerts = Alert.objects.all() if is_admin else Alert.objects.filter(detection_run__created_by=user)
+    investigations = Investigation.objects.all() if is_admin else Investigation.objects.filter(alert__detection_run__created_by=user)
     return Response({
-        "datasets": DatasetRecord.objects.count(),
-        "validated_datasets": DatasetRecord.objects.filter(
-            status=DatasetRecord.Status.VALIDATED
-        ).count(),
-        "approved_datasets": DatasetRecord.objects.filter(
-            status=DatasetRecord.Status.APPROVED
-        ).count(),
-        "detection_runs": DetectionRun.objects.count(),
-        "active_runs": DetectionRun.objects.filter(
-            status__in=[DetectionRun.Status.QUEUED, DetectionRun.Status.RUNNING]
-        ).count(),
-        "alerts": Alert.objects.count(),
-        "open_alerts": Alert.objects.filter(
-            status__in=[Alert.Status.NEW, Alert.Status.INVESTIGATING]
-        ).count(),
-        "critical_alerts": Alert.objects.filter(severity=Alert.Severity.CRITICAL).exclude(
+        "datasets": datasets.count(),
+        "validated_datasets": datasets.filter(status=DatasetRecord.Status.VALIDATED).count(),
+        "approved_datasets": datasets.filter(status=DatasetRecord.Status.APPROVED).count(),
+        "detection_runs": runs.count(),
+        "active_runs": runs.filter(status__in=[DetectionRun.Status.QUEUED, DetectionRun.Status.RUNNING]).count(),
+        "alerts": alerts.count(),
+        "open_alerts": alerts.filter(status__in=[Alert.Status.NEW, Alert.Status.INVESTIGATING]).count(),
+        "critical_alerts": alerts.filter(severity=Alert.Severity.CRITICAL).exclude(
             status__in=[Alert.Status.RESOLVED, Alert.Status.FALSE_POSITIVE]
         ).count(),
-        "open_investigations": Investigation.objects.exclude(
-            status=Investigation.Status.RESOLVED
-        ).count(),
+        "open_investigations": investigations.exclude(status=Investigation.Status.RESOLVED).count(),
     })
 
 

@@ -139,16 +139,32 @@ def process_detection_run(run: DetectionRun) -> dict:
         if _sha256(csv_path) != dataset.sha256:
             raise ValueError("Dataset checksum changed during experiment execution.")
 
-        frame = pd.read_csv(csv_path, encoding="utf-8-sig", low_memory=False, skipinitialspace=True)
+        source_columns = (dataset.validation_report or {}).get("columns")
+        frame = pd.read_csv(
+            csv_path, encoding="utf-8-sig",
+            names=source_columns or None,
+            header=0 if source_columns else "infer",
+            low_memory=False, skipinitialspace=True,
+        )
         if len(frame) != dataset.row_count:
             raise ValueError("Stored dataset row count no longer matches the approved record.")
         labels = frame[dataset.target_column].astype("string").str.strip()
-        features = frame.drop(columns=[dataset.target_column])
-        split = create_stratified_split(
-            labels, random_state=configuration.get("random_state", 42)
-        )
+        features = frame.drop(columns=[dataset.target_column]).copy()
+        numeric_columns = features.select_dtypes(include=["number"]).columns
+        if len(numeric_columns):
+            features.loc[:, numeric_columns] = features.loc[:, numeric_columns].replace(
+                [np.inf, -np.inf], np.nan
+            )
         excluded = experiment["summary"]["feature_review"]["excluded_columns"]
         features = features.drop(columns=excluded)
+        group_fingerprints = pd.util.hash_pandas_object(
+            features, index=False, categorize=True
+        ).to_numpy(dtype=np.uint64)
+        split = create_stratified_split(
+            labels,
+            random_state=configuration.get("random_state", 42),
+            groups=group_fingerprints,
+        )
         train_features = features.iloc[split["train"]]
         test_features = features.iloc[split["test"]]
         fitted_model = joblib.load(experiment["model_path"])

@@ -2,52 +2,54 @@
 
 ## Scope
 
-SentinelAI is initially a research prototype for analysing public, labelled network-flow datasets. It is not a production network firewall, and it does not automatically block traffic.
+SentinelAI is an offline research platform for labelled network-flow datasets and human-reviewed threat investigations. It is not a live packet-capture sensor, firewall or automated blocking system.
 
-## Data handling
+## Implemented controls
 
-- Use public benchmark datasets or data collected with explicit authorisation.
-- Do not upload personal, confidential, or institutional network data without documented permission.
-- Validate file type, content, size, encoding, and expected schema.
-- Treat uploaded files as untrusted data; never execute them.
-- Restrict access to uploaded files and define retention/deletion rules before deployment.
-- Avoid committing raw datasets, packet captures, secrets, or private records.
+- Production startup requires a real `DJANGO_SECRET_KEY` and defaults to `DEBUG=False`.
+- Configurable `ALLOWED_HOSTS`, CORS and CSRF trusted origins.
+- Secure session and CSRF cookies when debug is disabled; content sniffing disabled; framing denied; same-origin referrer policy.
+- Anonymous and authenticated API throttling.
+- Private Vercel Blob storage for uploaded datasets and model artifacts; the application fails closed if the Blob token is missing on Vercel.
+- File type/size checks, streaming SHA-256 and bounded CSV structural inspection.
+- Dataset source metadata, schema review flags and human approval gates.
+- Public registration grants only Research Evaluator; write operations require analyst or administrator access.
+- Research Evaluators can inspect permitted records but cannot create, update or approve them.
+- Dataset, run, alert, investigation and overview queries are scoped to the authenticated owner; Administrators can review all records.
+- Investigation creation validates alert ownership.
+- Dataset approval/rejection is Administrator-only, requires successful basic validation, and approval requires human feature/leakage review notes.
+- Important changes create audit events; audit records are read-only through the API and Django admin.
+- Password-reset requests use generic responses and Django time-limited single-use tokens.
+- Raw benchmark files and trained model artifacts are excluded from Git.
 
-## Application security
+## Production configuration and verification still required
 
-Implemented in the current Django foundation:
-- Production configuration defaults to DEBUG=False.
-- Production startup requires an explicit DJANGO_SECRET_KEY and fails closed if it is missing.
-- ALLOWED_HOSTS, CORS_ALLOWED_ORIGINS, and CSRF_TRUSTED_ORIGINS are configurable by environment.
-- Session and CSRF cookies are marked secure when DEBUG=False.
-- Content-type sniffing is disabled, framing is denied, and a same-origin referrer policy is configured.
-- API anonymous and authenticated-user throttling defaults are configured.
-- Upload request size is capped through Django's upload settings.
-- CI runs Django's deployment security checks with production-like environment settings.
+- Set a valid Gmail SMTP account and Google App Password in Vercel for `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD`; set `DEFAULT_FROM_EMAIL` to the same authorised Gmail sender. The current Vercel environment listing shows these email values are empty, so delivery is not yet verified.
+- Verify registration, login, logout, password-reset email delivery and reset-link completion with a real account.
+- Verify the private Blob upload/finalize/download flow with an authenticated analyst.
+- Confirm the separate ML worker is running in a persistent environment. Vercel Functions do not provide a persistent worker process.
+- Configure and test database backups, restore procedures and retention.
+- Enable HSTS only after the HTTPS proxy and domain behaviour are verified.
+- Complete a deployed security test, including CSRF, CORS, rate limits, role escalation, object ownership and private storage access.
+- Review dependency advisories and rotate credentials if any were ever exposed outside the secret manager.
 
-Still required before production:
-- Implement real authentication, account lifecycle, and role-based authorization for analyst workflows.
-- Add endpoint-specific permissions and audit logging for every sensitive operation.
-- Validate uploaded file content and schema at the API boundary; enforce upload count, extension, and retention rules.
-- Configure the actual production hostnames, CORS/CSRF origins, HTTPS proxy behaviour, HSTS, and secrets in the hosting platform.
-- Use a managed PostgreSQL database, restrict its network access, and test backups and restoration.
-- Review dependency vulnerabilities, error handling, logging, rate limits, and operational monitoring.
-- Complete security testing against the deployed application.
-
-Development notes:
-- The root .env.example is for local development only. Never commit a real .env file or use its placeholder secret in production.
-- Enable DJANGO_SECURE_SSL_REDIRECT only after the hosting platform's HTTPS proxy headers are verified.
-- Enable HSTS only after HTTPS is stable and all required subdomains are HTTPS-capable.
-- Do not store uploaded benchmark files or model artefacts in an ephemeral application filesystem.
+Never paste Gmail App Passwords, database URLs, Django signing keys or Blob tokens into source code, public issues or chat. Enter them directly into the hosting provider's encrypted environment-variable manager.
 
 ## ML safety and interpretation
 
 - A model prediction is not proof that a host or flow is malicious.
-- SHAP values explain model behaviour, not causality.
-- Present confidence/score carefully and document calibration limitations.
-- Keep a human analyst responsible for investigation outcomes.
-- Do not introduce automated blocking or external network actions into the MVP.
+- SHAP explains model behaviour, not causality.
+- The attack score is not probability-calibrated unless a separate calibration procedure is implemented and validated.
+- Severity is a triage heuristic, not measured incident impact.
+- Held-out benchmark alerts are not live network detections.
+- Human analysts remain responsible for investigation outcomes.
+- Do not introduce automated blocking or external network actions into the research MVP.
 
-## Research ethics
+## Research ethics and data handling
 
-Obtain institutional approval where required. Follow dataset terms and applicable privacy/data-protection requirements. Record data provenance and document limitations.
+- Use public benchmark datasets or data collected with explicit authorisation.
+- Obtain institutional approval where required.
+- Follow dataset terms and cite the original dataset and paper.
+- Do not upload personal, confidential or institutional network data without documented permission.
+- Treat uploaded files as untrusted data; never execute them.
+- Define retention and deletion rules before admitting sensitive research data.

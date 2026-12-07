@@ -3,14 +3,19 @@ import { useCallback, useEffect, useState } from "react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api").replace(/\/$/, "");
 const navigation = [
-  { label: "Overview", icon: "◫" },
-  { label: "Datasets", icon: "▤" },
-  { label: "Detection runs", icon: "⌁" },
-  { label: "Threat alerts", icon: "⚑" },
-  { label: "Investigations", icon: "⌕" },
-  { label: "Audit trail", icon: "≋" },
-  { label: "Explainability", icon: "✳" },
-  { label: "Model evaluation", icon: "▥" },
+  { section: "SECURITY OPERATIONS", label: "Overview", icon: "◫" },
+  { section: "SECURITY OPERATIONS", label: "Datasets", icon: "▤" },
+  { section: "SECURITY OPERATIONS", label: "Detection runs", icon: "⌁" },
+  { section: "SECURITY OPERATIONS", label: "Threat alerts", icon: "⚑" },
+  { section: "SECURITY OPERATIONS", label: "Investigations", icon: "⌕" },
+  { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
+  { section: "AI RESEARCH LAB", label: "Model evaluation", icon: "▥" },
+  { section: "AI RESEARCH LAB", label: "Model comparison", icon: "⇄" },
+  { section: "AI RESEARCH LAB", label: "Explainability", icon: "✳" },
+  { section: "AI RESEARCH LAB", label: "Research reports", icon: "▧" },
+  { section: "ADMINISTRATION", label: "Audit trail", icon: "≋" },
+  { section: "ADMINISTRATION", label: "Notifications", icon: "♧" },
+  { section: "ADMINISTRATION", label: "System health", icon: "⌁" },
 ];
 
 function readCookie(name) {
@@ -203,6 +208,7 @@ function App() {
   const [alerts, setAlerts] = useState([]);
   const [investigations, setInvestigations] = useState([]);
   const [auditEvents, setAuditEvents] = useState([]);
+  const [systemHealth, setSystemHealth] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -241,6 +247,20 @@ function App() {
         const [runData, alertData] = await Promise.all([apiRequest("/runs/"), apiRequest("/alerts/")]);
         setRuns(runData.results || runData);
         setAlerts(alertData.results || alertData);
+      } else if (["Threat analytics", "Model comparison", "Research reports", "Notifications", "System health"].includes(active)) {
+        const requests = [
+          apiRequest("/runs/"),
+          apiRequest("/alerts/"),
+          apiRequest("/investigations/"),
+          apiRequest("/audit-events/"),
+        ];
+        if (active === "System health") requests.push(apiRequest("/health/"));
+        const [runData, alertData, investigationData, auditData, healthData] = await Promise.all(requests);
+        setRuns(runData.results || runData);
+        setAlerts(alertData.results || alertData);
+        setInvestigations(investigationData.results || investigationData);
+        setAuditEvents(auditData.results || auditData);
+        if (healthData) setSystemHealth(healthData);
       }
       setApiStatus("online");
     } catch (err) {
@@ -331,6 +351,16 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function reviewDataset(dataset, decision) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest(`/datasets/${dataset.id}/${decision}/`, { method: "POST", body: "{}" });
+      setNotice(decision === "approve" ? "Dataset research approval recorded." : "Dataset rejection recorded.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
   async function submitInvestigation(event) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
@@ -367,7 +397,14 @@ function App() {
   if (!user) return <LoginScreen onLogin={setUser} />;
 
   const isResearchEvaluator = user.roles?.includes("Research Evaluator") && !user.roles?.some((role) => ["Administrator", "Security Analyst"].includes(role)) && !user.is_staff;
-  const visibleNavigation = isResearchEvaluator ? navigation.filter((item) => ["Overview", "Audit trail", "Model evaluation"].includes(item.label)) : navigation;
+  const isAdministrator = user.is_staff || user.roles?.includes("Administrator");
+  const visibleNavigation = isAdministrator
+    ? [...navigation, { section: "ADMINISTRATION", label: "User management", icon: "♙" }]
+    : navigation;
+  const userRoleLabel = isAdministrator
+    ? "Administrator"
+    : user.roles?.includes("Security Analyst") ? "Security analyst"
+    : isResearchEvaluator ? "Research evaluator" : "Workspace user";
   const pageTitle = active === "Overview" ? "Security overview" : active;
 
   return (
@@ -379,9 +416,17 @@ function App() {
         </a>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="navigation" aria-label="Main navigation">
-          {visibleNavigation.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => { setActive(item.label); setError(""); setNotice(""); }} type="button">
-            <span className="nav-icon">{item.icon}</span>{item.label}
-          </button>)}
+          {visibleNavigation.reduce((groups, item) => {
+            const last = groups[groups.length - 1];
+            if (!last || last.section !== item.section) groups.push({ section: item.section, items: [item] });
+            else last.items.push(item);
+            return groups;
+          }, []).map((group) => <div className="nav-section" key={group.section}>
+            <div className="nav-section-label">{group.section}</div>
+            {group.items.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => { setActive(item.label); setError(""); setNotice(""); }} type="button">
+              <span className="nav-icon">{item.icon}</span>{item.label}
+            </button>)}
+          </div>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="environment-card"><span className="environment-dot" /><div><strong>Research environment</strong><small>Human-reviewed workflow</small></div></div>
@@ -394,7 +439,7 @@ function App() {
           <div className="breadcrumb">Workspace <span>/</span> {active}</div>
           <div className="topbar-right">
             <span className={`api-indicator ${apiStatus}`}><i /> API {apiStatus}</span>
-            <div className="user-chip"><span className="user-avatar">{user.username?.slice(0, 1).toUpperCase()}</span><span>{user.username} · {isResearchEvaluator ? "Research evaluator" : "Analyst"}</span></div>
+            <div className="user-chip"><span className="user-avatar">{user.username?.slice(0, 1).toUpperCase()}</span><span>{user.username} · {userRoleLabel}</span></div>
             <button className="signout-button" onClick={signOut} type="button">Sign out</button>
           </div>
         </header>
@@ -421,6 +466,7 @@ function App() {
               { key: "name", label: "Dataset" }, { key: "source", label: "Source" },
               { key: "file_name", label: "File name" }, { key: "row_count", label: "Rows" }, { key: "feature_count", label: "Features" }, { key: "schema_flags", label: "Schema review flags", render: (r) => (r.validation_report?.feature_schema_audit?.findings || []).map((item) => item.column).join(", ") || "No automatic flags" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status === "validated" ? "basic checks passed" : r.status === "approved" ? "research approved" : r.status}</span> },
               { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "review_action", label: "Research approval", render: (r) => isAdministrator && r.status === "validated" ? <div className="inline-actions"><button className="small-action" disabled={busy} onClick={() => reviewDataset(r, "approve")} type="button">Approve</button><button className="small-action danger-action" disabled={busy} onClick={() => reviewDataset(r, "reject")} type="button">Reject</button></div> : "—" },
             ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Upload a labelled CSV file when you have one. The inspector will report its schema, labels and checksum." />
           </section>}
 
@@ -451,7 +497,7 @@ function App() {
               { key: "predicted_label", label: "Predicted label" }, { key: "severity", label: "Severity", render: (r) => <span className={`severity-pill ${r.severity}`}>{r.severity}</span> },
               { key: "confidence", label: "Attack score (uncalibrated)" }, { key: "status", label: "Status" },
               { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
-              { key: "actions", label: "Review", render: (r) => <select aria-label={`Update alert ${r.id}`} value={r.status} disabled={busy} onChange={(e) => updateAlert(r, e.target.value)}><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select> },
+              { key: "actions", label: "Review", render: (r) => <select aria-label={`Update alert ${r.id}`} value={r.status} disabled={busy || isResearchEvaluator} onChange={(e) => updateAlert(r, e.target.value)}><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select> },
             ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified detection process produces them." />
           </section>}
 
@@ -480,6 +526,12 @@ function App() {
 
           {active === "Explainability" && <ExplainabilityPage runs={runs} alerts={alerts} />}
           {active === "Model evaluation" && <ModelEvaluationPage runs={runs} />}
+          {active === "Threat analytics" && <ThreatAnalyticsPage runs={runs} alerts={alerts} investigations={investigations} />}
+          {active === "Model comparison" && <ModelComparisonPage runs={runs} />}
+          {active === "Research reports" && <ResearchReportsPage runs={runs} alerts={alerts} auditEvents={auditEvents} />}
+          {active === "Notifications" && <NotificationsPage runs={runs} auditEvents={auditEvents} />}
+          {active === "System health" && <SystemHealthPage health={systemHealth} apiStatus={apiStatus} overview={overview} runs={runs} />}
+          {active === "User management" && isAdministrator && <UserManagementPage />}
           <footer className="page-footer"><span>SentinelAI · Research prototype</span><span>NO UNVERIFIED DETECTION METRICS ARE DISPLAYED</span></footer>
         </section>
       </main>
@@ -516,12 +568,166 @@ function ModelEvaluationPage({ runs }) {
       { key: "model_version", label: "Run version" },
       { key: "selected_model", label: "Selected candidate", render: (r) => r.summary?.experiment?.experiment?.selected_model || "—" },
       { key: "accuracy", label: "Test accuracy", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.accuracy) },
+      { key: "roc_auc", label: "ROC-AUC", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.roc_auc_ovr_macro) },
+      { key: "pr_auc", label: "PR-AUC", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.pr_auc_macro) },
       { key: "macro_f1", label: "Test macro F1", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.f1_macro) },
       { key: "benign_fpr", label: "Test benign FPR", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.benign_false_positive_rate) },
+      { key: "throughput", label: "Test rows / sec", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.prediction_rows_per_second) },
       { key: "alerts", label: "Alerts stored", render: (r) => r.summary?.alert_count ?? 0 },
       { key: "status", label: "Status" },
     ]} rows={completed.map((run) => ({ ...run, id: run.id }))} emptyTitle="No measured experiment results" emptyDetail="Run the worker on a research-approved labelled CSV. No benchmark results are fabricated or pre-filled." />
-    <p className="upload-hint">Review the run manifest for split counts, threshold selection, provenance, feature decisions, confusion matrix, per-class results and known leakage limitations before reporting metrics.</p>
+    <div className="section-title-row"><div><h3>Per-class test performance</h3><p>Class-level precision, recall, F1 and support from each completed run.</p></div></div>
+    <DataTable columns={[
+      { key: "run", label: "Run", render: (r) => String(r.run_id).slice(0, 8) },
+      { key: "class_name", label: "Class" }, { key: "precision", label: "Precision", render: (r) => formatMetric(r.precision) },
+      { key: "recall", label: "Recall", render: (r) => formatMetric(r.recall) },
+      { key: "f1", label: "F1", render: (r) => formatMetric(r.f1_score) }, { key: "support", label: "Support" },
+    ]} rows={completed.flatMap((run) => Object.entries(run.summary?.experiment?.experiment?.final_test_results?.per_class || {}).map(([class_name, metrics], index) => ({ id: `${run.id}-${index}`, run_id: run.id, class_name, ...metrics })))} emptyTitle="No per-class results" emptyDetail="Per-class metrics appear after a completed experiment." />
+    <div className="section-title-row"><div><h3>Confusion matrices</h3><p>Actual rows and predicted columns, using the class order recorded in each run manifest.</p></div></div>
+    {completed.map((run) => {
+      const metrics = run.summary?.experiment?.experiment?.final_test_results || {};
+      return <div className="analytics-card" key={run.id}><h3>Run {String(run.id).slice(0, 8)} · {metrics.class_labels?.join(" / ") || "Classes"}</h3><pre className="matrix-output">{(metrics.confusion_matrix || []).map((row) => row.join("   ")).join("\\n") || "No confusion matrix recorded"}</pre></div>;
+    })}
+    <p className="upload-hint">Review the run manifest for split counts, threshold selection, provenance, feature decisions, confusion matrix, per-class results and known leakage limitations before reporting metrics. AUC values may be unavailable when a split lacks a required class.</p>
+  </section>;
+}
+
+
+
+function UserManagementPage() {
+  const adminBase = API_BASE.endsWith("/api") ? API_BASE.slice(0, -4) : API_BASE;
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>User and role administration</h3><p>Manage accounts and role assignments through Django's protected administration site.</p></div></div>
+    <div className="health-grid">
+      <article className="health-card"><small>ACCOUNT MANAGEMENT</small><strong>Users</strong><p>Create, deactivate and review registered accounts. New public registrations receive Research Evaluator access only.</p><a className="admin-link" href={`${adminBase}/admin/auth/user/`} target="_blank" rel="noreferrer">Open Django user administration ↗</a></article>
+      <article className="health-card"><small>ACCESS CONTROL</small><strong>Groups and roles</strong><p>Grant Security Analyst or Administrator access only after verifying the person's responsibilities.</p><a className="admin-link" href={`${adminBase}/admin/auth/group/`} target="_blank" rel="noreferrer">Open Django group administration ↗</a></article>
+    </div>
+    <p className="upload-hint">Only staff/superuser accounts or members of the Administrator group can access this page. Keep the least-privilege Research Evaluator role as the default for new registrations.</p>
+  </section>;
+}
+
+function ThreatAnalyticsPage({ runs, alerts, investigations }) {
+  const severityOrder = ["critical", "high", "medium", "low"];
+  const severityCounts = severityOrder.map((severity) => ({
+    id: severity, severity, count: alerts.filter((item) => item.severity === severity).length,
+  }));
+  const statusCounts = ["new", "investigating", "resolved", "false_positive"].map((status) => ({
+    id: status, status, count: alerts.filter((item) => item.status === status).length,
+  }));
+  const daily = Object.entries(alerts.reduce((acc, alert) => {
+    const day = alert.created_at ? new Date(alert.created_at).toISOString().slice(0, 10) : "unknown";
+    acc[day] = (acc[day] || 0) + 1;
+    return acc;
+  }, {})).sort(([a], [b]) => a.localeCompare(b)).slice(-14);
+  const maxDaily = Math.max(1, ...daily.map(([, count]) => count));
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Threat analytics</h3><p>Aggregations from persisted alerts and investigations in this account's workspace. No synthetic counts are added.</p></div></div>
+    <div className="status-grid">
+      <MetricCard label="TOTAL ALERTS" value={alerts.length} detail="Stored model-generated alerts" tone="blue" />
+      <MetricCard label="CRITICAL" value={severityCounts[0].count} detail="Highest triage band" tone="amber" />
+      <MetricCard label="OPEN INVESTIGATIONS" value={investigations.filter((item) => item.status !== "resolved").length} detail="Awaiting analyst resolution" tone="green" />
+      <MetricCard label="COMPLETED RUNS" value={runs.filter((item) => item.status === "completed").length} detail="Recorded experiments" tone="violet" />
+    </div>
+    <div className="analytics-grid">
+      <div className="analytics-card"><h3>Alert severity distribution</h3>{severityCounts.map((item) => <div className="bar-row" key={item.id}><span>{item.severity}</span><div className="bar-track"><i style={{ width: `${alerts.length ? item.count / alerts.length * 100 : 0}%` }} /></div><b>{item.count}</b></div>)}</div>
+      <div className="analytics-card"><h3>Alert workflow status</h3>{statusCounts.map((item) => <div className="bar-row" key={item.id}><span>{item.status.replace("_", " ")}</span><div className="bar-track"><i style={{ width: `${alerts.length ? item.count / alerts.length * 100 : 0}%` }} /></div><b>{item.count}</b></div>)}</div>
+    </div>
+    <div className="analytics-card trend-card"><h3>Alert activity by day</h3>{daily.length ? daily.map(([day, count]) => <div className="bar-row" key={day}><span>{day}</span><div className="bar-track"><i style={{ width: `${count / maxDaily * 100}%` }} /></div><b>{count}</b></div>) : <EmptyState title="No alert activity yet" detail="Daily activity will appear after real detection runs create persisted alerts." />}</div>
+  </section>;
+}
+
+function ModelComparisonPage({ runs }) {
+  const completed = runs.filter((run) => run.status === "completed" && run.summary?.experiment?.experiment?.final_test_results);
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Model comparison</h3><p>Compare completed, recorded experiments only. Rows are not comparable when their datasets, splits or evaluation protocols differ.</p></div></div>
+    <DataTable columns={[
+      { key: "id", label: "Run", render: (r) => String(r.id).slice(0, 8) },
+      { key: "dataset", label: "Dataset", render: (r) => r.summary?.experiment?.dataset_provenance?.dataset_name || "Recorded dataset" },
+      { key: "candidate", label: "Selected model", render: (r) => r.summary?.experiment?.experiment?.selected_model || "—" },
+      { key: "accuracy", label: "Accuracy", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.accuracy) },
+      { key: "roc_auc", label: "ROC-AUC", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.roc_auc_ovr_macro) },
+      { key: "pr_auc", label: "PR-AUC", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.pr_auc_macro) },
+      { key: "precision", label: "Macro precision", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.precision_macro) },
+      { key: "recall", label: "Macro recall", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.recall_macro) },
+      { key: "f1", label: "Macro F1", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.f1_macro) },
+      { key: "fpr", label: "Benign FPR", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.benign_false_positive_rate) },
+      { key: "throughput", label: "Test rows/sec", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.prediction_rows_per_second) },
+    ]} rows={completed} emptyTitle="No completed models to compare" emptyDetail="Complete a benchmark experiment to populate this comparison. No model scores are pre-filled." />
+  </section>;
+}
+
+function csvCell(value) {
+  const text = value == null ? "" : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function downloadCsv(filename, rows) {
+  if (!rows.length) return;
+  const headers = Object.keys(rows[0]);
+  const content = [headers.map(csvCell).join(","), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(","))].join("\\r\\n");
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function ResearchReportsPage({ runs, alerts, auditEvents }) {
+  const completed = runs.filter((run) => run.status === "completed");
+  const metricRows = completed.map((run) => {
+    const metrics = run.summary?.experiment?.experiment?.final_test_results || {};
+    return {
+      run_id: run.id,
+      model_version: run.model_version,
+      selected_model: run.summary?.experiment?.experiment?.selected_model || "",
+      dataset: run.summary?.experiment?.dataset_provenance?.dataset_name || "",
+      accuracy: metrics.accuracy ?? "",
+      precision_macro: metrics.precision_macro ?? "",
+      recall_macro: metrics.recall_macro ?? "",
+      f1_macro: metrics.f1_macro ?? "",
+      benign_false_positive_rate: metrics.benign_false_positive_rate ?? "",
+      alerts_created: run.summary?.alert_count ?? 0,
+      completed_at: run.completed_at || "",
+    };
+  });
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Research reports and exports</h3><p>Export only records currently visible to your account. PDF output uses the browser print dialog.</p></div></div>
+    <div className="report-actions">
+      <button className="primary-button" type="button" disabled={!metricRows.length} onClick={() => downloadCsv("sentinelai-experiment-results.csv", metricRows)}>Export experiment metrics CSV</button>
+      <button className="secondary-button" type="button" disabled={!alerts.length} onClick={() => downloadCsv("sentinelai-alert-register.csv", alerts.map((item) => ({ id: item.id, predicted_label: item.predicted_label, severity: item.severity, score_uncalibrated: item.confidence, status: item.status, created_at: item.created_at })))}>Export alert register CSV</button>
+      <button className="secondary-button" type="button" disabled={!auditEvents.length} onClick={() => downloadCsv("sentinelai-audit-history.csv", auditEvents.map((item) => ({ timestamp: item.created_at, actor: item.actor_username, action: item.action, entity_type: item.entity_type, entity_id: item.entity_id, summary: item.summary })))}>Export audit CSV</button>
+      <button className="secondary-button" type="button" onClick={() => window.print()}>Print / save report as PDF</button>
+    </div>
+    <div className="status-list"><div><span>Completed experiments available</span><b>{completed.length}</b></div><div><span>Persisted alerts available</span><b>{alerts.length}</b></div><div><span>Audit events available</span><b>{auditEvents.length}</b></div></div>
+    <p className="upload-hint">CSV exports are data extracts, not a substitute for the complete run manifest. Include provenance, split design, feature decisions and leakage limitations when reporting research findings.</p>
+  </section>;
+}
+
+function NotificationsPage({ runs, auditEvents }) {
+  const items = [
+    ...runs.map((run) => ({ id: `run-${run.id}`, timestamp: run.updated_at || run.created_at, type: "Detection run", title: `Run ${String(run.id).slice(0, 8)} · ${run.status}`, detail: run.summary?.worker?.message || `Dataset run is ${run.status}.` })),
+    ...auditEvents.map((event) => ({ id: `audit-${event.id}`, timestamp: event.created_at, type: "Audit event", title: event.summary, detail: `${event.actor_username || "System"} · ${event.action} · ${event.entity_type}` })),
+  ].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 30);
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Workspace activity</h3><p>Notifications are derived from persisted run and audit records; no unverified email or push delivery is implied.</p></div></div>
+    {!items.length ? <EmptyState title="No notifications yet" detail="Run status changes and audited workspace activity will appear here." /> : <div className="activity-list">{items.map((item) => <article className="activity-item" key={item.id}><span className="activity-dot" /><div><small>{item.type} · {item.timestamp ? new Date(item.timestamp).toLocaleString() : "Time unavailable"}</small><strong>{item.title}</strong><p>{item.detail}</p></div></article>)}</div>}
+  </section>;
+}
+
+function SystemHealthPage({ health, apiStatus, overview, runs }) {
+  const latestRun = [...runs].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at))[0];
+  const checks = [
+    { label: "Django API", value: health?.status === "ok" ? "Healthy" : apiStatus, detail: "Live health endpoint response" },
+    { label: "PostgreSQL", value: health?.database || "Not verified", detail: "Connection check performed by the API" },
+    { label: "Background ML worker", value: "Separate process", detail: latestRun ? `Latest persisted run: ${latestRun.status} · ${new Date(latestRun.updated_at || latestRun.created_at).toLocaleString()}` : "No worker activity has been recorded in this workspace" },
+    { label: "Research records", value: overview ? "Available" : "Not loaded", detail: "Counts are scoped to the signed-in workspace" },
+  ];
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>System health</h3><p>Live checks where available. The worker is a separate process and is not reported online without a heartbeat.</p></div><button className="secondary-button" type="button" onClick={() => window.location.reload()}>Refresh checks</button></div>
+    <div className="health-grid">{checks.map((check) => <article className="health-card" key={check.label}><small>{check.label}</small><strong>{check.value}</strong><p>{check.detail}</p></article>)}</div>
+    {health?.message && <p className="upload-hint">{health.message}</p>}
   </section>;
 }
 

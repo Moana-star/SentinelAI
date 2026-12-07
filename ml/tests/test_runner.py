@@ -116,3 +116,63 @@ def test_recorded_runner_saves_model_and_provenance_without_mutating_source(tmp_
 def PathName(value):
     from pathlib import Path
     return Path(value).name
+
+
+def test_recorded_runner_preserves_official_external_test_partition(tmp_path):
+    rng = np.random.default_rng(902)
+    training_file = tmp_path / "unsw-training.csv"
+    test_file = tmp_path / "unsw-test.csv"
+    decisions = tmp_path / "unsw-decisions.json"
+    output = tmp_path / "external-artifacts"
+
+    def make_frame(count, benign_count, prefix):
+        labels = np.array(["0"] * benign_count + ["1"] * (count - benign_count))
+        return pd.DataFrame({
+            "dur": np.r_[rng.normal(10, 2, benign_count), rng.normal(30, 4, count - benign_count)],
+            "spkts": np.r_[rng.normal(3, 1, benign_count), rng.normal(15, 3, count - benign_count)],
+            "proto": ["tcp", "udp", "tcp"] * (count // 3) + ["udp"] * (count % 3),
+            "id": [f"{prefix}-{index}" for index in range(count)],
+            "attack_cat": ["Normal"] * benign_count + ["DoS"] * (count - benign_count),
+            "label": labels,
+        })
+
+    training_frame = make_frame(240, 120, "train")
+    ambiguous_duplicate = training_frame.iloc[[0]].copy()
+    ambiguous_duplicate["id"] = "train-conflicting-label-duplicate"
+    ambiguous_duplicate["label"] = "1"
+    ambiguous_duplicate["attack_cat"] = "DoS"
+    training_frame = pd.concat([training_frame, ambiguous_duplicate], ignore_index=True)
+    training_frame.to_csv(training_file, index=False)
+    make_frame(80, 40, "test").to_csv(test_file, index=False)
+    decisions.write_text(json.dumps({
+        "id": {"decision": "exclude", "reason": "Unique row identifier."},
+        "attack_cat": {"decision": "exclude", "reason": "Alternative attack-category label; excluded from binary prediction features."},
+    }), encoding="utf-8")
+
+    result = run_recorded_experiment(
+        training_file,
+        target_column="label",
+        benign_label="0",
+        decisions_path=decisions,
+        provenance={
+            "dataset_name": "UNSW-NB15",
+            "dataset_version": "official-train-test-partitions",
+            "source_url": "https://research.unsw.edu.au/projects/unsw-nb15-dataset",
+            "licence": "Academic research use; cite the UNSW-NB15 authors.",
+            "download_date": "2026-12-07",
+        },
+        output_dir=output,
+        random_state=19,
+        n_estimators=10,
+        external_test_path=test_file,
+    )
+
+    saved = result["summary"]
+    assert saved["split"]["official_test_partition_preserved"] is True
+    assert saved["split"]["row_counts"]["test"] == 80
+    assert saved["external_test_dataset_inspection"]["row_count"] == 80
+    assert saved["dataset_provenance"]["external_test_sha256"]
+    assert saved["leakage_audit"]["cross_split_feature_duplicates"]["duplicate_groups_spanning_splits"] == 0
+    assert saved["split"]["conflicting_label_feature_groups"]["training"]["groups"] == 1
+    assert saved["split"]["conflicting_label_feature_groups"]["training"]["rows"] == 2
+    assert saved["feature_review"]["excluded_columns"] == ["attack_cat", "id"]
