@@ -43,13 +43,25 @@ def inspect_uploaded_csv(
         except StopIteration as exc:
             raise DatasetUploadError("The CSV file is empty.") from exc
 
-        columns = [value.strip() for value in raw_header]
-        if not columns or any(not value for value in columns):
+        raw_columns = [value.strip() for value in raw_header]
+        if not raw_columns or any(not value for value in raw_columns):
             raise DatasetUploadError("Every CSV column must have a non-empty name.")
 
+        # Preserve repeated source fields using deterministic suffixes (.1, .2).
+        seen: Counter[str] = Counter()
+        columns: list[str] = []
+        used_normalised: set[str] = set()
+        for value in raw_columns:
+            occurrence = seen[value.casefold()]
+            candidate = value if occurrence == 0 else f"{value}.{occurrence}"
+            while _normalise_column(candidate) in used_normalised:
+                occurrence += 1
+                candidate = f"{value}.{occurrence}"
+            seen[value.casefold()] += 1
+            columns.append(candidate)
+            used_normalised.add(_normalise_column(candidate))
+
         normalised = [_normalise_column(value) for value in columns]
-        if len(set(normalised)) != len(normalised):
-            raise DatasetUploadError("Duplicate column names were found after trimming and case normalisation.")
 
         target_normalised = _normalise_column(target_column)
         try:
@@ -103,6 +115,11 @@ def inspect_uploaded_csv(
         "column_count": len(columns),
         "feature_count": len(columns) - 1,
         "columns": columns,
+        "duplicate_source_headers": [
+            name for name, count in Counter(
+                [item.rsplit(".", 1)[0] if item.rsplit(".", 1)[-1].isdigit() else item for item in columns]
+            ).items() if count > 1
+        ],
         "target_column": columns[target_index],
         "feature_schema_audit": audit_feature_schema(
             columns, target_column=columns[target_index]
