@@ -38,18 +38,24 @@ def read_column_names(csv_path: Path) -> list[str]:
     if not header:
         raise DatasetValidationError("The CSV file is empty or has no header.")
 
-    names = [name.strip() for name in header]
-    if any(not name for name in names):
+    raw_names = [name.strip() for name in header]
+    if any(not name for name in raw_names):
         raise DatasetValidationError("The CSV contains an empty column name.")
 
-    duplicates = sorted(
-        name for name, count in Counter(names).items() if count > 1
-    )
-    if duplicates:
-        joined = ", ".join(duplicates)
-        raise DatasetValidationError(
-            f"Duplicate column names found after trimming spaces: {joined}"
-        )
+    # Pandas' default duplicate-header mangling is made explicit and stable.
+    # This preserves every source column without editing the original CSV.
+    seen: Counter[str] = Counter()
+    names: list[str] = []
+    used: set[str] = set()
+    for name in raw_names:
+        occurrence = seen[name]
+        candidate = name if occurrence == 0 else f"{name}.{occurrence}"
+        while candidate in used:
+            occurrence += 1
+            candidate = f"{name}.{occurrence}"
+        seen[name] += 1
+        used.add(candidate)
+        names.append(candidate)
 
     return names
 
@@ -99,6 +105,8 @@ def inspect_csv(
             path,
             encoding="utf-8-sig",
             chunksize=chunk_size,
+            names=columns,
+            header=0,
             low_memory=False,
             skipinitialspace=True,
         )
@@ -152,6 +160,11 @@ def inspect_csv(
         "row_count": row_count,
         "column_count": len(columns),
         "columns": columns,
+        "duplicate_source_headers": [
+            name for name, count in Counter(
+                [item.rsplit(".", 1)[0] if item.rsplit(".", 1)[-1].isdigit() else item for item in columns]
+            ).items() if count > 1
+        ],
         "target_column": cleaned_target,
         "missing_target_rows": missing_target_rows,
         "rows_with_usable_labels": usable_label_count,
