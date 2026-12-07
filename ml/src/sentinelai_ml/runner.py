@@ -143,7 +143,8 @@ def run_recorded_experiment(
     # full labelled table; no implicit sampling or row truncation is performed.
     try:
         frame = pd.read_csv(
-            source_path, encoding="utf-8-sig", low_memory=False, skipinitialspace=True
+            source_path, encoding="utf-8-sig", names=inspection["columns"],
+            header=0, low_memory=False, skipinitialspace=True
         )
     except (OSError, UnicodeDecodeError, pd.errors.ParserError) as exc:
         raise DatasetValidationError(f"Could not load the inspected CSV for training: {exc}") from exc
