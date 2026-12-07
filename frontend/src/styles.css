@@ -13,7 +13,9 @@ button{cursor:pointer}
 .brand small{display:block;font:500 8px 'DM Mono',monospace;letter-spacing:1.55px;color:#7588a4;margin-top:2px}
 .workspace-label,.eyebrow,.status-label,.section-note,.principle-top,.principle-foot,.sidebar-foot{font:500 9px 'DM Mono',monospace;letter-spacing:1.35px}
 .workspace-label{color:#657892;margin:49px 9px 13px}
-.navigation{display:grid;gap:5px}
+.navigation{display:grid;gap:15px}
+.nav-section{display:grid;gap:5px}
+.nav-section-label{color:#657892;font:500 9px 'DM Mono',monospace;letter-spacing:1.25px;padding:0 12px 3px}
 .nav-item{border:0;background:transparent;color:#91a1b9;text-align:left;padding:12px 12px;border-radius:8px;display:flex;align-items:center;gap:12px;font-size:12px;transition:.2s}
 .nav-item:hover{background:#15243a;color:#e9eef8}
 .nav-item.active{background:#1c2d4b;color:#dfe7ff;box-shadow:inset 2px 0 #7887ff}
