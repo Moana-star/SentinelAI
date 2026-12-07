@@ -5,7 +5,7 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from api.models import Alert, DatasetRecord, DetectionRun, Investigation
+from api.models import Alert, AuditEvent, DatasetRecord, DetectionRun
 
 
 class WorkspaceIsolationAndApprovalTests(TestCase):
@@ -68,9 +68,12 @@ class WorkspaceIsolationAndApprovalTests(TestCase):
         self.assertEqual(datasets.status_code, 200)
         self.assertEqual(runs.status_code, 200)
         self.assertEqual(alerts.status_code, 200)
-        self.assertEqual([row["id"] for row in datasets.data["results"]], [str(self.own_dataset.pk)])
-        self.assertEqual([row["id"] for row in runs.data["results"]], [str(self.own_run.pk)])
-        self.assertEqual(alerts.data["results"], [])
+        dataset_rows = datasets.data.get("results", datasets.data) if isinstance(datasets.data, dict) else datasets.data
+        run_rows = runs.data.get("results", runs.data) if isinstance(runs.data, dict) else runs.data
+        alert_rows = alerts.data.get("results", alerts.data) if isinstance(alerts.data, dict) else alerts.data
+        self.assertEqual([row["id"] for row in dataset_rows], [str(self.own_dataset.pk)])
+        self.assertEqual([row["id"] for row in run_rows], [str(self.own_run.pk)])
+        self.assertEqual(alert_rows, [])
 
     def test_analyst_cannot_open_investigation_for_another_users_alert(self):
         client = APIClient()
@@ -106,9 +109,12 @@ class WorkspaceIsolationAndApprovalTests(TestCase):
         self.assertEqual(approved.status_code, 200)
         self.own_dataset.refresh_from_db()
         self.assertEqual(self.own_dataset.status, DatasetRecord.Status.APPROVED)
-        self.assertTrue(
-            self.own_dataset.audit_events.filter(action="status_change").exists()
-        ) if hasattr(self.own_dataset, "audit_events") else None
+        self.assertTrue(AuditEvent.objects.filter(
+            entity_type="DatasetRecord",
+            entity_id=str(self.own_dataset.pk),
+            action=AuditEvent.Action.STATUS_CHANGE,
+            actor=self.admin,
+        ).exists())
 
     def test_dataset_approval_rejects_unvalidated_records(self):
         pending = DatasetRecord.objects.create(
