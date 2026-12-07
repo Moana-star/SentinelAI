@@ -208,3 +208,6 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 }
 
 .matrix-output{white-space:pre-wrap;overflow:auto;color:#b9c8e2;font:11px 'DM Mono',monospace;line-height:1.8;margin:0}
+
+.admin-link{display:inline-block;margin-top:13px;color:#aebcff;font-size:10px;font-weight:600;text-decoration:none}
+.admin-link:hover{color:#fff;text-decoration:underline}
