@@ -161,7 +161,7 @@ def test_recorded_runner_preserves_official_external_test_partition(tmp_path):
         external_test_path=test_file,
     )
 
-    saved = json.loads(PathName(result["summary_path"]).read_text(encoding="utf-8")) if False else result["summary"]
+    saved = result["summary"]
     assert saved["split"]["official_test_partition_preserved"] is True
     assert saved["split"]["row_counts"]["test"] == 80
     assert saved["external_test_dataset_inspection"]["row_count"] == 80
