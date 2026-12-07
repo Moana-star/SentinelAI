@@ -52,9 +52,20 @@ def audit_feature_schema(
         ),
     )
 
-    for column in columns:
+    column_list = [str(column) for column in columns]
+    for column in column_list:
         normalised = _normalise(column)
         if normalised == target:
+            continue
+        duplicate_base = re.sub(r"\\.\\d+$", "", str(column))
+        if duplicate_base != str(column) and duplicate_base in column_list:
+            findings.append({
+                "column": str(column),
+                "severity": "medium",
+                "category": "duplicate_source_column",
+                "reason": f"The source CSV repeats the '{duplicate_base}' header. Review whether this duplicated measurement should be retained.",
+                "action": "manual_review_before_training",
+            })
             continue
         for severity, category, pattern, reason in patterns:
             if pattern.search(normalised):
