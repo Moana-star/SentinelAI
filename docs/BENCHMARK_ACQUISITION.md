@@ -34,10 +34,26 @@ the dataset authority; the Hugging Face copy is a transport mirror.
 6. Run the workflow again with mode **experiment**, supplying the reviewed
    feature-decision JSON and verified terms statement.
 
-The experiment uses the existing reproducible training/validation/test pipeline.
-It records the source checksum, model selection, metrics, threshold selection,
-and artifact hashes. Results are not publication-ready until dataset-specific
-duplicate, capture/session and temporal leakage checks have been reviewed.
+The repository includes an initial, documented feature review at
+`research/experiment_logs/cicids2017-ddos-feature-decisions.json`. It excludes
+`Destination Port` from the primary model because it is scenario-sensitive
+endpoint context, and excludes `Fwd Header Length.1` because direct comparison
+of the pinned file showed it is identical to `Fwd Header Length` in all 225,745
+rows. The original CSV is not changed.
+
+The official UNB dataset page states that the dataset is publicly available for
+research and that redistribution, republication and mirroring are permitted
+provided the dataset and its research paper are cited. The workflow records
+that statement as the dataset terms, rather than assigning an unrelated
+open-source software licence.
+
+The experiment uses the reproducible training/validation/test pipeline and
+optionally adds XGBoost to Logistic Regression, Decision Tree and Random Forest.
+It records ROC-AUC, PR-AUC, per-class metrics, confusion matrix, validation-only
+threshold selection, prediction throughput, runtime environment and bounded
+SHAP explanations for held-out test rows. Results are still not publication-
+ready until capture/session, duplicate-flow and temporal leakage risks have
+been reviewed.
 
 ## Important scope
 
