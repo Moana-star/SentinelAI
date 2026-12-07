@@ -30,6 +30,7 @@ class WorkspaceIsolationAndApprovalTests(TestCase):
             target_column="Label",
             status=DatasetRecord.Status.VALIDATED,
             validation_report={"basic_checks_passed": True},
+            notes="Reviewed duplicate headers and scenario-sensitive fields.",
             created_by=self.analyst,
         )
         self.other_dataset = DatasetRecord.objects.create(
