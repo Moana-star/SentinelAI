@@ -149,7 +149,12 @@ def process_detection_run(run: DetectionRun) -> dict:
         if len(frame) != dataset.row_count:
             raise ValueError("Stored dataset row count no longer matches the approved record.")
         labels = frame[dataset.target_column].astype("string").str.strip()
-        features = frame.drop(columns=[dataset.target_column])
+        features = frame.drop(columns=[dataset.target_column]).copy()
+        numeric_columns = features.select_dtypes(include=["number"]).columns
+        if len(numeric_columns):
+            features.loc[:, numeric_columns] = features.loc[:, numeric_columns].replace(
+                [np.inf, -np.inf], np.nan
+            )
         split = create_stratified_split(
             labels, random_state=configuration.get("random_state", 42)
         )
