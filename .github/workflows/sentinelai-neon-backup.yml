@@ -1,0 +1,81 @@
+name: SentinelAI encrypted Neon backup
+
+on:
+  schedule:
+    - cron: "0 2 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinelai-neon-backup
+  cancel-in-progress: false
+
+jobs:
+  encrypted-database-backup:
+    name: Dump and encrypt production PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: SENTINELAI_DATABASE_URL
+    steps:
+      - name: Check backup secrets without exposing values
+        id: configuration
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          missing=()
+          [[ -n "$DATABASE_URL" ]] || missing+=("SENTINELAI_DATABASE_URL")
+          [[ -n "$BACKUP_PASSPHRASE" ]] || missing+=("BACKUP_ENCRYPTION_PASSPHRASE")
+          if (( ${#missing[@]} > 0 )); then
+            echo "::warning::Encrypted backup is not configured. Add these secrets to the SENTINELAI_DATABASE_URL GitHub environment: ${missing[*]}. No database connection was opened."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install PostgreSQL client
+        if: steps.configuration.outputs.configured == 'true'
+        run: |
+          if ! command -v pg_dump >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          pg_dump --version
+          gpg --version | head -n 1
+
+      - name: Create encrypted custom-format backup
+        if: steps.configuration.outputs.configured == 'true'
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: "15"
+        run: |
+          set -euo pipefail
+          pg_dump --no-owner --no-acl --format=custom --file=sentinelai-production.dump --dbname="$DATABASE_URL"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output sentinelai-production.dump.gpg sentinelai-production.dump
+          rm -f sentinelai-production.dump
+          checksum="$(sha256sum sentinelai-production.dump.gpg | cut -d ' ' -f 1)"
+          {
+            printf 'created_at_utc=%s\n' "$(date -u +%FT%TZ)"
+            printf 'source_commit=%s\n' "$GITHUB_SHA"
+            printf 'format=PostgreSQL custom archive, AES-256 encrypted\n'
+            printf 'encrypted_sha256=%s\n' "$checksum"
+          } > sentinelai-backup-manifest.txt
+          test -s sentinelai-production.dump.gpg
+          test ! -e sentinelai-production.dump
+
+      - name: Upload encrypted backup artifact
+        if: steps.configuration.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinelai-neon-backup-${{ github.run_id }}
+          path: |
+            sentinelai-production.dump.gpg
+            sentinelai-backup-manifest.txt
+          if-no-files-found: error
+          retention-days: 30
