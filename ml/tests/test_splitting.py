@@ -92,3 +92,25 @@ def test_split_metadata_is_json_serialisable():
         )
     )
     assert serialised["method"] == "two-stage stratified random row split"
+
+
+def test_group_aware_split_keeps_identical_feature_groups_together():
+    labels = pd.Series(["BENIGN"] * 100 + ["DoS"] * 100)
+    groups = np.repeat(np.arange(100), 2)
+
+    first = create_stratified_split(labels, random_state=17, groups=groups)
+    second = create_stratified_split(labels, random_state=17, groups=groups)
+
+    for name in ("train", "validation", "test"):
+        assert np.array_equal(first[name], second[name])
+        assert set(labels.iloc[first[name]].unique()) == {"BENIGN", "DoS"}
+
+    split_groups = [
+        set(groups[first[name]].tolist())
+        for name in ("train", "validation", "test")
+    ]
+    assert not (split_groups[0] & split_groups[1])
+    assert not (split_groups[0] & split_groups[2])
+    assert not (split_groups[1] & split_groups[2])
+    assert first["group_counts"]["total"] == 100
+    assert first["method"].startswith("two-stage group shuffle split")
