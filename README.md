@@ -40,8 +40,8 @@ Local development may use SQLite where appropriate; the deployed application is 
 
 ## Benchmark datasets and acquisition
 
-- **Primary benchmark:** CICIDS2017, using the Friday afternoon DDoS labelled-flow CSV (225,745 rows). A checksum-verified, duplicate-aware grouped-split experiment has completed; its exploratory results and limitations are documented in [the CICIDS2017 run record](research/results/CICIDS2017-Friday-DDoS-20261207.md).
-- **Independent benchmark:** UNSW-NB15, using the published training and testing partitions. The experiment workflow preserves the official test partition, removes exact feature overlaps from the training side, performs group-aware train/validation splitting, and evaluates the untouched test partition. Its run is in progress; do not treat UNSW-NB15 validation as complete until the workflow and artifact have been reviewed.
+- **Primary benchmark:** CICIDS2017, using the Friday afternoon DDoS labelled-flow CSV (225,745 rows). Checksum-pinned, duplicate-aware exploratory runs have completed. See the [initial CICIDS2017 run record](research/results/CICIDS2017-Friday-DDoS-20261207.md) and the [latest rerun record](research/results/CICIDS2017-Friday-DDoS-20261207-rerun.md).
+- **Independent benchmark:** UNSW-NB15, using the supplied training and official testing partitions. The completed exploratory run preserves the official test partition, removes exact feature overlaps from the training side, performs group-aware train/validation splitting, and evaluates the official external test partition. See the [UNSW-NB15 run record](research/results/UNSW-NB15-20261207.md).
 
 See [CICIDS2017 benchmark acquisition](docs/BENCHMARK_ACQUISITION.md). Both acquisition workflows pin source revisions and verify SHA-256 values. Raw benchmark files are not committed to Git; the UNSW workflow also excludes raw source CSVs from uploaded artifacts.
 
@@ -63,7 +63,7 @@ See [Security and privacy requirements](docs/SECURITY_AND_PRIVACY.md) and [Produ
 
 ## Research integrity
 
-The CICIDS2017 Friday DDoS experiment has been run and recorded, but it is exploratory and not independently audited; its unusually high scores must not be generalized beyond that scenario. The independent UNSW-NB15 official-partition run is pending review. We will not fabricate metrics or claim that the system guarantees protection. Model predictions are decision-support signals; a human analyst must assess the surrounding evidence.
+The CICIDS2017 Friday DDoS and UNSW-NB15 official-partition experiments have completed in GitHub Actions and are documented as exploratory run records. Neither is independently audited. CICIDS2017's unusually high scores must not be generalized beyond its single DDoS scenario; on UNSW-NB15, the validation false-positive cap did not transfer unchanged to the official test partition. These CI experiments are not production workspace registrations. We will not claim guaranteed protection or live-network effectiveness. Model predictions are decision-support signals; a human analyst must assess the surrounding evidence.
 
 To reduce evaluation leakage:
 - Split data before fitting preprocessing steps.
@@ -109,7 +109,7 @@ python manage.py process_detection_runs --max-runs 1
 
 Install the ML runtime and optional SHAP dependency with `pip install -e "ml[explain]"`. See the [backend worker guide](backend/README.md), [ML workspace guide](ml/README.md), [research plan](docs/RESEARCH_PLAN.md) and [architecture](docs/ARCHITECTURE.md).
 
-**Research boundary:** one real CICIDS2017 Friday DDoS CSV has been processed and evaluated with feature-fingerprint group splitting; the result is recorded but remains subject to dataset-specific review. The independent UNSW-NB15 workflow is being validated against its published external test partition. Synthetic CI fixtures verify software behaviour only. The worker's alerts are predictions on labelled benchmark records—not live network monitoring or automated blocking. Capture/session/time leakage review and independent replication are still required before publishing generalisation claims.
+**Research boundary:** one real CICIDS2017 Friday DDoS CSV has been processed and evaluated with feature-fingerprint group splitting; the result is recorded but remains subject to dataset-specific review. Both benchmark workflows completed against pinned source revisions; their run manifests and model artifacts are available as short-lived GitHub Actions artifacts. Synthetic CI fixtures verify software behaviour only. The benchmark runs are exploratory and are not yet registered as approved datasets in the production workspace. The worker's alerts are predictions on labelled benchmark records—not live network monitoring or automated blocking. Capture/session/time leakage review and independent replication are still required before publishing generalisation claims.
 
 ## Reproducibility
 
