@@ -20,7 +20,7 @@ class UploadedCsvDuplicateHeaderTests(SimpleTestCase):
     def test_repeated_headers_are_canonicalised_and_flagged(self):
         uploaded = SimpleUploadedFile(
             "flows.csv",
-            b"duration,duration,Label\\n1,10,BENIGN\\n2,20,DDoS\\n",
+            b"duration,duration,Label\n1,10,BENIGN\n2,20,DDoS\n",
             content_type="text/csv",
         )
         report = __import__(
