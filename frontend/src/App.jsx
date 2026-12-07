@@ -398,7 +398,13 @@ function App() {
 
   const isResearchEvaluator = user.roles?.includes("Research Evaluator") && !user.roles?.some((role) => ["Administrator", "Security Analyst"].includes(role)) && !user.is_staff;
   const isAdministrator = user.is_staff || user.roles?.includes("Administrator");
-  const visibleNavigation = navigation;
+  const visibleNavigation = isAdministrator
+    ? [...navigation, { label: "User management", icon: "♙" }]
+    : navigation;
+  const userRoleLabel = isAdministrator
+    ? "Administrator"
+    : user.roles?.includes("Security Analyst") ? "Security analyst"
+    : isResearchEvaluator ? "Research evaluator" : "Workspace user";
   const pageTitle = active === "Overview" ? "Security overview" : active;
 
   return (
@@ -425,7 +431,7 @@ function App() {
           <div className="breadcrumb">Workspace <span>/</span> {active}</div>
           <div className="topbar-right">
             <span className={`api-indicator ${apiStatus}`}><i /> API {apiStatus}</span>
-            <div className="user-chip"><span className="user-avatar">{user.username?.slice(0, 1).toUpperCase()}</span><span>{user.username} · {isResearchEvaluator ? "Research evaluator" : "Analyst"}</span></div>
+            <div className="user-chip"><span className="user-avatar">{user.username?.slice(0, 1).toUpperCase()}</span><span>{user.username} · {userRoleLabel}</span></div>
             <button className="signout-button" onClick={signOut} type="button">Sign out</button>
           </div>
         </header>
@@ -517,6 +523,7 @@ function App() {
           {active === "Research reports" && <ResearchReportsPage runs={runs} alerts={alerts} auditEvents={auditEvents} />}
           {active === "Notifications" && <NotificationsPage runs={runs} auditEvents={auditEvents} />}
           {active === "System health" && <SystemHealthPage health={systemHealth} apiStatus={apiStatus} overview={overview} runs={runs} />}
+          {active === "User management" && isAdministrator && <UserManagementPage />}
           <footer className="page-footer"><span>SentinelAI · Research prototype</span><span>NO UNVERIFIED DETECTION METRICS ARE DISPLAYED</span></footer>
         </section>
       </main>
@@ -577,6 +584,19 @@ function ModelEvaluationPage({ runs }) {
   </section>;
 }
 
+
+
+function UserManagementPage() {
+  const adminBase = API_BASE.replace(/\\/api\\/$/, "");
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>User and role administration</h3><p>Manage accounts and role assignments through Django's protected administration site.</p></div></div>
+    <div className="health-grid">
+      <article className="health-card"><small>ACCOUNT MANAGEMENT</small><strong>Users</strong><p>Create, deactivate and review registered accounts. New public registrations receive Research Evaluator access only.</p><a className="admin-link" href={`${adminBase}/admin/auth/user/`} target="_blank" rel="noreferrer">Open Django user administration ↗</a></article>
+      <article className="health-card"><small>ACCESS CONTROL</small><strong>Groups and roles</strong><p>Grant Security Analyst or Administrator access only after verifying the person's responsibilities.</p><a className="admin-link" href={`${adminBase}/admin/auth/group/`} target="_blank" rel="noreferrer">Open Django group administration ↗</a></article>
+    </div>
+    <p className="upload-hint">Only staff/superuser accounts or members of the Administrator group can access this page. Keep the least-privilege Research Evaluator role as the default for new registrations.</p>
+  </section>;
+}
 
 function ThreatAnalyticsPage({ runs, alerts, investigations }) {
   const severityOrder = ["critical", "high", "medium", "low"];
