@@ -182,7 +182,12 @@ def run_recorded_experiment(
     if labels.isna().any() or labels.eq("").any():
         raise DatasetValidationError("Target labels changed or contain missing values after inspection.")
 
-    features = frame.drop(columns=[target_column])
+    features = frame.drop(columns=[target_column]).copy()
+    numeric_columns = features.select_dtypes(include=["number"]).columns
+    if len(numeric_columns):
+        features.loc[:, numeric_columns] = features.loc[:, numeric_columns].replace(
+            [np.inf, -np.inf], np.nan
+        )
     split = create_stratified_split(labels, random_state=random_state)
     retained_feature_columns = [column for column in features.columns if column not in excluded_columns]
     leakage_audit = audit_dataset_leakage(
