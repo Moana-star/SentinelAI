@@ -47,19 +47,31 @@ def inspect_uploaded_csv(
         if not raw_columns or any(not value for value in raw_columns):
             raise DatasetUploadError("Every CSV column must have a non-empty name.")
 
-        # Preserve repeated source fields using deterministic suffixes (.1, .2).
-        seen: Counter[str] = Counter()
+        # Preserve literally repeated source headers with deterministic suffixes.
+        # Distinct headers that collapse to the same case/punctuation-normalised
+        # name are ambiguous and must be rejected rather than silently renamed.
+        seen_exact: Counter[str] = Counter()
         columns: list[str] = []
         used_normalised: set[str] = set()
         for value in raw_columns:
-            occurrence = seen[value.casefold()]
+            occurrence = seen_exact[value]
             candidate = value if occurrence == 0 else f"{value}.{occurrence}"
-            while _normalise_column(candidate) in used_normalised:
+            normalised_candidate = _normalise_column(candidate)
+
+            if occurrence == 0 and normalised_candidate in used_normalised:
+                raise DatasetUploadError(
+                    "Two different CSV headers become identical after case and punctuation normalisation. "
+                    "Rename the ambiguous columns before uploading."
+                )
+
+            while normalised_candidate in used_normalised:
                 occurrence += 1
                 candidate = f"{value}.{occurrence}"
-            seen[value.casefold()] += 1
+                normalised_candidate = _normalise_column(candidate)
+
+            seen_exact[value] += 1
             columns.append(candidate)
-            used_normalised.add(_normalise_column(candidate))
+            used_normalised.add(normalised_candidate)
 
         normalised = [_normalise_column(value) for value in columns]
 
