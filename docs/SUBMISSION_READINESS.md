@@ -1,66 +1,67 @@
 # SentinelAI submission readiness
 
-**Verification date:** 4 December 2026  
+**Verification date:** 7 December 2026  
 **Default branch:** `main`  
-**Current source commit:** `76478cd1bca860b2744449261dc0cb193a10924e`  
-**Merged platform PR:** [#3](https://github.com/Moana-star/SentinelAI/pull/3)  
-**Merged dependency-security PR:** [#4](https://github.com/Moana-star/SentinelAI/pull/4)
+**Production source commit:** `f85942bd970566f9af99e8e4722b5413ab638077`  
+**Implementation branch:** `work/professional-research-platform`  
+**Pull request:** [#8 — Complete SentinelAI research platform and CICIDS2017 validation](https://github.com/Moana-star/SentinelAI/pull/8)
 
-## Verified engineering and security checks
+## Production state verified before this pull request
 
-| Check | Evidence | Result |
-|---|---|---|
-| Django backend suite | Main CI run #275 | Passed |
-| ML pipeline suite | Main CI run #275 | Passed |
-| React production build | Main CI run #275 | Passed |
-| Django system checks | Main CI run #275 | Passed |
-| Django production security checks | Main CI run #275 | Passed |
-| Migration drift check | Main CI run #275 | Passed |
-| Production Neon migrations | Migration workflow run #6 | Passed |
-| Neon schema | 15 public tables | Verified |
-| Frontend dependency audit | Audit workflow run #13 | 0 vulnerabilities |
-| Vercel Blob SDK compatibility | `handleUpload` import check | Passed |
-| Reproducible frontend install | `npm ci` from committed lockfile | Passed |
-| Frontend production build with locked dependencies | Audit workflow run #13 | Passed |
+- Vercel production deployment for `main`: READY.
+- Primary URL: https://sentinelai-ruddy-pi.vercel.app
+- API health and PostgreSQL connection were previously verified.
+- PostgreSQL/Neon production schema and migration workflow were verified on 4 December.
+- Private Blob token, database connection, Django secret, secure-cookie and HTTPS settings are present in Vercel configuration.
+- The current production deployment is still the earlier `main` commit until PR #8 passes checks and is merged.
 
-Main CI run #275: https://github.com/Moana-star/SentinelAI/actions/runs/47345133301  
-Dependency audit run #13: https://github.com/Moana-star/SentinelAI/actions/runs/47345133310  
-Production migration run #6: https://github.com/Moana-star/SentinelAI/actions/runs/47335958927
+## Real CICIDS2017 dataset acquisition
 
-The frontend security audit initially found four high-severity findings in the `@vercel/blob` dependency tree. PR #4 pinned the SDK to the audited compatible `2.4.0` release. The follow-up audit reports zero high, critical, moderate, or low vulnerabilities. The client `handleUpload` export is explicitly tested, and the frontend build passes. A reproducible `frontend/package-lock.json` is committed on `main`.
+GitHub Actions successfully downloaded the checksum-pinned 77,123,859-byte CICIDS2017 Friday afternoon DDoS CSV and verified its SHA-256:
 
-## Production deployment
+`6ff1580f5f81c0ae28a26f7631721018577f5f7c5e0feac28b795fcfe7b411ee`
 
-**Public examiner URL:** https://sentinelai-ruddy-pi.vercel.app
+The real dataset inspection completed successfully:
 
-The latest production deployment from `main` is READY and serves the primary domain. The API health endpoint returns `status=ok` and `database=connected`. The CSRF endpoint responds, the session endpoint returns `authenticated=false` when signed out, and the dataset-upload endpoint exists and rejects GET with HTTP 405 because it accepts POST only.
-
-These checks verify deployment, routing, database connectivity, CSRF initialization, and the expected unauthenticated state. They do not prove a successful authenticated analyst workflow or a successful private upload.
-
-## Production database state — 4 December 2026
-
-A direct Neon query confirmed:
-
-| Record type | Current count |
+| Inspection | Result |
 |---|---:|
-| Django users | 0 |
-| Role groups | 0 |
-| Registered datasets | 0 |
-| Detection runs | 0 |
-| Alerts | 0 |
-| Investigations | 0 |
-| Audit events | 0 |
+| Rows | 225,745 |
+| Columns | 79 |
+| BENIGN | 97,718 |
+| DDoS | 128,027 |
+| Missing target labels | 0 |
+| Missing feature values | 4 |
+| Numeric infinite values | 64 |
+| Duplicate source headers | 1 repeated field |
 
-## Remaining blockers — do not represent these as complete
+The repeated `Fwd Header Length` column is preserved as `Fwd Header Length.1`. Direct comparison of the pinned CSV found both columns identical in all 225,745 rows. The initial primary experiment excludes the duplicate field and `Destination Port` (scenario-sensitive endpoint context) with documented rationales. Infinite values are converted to missing values and imputed within the training-fitted preprocessing pipeline.
 
-1. **Initial administrator provisioning:** add `SENTINELAI_ADMIN_USERNAME`, `SENTINELAI_ADMIN_EMAIL`, and `SENTINELAI_ADMIN_PASSWORD` as secrets in GitHub environment `SENTINELAI_DATABASE_URL`. Use a unique password of at least 14 characters. Then run **Actions → Bootstrap SentinelAI production administrator** with confirmation `BOOTSTRAP_ADMIN`. Follow `docs/INITIAL_ADMIN_SETUP.md`. Do not share the password in chat or commit it to the repository.
-2. **Authenticated end-to-end test:** after provisioning, verify sign-in, dashboard, role permissions, dataset upload/finalization, research approval, worker processing, alerts, investigations, private downloads, and audit history.
-3. **Real benchmark data:** no CICIDS2017 or UNSW-NB15 benchmark CSV has been registered or supplied in the connected files. Obtain the documented labelled CSVs, preserve originals, and record provenance, licence/terms, versions and SHA-256 checksums.
-4. **Dataset-specific split/leakage review:** the current experiment runner uses a stratified random row split. Group and timestamp options currently provide diagnostics, not group-aware or temporal splitting. Review duplicates, capture/session overlap, timestamps and label proxies before interpreting any metrics. Do not claim leakage-free evaluation solely from a clean diagnostic.
-5. **Research results:** no real-dataset experiment, independent-dataset evaluation, or controlled latency/throughput/memory benchmark has been completed. Do not report accuracy, macro-F1, false-positive reduction, or resource-efficiency improvements as achieved.
+The initial real-data run successfully acquired and inspected the dataset. Its first model/SHAP attempt exposed an inference preprocessing bug: infinite values were cleaned in the training copy but not in the separate held-out SHAP input. The runner and production worker have been corrected to apply the same infinity handling before inference. The next benchmark run must pass before any model metrics are reported.
 
-## Research scope and limitations
+## Changes in PR #8 awaiting validation
 
-SentinelAI is an offline, labelled network-flow dataset analysis and analyst decision-support platform. It is not a live packet-capture sensor and does not automatically block traffic. Synthetic fixtures in CI verify software behaviour only; they are not research findings.
+- Owner-scoped data access and read-only Research Evaluator permissions.
+- Administrator-only dataset approval/rejection with human review notes.
+- Threat analytics, model comparison, reports/exports, activity notifications and system health.
+- Administrator user and group management links.
+- ROC-AUC, PR-AUC, per-class metrics, confusion matrices and throughput reporting.
+- Optional XGBoost and bounded SHAP experiment integration.
+- Duplicate-header-safe ingestion for the real CICIDS2017 CSV.
+- Automated dataset acquisition, inspection and experiment workflow.
 
-**Submission position:** repository integration, database migrations, public production deployment, main CI, dependency remediation and lockfile verification are complete. The remaining work is initial access provisioning, authenticated workflow testing, benchmark data admission, leakage-aware evaluation and measured research results. The software is demonstrable as a deployed research prototype; the empirical research submission is not yet complete.
+## Remaining blockers — do not describe as complete
+
+1. **PR #8 validation and production release:** run Django, ML and React CI plus the real CICIDS2017 experiment; resolve all failures before merge.
+2. **Gmail delivery:** Vercel contains the Gmail SMTP host/port/TLS settings, but `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL` are currently empty. Add the user's Gmail address and a Google App Password directly in Vercel's encrypted environment variables. Do not send the App Password in chat.
+3. **Authenticated end-to-end testing:** verify registration, sign-in, password reset, dataset upload/finalization, validation, administrator approval, queueing, worker execution, SHAP, alerts, investigations, private files and audit history with real accounts.
+4. **Persistent worker:** verify a continuously running worker service with failure recovery and observable heartbeat. Vercel frontend/API deployment alone does not prove the worker is running.
+5. **Database operations:** configure and test Neon backups, point-in-time recovery and restoration.
+6. **Independent dataset:** obtain and validate UNSW-NB15 separately. Do not claim cross-dataset generalisation until that experiment is completed.
+7. **Leakage-aware validation:** the current stratified row split and leakage diagnostics do not by themselves establish capture/session independence. Review duplicate flows and capture/time effects; implement group-aware or temporal splits before publication claims.
+8. **Research interpretation:** do not claim a measured false-positive reduction or resource-efficiency improvement until a baseline comparison and controlled hardware benchmark have been completed.
+
+## Research scope
+
+SentinelAI is an offline, labelled network-flow research and analyst decision-support platform. It does not monitor live network traffic or automatically block traffic. CI fixtures verify software behaviour only; only recorded, provenance-backed benchmark experiments can support research metrics.
+
+**Current position:** production deployment and database foundations are verified; the first real CICIDS2017 file has been downloaded and inspected; the professional platform and ML improvements are under PR validation. Empirical results, Gmail delivery, persistent worker verification and final production release remain outstanding.
