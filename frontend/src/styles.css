@@ -206,3 +206,5 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
   h1,h2,h3,strong,b,td,th,p,span{color:#111!important}
   .page-footer{color:#555!important}
 }
+
+.matrix-output{white-space:pre-wrap;overflow:auto;color:#b9c8e2;font:11px 'DM Mono',monospace;line-height:1.8;margin:0}
