@@ -188,8 +188,25 @@ def run_recorded_experiment(
         features.loc[:, numeric_columns] = features.loc[:, numeric_columns].replace(
             [np.inf, -np.inf], np.nan
         )
-    split = create_stratified_split(labels, random_state=random_state)
-    retained_feature_columns = [column for column in features.columns if column not in excluded_columns]
+    retained_feature_columns = [
+        column for column in features.columns if column not in excluded_columns
+    ]
+    model_feature_frame = features.loc[:, retained_feature_columns]
+    group_fingerprints = pd.util.hash_pandas_object(
+        model_feature_frame, index=False, categorize=True
+    ).to_numpy(dtype=np.uint64)
+    group_label_counts = pd.DataFrame({
+        "group": group_fingerprints,
+        "label": labels.to_numpy(),
+    }).groupby("group", observed=True)["label"].nunique()
+    if (group_label_counts > 1).any():
+        raise DatasetValidationError(
+            "Identical model-feature vectors have conflicting target labels. "
+            "Resolve these ambiguous records before training."
+        )
+    split = create_stratified_split(
+        labels, random_state=random_state, groups=group_fingerprints
+    )
     leakage_audit = audit_dataset_leakage(
         frame,
         target_column=target_column,
