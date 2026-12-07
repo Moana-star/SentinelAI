@@ -37,3 +37,11 @@ def test_schema_audit_is_json_serialisable():
     )
 
     assert json.loads(json.dumps(report))["flagged_feature_count"] == 1
+
+
+def test_flags_generic_record_id_and_alternative_attack_label():
+    report = audit_feature_schema(
+        ["id", "dur", "attack_cat", "label"], target_column="label"
+    )
+    findings = {item["column"]: item["category"] for item in report["findings"]}
+    assert findings == {"id": "identifier", "attack_cat": "possible_target_proxy"}
