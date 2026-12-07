@@ -155,11 +155,16 @@ def process_detection_run(run: DetectionRun) -> dict:
             features.loc[:, numeric_columns] = features.loc[:, numeric_columns].replace(
                 [np.inf, -np.inf], np.nan
             )
-        split = create_stratified_split(
-            labels, random_state=configuration.get("random_state", 42)
-        )
         excluded = experiment["summary"]["feature_review"]["excluded_columns"]
         features = features.drop(columns=excluded)
+        group_fingerprints = pd.util.hash_pandas_object(
+            features, index=False, categorize=True
+        ).to_numpy(dtype=np.uint64)
+        split = create_stratified_split(
+            labels,
+            random_state=configuration.get("random_state", 42),
+            groups=group_fingerprints,
+        )
         train_features = features.iloc[split["train"]]
         test_features = features.iloc[split["test"]]
         fitted_model = joblib.load(experiment["model_path"])
