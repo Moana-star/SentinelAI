@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import sys
 import tempfile
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -90,6 +92,18 @@ def _validate_provenance(provenance: dict[str, str]) -> dict[str, str]:
     except ValueError as exc:
         raise DatasetValidationError("download_date must use YYYY-MM-DD format.") from exc
     return {key: str(value).strip() for key, value in provenance.items()}
+
+
+def _process_peak_rss_mb() -> float | None:
+    """Return process peak resident memory in MiB when the platform exposes it."""
+    try:
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    except (ImportError, AttributeError, OSError):
+        return None
+    # Linux reports KiB; macOS reports bytes.
+    divisor = 1024 * 1024 if sys.platform == "darwin" else 1024
+    return round(float(peak) / divisor, 2)
 
 
 def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -232,6 +246,12 @@ def run_recorded_experiment(
             "split": split_metadata,
             "leakage_audit": leakage_audit,
             "experiment": experiment["summary"],
+            "runtime_environment": {
+                "python_version": platform.python_version(),
+                "platform": platform.platform(),
+                "process_peak_rss_mb": _process_peak_rss_mb(),
+                "resource_measurement_note": "Process high-water RSS in this experiment process; not an isolated per-model memory measurement.",
+            },
             "artifacts": {
                 "model_file": model_name,
                 "model_sha256": calculate_sha256(model_path),
