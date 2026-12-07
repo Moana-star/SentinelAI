@@ -139,7 +139,13 @@ def process_detection_run(run: DetectionRun) -> dict:
         if _sha256(csv_path) != dataset.sha256:
             raise ValueError("Dataset checksum changed during experiment execution.")
 
-        frame = pd.read_csv(csv_path, encoding="utf-8-sig", low_memory=False, skipinitialspace=True)
+        source_columns = (dataset.validation_report or {}).get("columns")
+        frame = pd.read_csv(
+            csv_path, encoding="utf-8-sig",
+            names=source_columns or None,
+            header=0 if source_columns else "infer",
+            low_memory=False, skipinitialspace=True,
+        )
         if len(frame) != dataset.row_count:
             raise ValueError("Stored dataset row count no longer matches the approved record.")
         labels = frame[dataset.target_column].astype("string").str.strip()
