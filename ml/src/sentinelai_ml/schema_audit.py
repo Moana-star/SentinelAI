@@ -14,7 +14,8 @@ def _normalise(name: str) -> str:
 
 
 def audit_feature_schema(
-    columns: Iterable[str], *, target_column: str
+    columns: Iterable[str], *, target_column: str,
+    duplicate_source_headers: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Flag likely identifiers, timestamps and label proxies for human review."""
     target = _normalise(target_column)
@@ -53,12 +54,13 @@ def audit_feature_schema(
     )
 
     column_list = [str(column) for column in columns]
+    duplicate_names = {_normalise(name) for name in duplicate_source_headers}
     for column in column_list:
         normalised = _normalise(column)
         if normalised == target:
             continue
-        duplicate_base = re.sub(r"\\.\\d+$", "", str(column))
-        if duplicate_base != str(column) and duplicate_base in column_list:
+        duplicate_base = re.sub(r"\.\d+$", "", str(column))
+        if duplicate_base != str(column) and _normalise(duplicate_base) in duplicate_names:
             findings.append({
                 "column": str(column),
                 "severity": "medium",
