@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from sentinelai_ml.dataset import DatasetValidationError, calculate_sha256, inspect_csv
@@ -121,6 +122,8 @@ def run_recorded_experiment(
     chunk_size: int = 50_000,
     group_columns: tuple[str, ...] = (),
     timestamp_column: str | None = None,
+    explain: bool = False,
+    max_explanation_rows: int = 100,
 ) -> dict[str, Any]:
     """Inspect, review, train and persist one fully described experiment."""
     source_path = Path(csv_path).expanduser()
@@ -129,6 +132,8 @@ def run_recorded_experiment(
 
     provenance_record = _validate_provenance(provenance)
     inspection = inspect_csv(source_path, target_column, chunk_size=chunk_size)
+    if max_explanation_rows < 1 or max_explanation_rows > 500:
+        raise DatasetValidationError("max_explanation_rows must be between 1 and 500.")
     if not inspection["ready_for_training"]:
         raise DatasetValidationError(
             "Dataset failed basic label checks. Resolve missing/blank labels and "
@@ -240,6 +245,36 @@ def run_recorded_experiment(
                 "feature semantics and experimental assumptions before reporting."
             ),
         }
+        if explain:
+            from sentinelai_ml.explainability import explain_pipeline_predictions
+
+            model_features = features.drop(columns=list(excluded_columns))
+            train_features = model_features.iloc[split["train"]]
+            test_features = model_features.iloc[split["test"]]
+            probabilities = experiment["model"].predict_proba(test_features)
+            classifier = experiment["model"].named_steps["classifier"]
+            class_names = np.asarray(classifier.classes_).astype(str)
+            benign_positions = np.flatnonzero(class_names == benign_label)
+            if len(benign_positions) != 1:
+                raise DatasetValidationError("The selected model does not expose the configured benign class.")
+            attack_scores = 1.0 - probabilities[:, int(benign_positions[0])]
+            selected_positions = np.argsort(attack_scores)[::-1][:max_explanation_rows]
+            explanation_rows = test_features.iloc[selected_positions]
+            predicted_classes = class_names[np.argmax(probabilities[selected_positions], axis=1)].tolist()
+            explanation = explain_pipeline_predictions(
+                experiment["model"],
+                train_features,
+                explanation_rows,
+                target_classes=predicted_classes,
+                top_k=10,
+                max_background_rows=100,
+            )
+            record["explainability"] = {
+                **explanation,
+                "sample_scope": "Highest-scoring held-out test rows",
+                "sample_limit": max_explanation_rows,
+            }
+
         _atomic_write_json(summary_path, record)
     except Exception:
         if model_path.exists() and not summary_path.exists():
