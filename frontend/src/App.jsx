@@ -587,7 +587,7 @@ function ModelEvaluationPage({ runs }) {
 
 
 function UserManagementPage() {
-  const adminBase = API_BASE.replace(/\\/api\\/$/, "");
+  const adminBase = API_BASE.endsWith("/api") ? API_BASE.slice(0, -4) : API_BASE;
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>User and role administration</h3><p>Manage accounts and role assignments through Django's protected administration site.</p></div></div>
     <div className="health-grid">
