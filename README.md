@@ -38,21 +38,28 @@ Can an explainable, resource-efficient intrusion detection system reduce false s
 
 The first development stage will favour a lightweight local setup. SQLite may be used for early development; PostgreSQL is the planned application database.
 
-## Planned datasets
+## Benchmark datasets and acquisition
 
-- **Primary candidate:** CICIDS2017.
-- **Independent evaluation candidate:** UNSW-NB15.
+- **Primary benchmark:** CICIDS2017, beginning with the Friday afternoon DDoS labelled flow CSV (225,745 rows, 79 columns).
+- **Independent evaluation:** UNSW-NB15 remains a separate validation stage and must not be represented as completed until its source files are admitted and evaluated.
 
-The project will use documented, labelled flow records and will not require downloading full packet captures for the initial experiments. Dataset licensing, provenance, selected files, feature definitions, and limitations must be recorded before experiments are reported.
+The repository includes a checksum-pinned acquisition workflow. See [CICIDS2017 benchmark acquisition](docs/BENCHMARK_ACQUISITION.md). The workflow downloads the 77.1 MB CSV, verifies SHA-256, inspects labels/missing values/infinite values and duplicate headers, and uploads the source file plus provenance and inspection report as a short-lived GitHub Actions artifact. It never commits raw data to Git.
 
-## Planned system capabilities
+The initial feature review excludes the exact duplicate `Fwd Header Length.1` field and the scenario-sensitive `Destination Port` field from the primary model. The source file is preserved unchanged. The official dataset terms require citing the dataset and its associated paper when using or redistributing it.
 
-- Dataset upload, validation, preview, and batch analysis.
-- Threat detection results with predicted class, score, timestamp, and priority.
-- Alert review and analyst investigation notes.
-- SHAP-based explanations for supported model predictions.
-- Evaluation reports with confusion matrices, per-class metrics, false-positive rate, and resource measurements.
-- Audit records for important user and analyst actions.
+## Current platform capabilities
+
+- Private CSV upload, structural inspection, provenance and checksum recording.
+- Human-reviewed dataset approval before experiments can be queued.
+- Separate worker-driven model training, held-out inference and bounded SHAP explanations.
+- Logistic Regression, Decision Tree and Random Forest baselines, with optional XGBoost.
+- Alert review, analyst investigations and immutable application audit history.
+- Owner-scoped records; Research Evaluators have read-only access and administrators control approval and role assignment.
+- Model evaluation and comparison, ROC-AUC/PR-AUC where valid, per-class metrics, confusion matrices and throughput.
+- Threat analytics, activity notifications, CSV exports, browser print-to-PDF reports and system-health checks.
+- Administrator user/group management through Django admin.
+
+See [Security and privacy requirements](docs/SECURITY_AND_PRIVACY.md) and [Production operations](docs/PRODUCTION_OPERATIONS.md).
 
 ## Research integrity
 
