@@ -8,6 +8,13 @@ on:
       - "ml/scripts/acquire_cicids2017.py"
       - "ml/src/sentinelai_ml/**"
       - "research/experiment_logs/cicids2017-ddos-feature-decisions.json"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/cicids2017-research.yml"
+      - "ml/scripts/acquire_cicids2017.py"
+      - "ml/src/sentinelai_ml/**"
+      - "research/experiment_logs/cicids2017-ddos-feature-decisions.json"
   workflow_dispatch:
     inputs:
       mode:
@@ -60,7 +67,7 @@ jobs:
             --target Label \
             --output research/experiment_logs/cicids2017-ddos-inspection.json
       - name: Run experiment only after explicit feature and terms review
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'experiment') || (github.event_name == 'push' && hashFiles('research/experiment_logs/cicids2017-ddos-feature-decisions.json') != '') }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'experiment') || ((github.event_name == 'push' || github.event_name == 'pull_request') && hashFiles('research/experiment_logs/cicids2017-ddos-feature-decisions.json') != '') }}
         env:
           FEATURE_DECISIONS_JSON: ${{ inputs.feature_decisions_json }}
           DATASET_TERMS: ${{ inputs.dataset_terms }}
