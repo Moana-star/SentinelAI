@@ -9,6 +9,7 @@
   - Snapshot ID: `snap-shiny-field-bjxgl2f6`
   - Expiry: 6 January 2027 UTC.
 - Neon automatic snapshot scheduling is not enabled for this project on its current plan. Branch protection is also unavailable on the current plan.
+- A restore verification was completed into a separate branch, `sentinelai-restore-verification-2026-12-07` (`br-soft-hall-bjxdr2w7`). The restored branch reached READY. Its schema contained the expected SentinelAI and Django tables; read-only checks matched production: 23 migration rows, 0 dataset records and 1 user record. The verification branch is set to expire on 14 December 2026. Production was not overwritten.
 - `.github/workflows/sentinelai-neon-backup.yml` provides a weekly encrypted PostgreSQL backup (Sunday 02:00 UTC) and manual dispatch. It creates a PostgreSQL custom-format dump, encrypts it with GPG AES-256, removes the plaintext dump, and stores only the encrypted archive and checksum manifest as a 30-day GitHub Actions artifact.
 - The workflow is present but is not operational until the two required GitHub environment secrets are configured and a successful run is observed.
 
@@ -57,6 +58,8 @@ Do not put either value in the repository or send it in chat. Keep a secure copy
 7. Verify Django migrations, expected tables, record counts, authentication, API health and audit history against the restored test database.
 8. Record the restore date, source artifact, checksum, test results and any recovery-time/data-loss observations.
 9. Delete the local plaintext dump securely after verification.
+
+The 7 December snapshot restore test confirmed the database snapshot can be restored into a new branch and that the Django schema/migration history is present. It did not test application sign-in against the restored branch or restore any Vercel Blob objects.
 
 ## Important storage boundary
 
