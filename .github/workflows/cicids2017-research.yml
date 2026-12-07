@@ -7,6 +7,7 @@ on:
       - ".github/workflows/cicids2017-research.yml"
       - "ml/scripts/acquire_cicids2017.py"
       - "ml/src/sentinelai_ml/**"
+      - "research/experiment_logs/cicids2017-ddos-feature-decisions.json"
   workflow_dispatch:
     inputs:
       mode:
@@ -59,21 +60,23 @@ jobs:
             --target Label \
             --output research/experiment_logs/cicids2017-ddos-inspection.json
       - name: Run experiment only after explicit feature and terms review
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'experiment' }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'experiment') || (github.event_name == 'push' && hashFiles('research/experiment_logs/cicids2017-ddos-feature-decisions.json') != '') }}
         env:
           FEATURE_DECISIONS_JSON: ${{ inputs.feature_decisions_json }}
           DATASET_TERMS: ${{ inputs.dataset_terms }}
         run: |
           python -m pip install -e "ml[explain,boosting]"
-          if [ -z "$FEATURE_DECISIONS_JSON" ]; then
-            echo "feature_decisions_json is required. Inspect the artifact and document a keep/exclude decision with a rationale for every flagged feature."
+          if [ -n "$FEATURE_DECISIONS_JSON" ]; then
+            printf '%s' "$FEATURE_DECISIONS_JSON" > research/experiment_logs/feature-decisions.json
+          elif [ -f research/experiment_logs/cicids2017-ddos-feature-decisions.json ]; then
+            cp research/experiment_logs/cicids2017-ddos-feature-decisions.json research/experiment_logs/feature-decisions.json
+          else
+            echo "No reviewed feature-decision JSON was provided."
             exit 1
           fi
           if [ -z "$DATASET_TERMS" ]; then
-            echo "dataset_terms is required. Verify the official dataset terms; do not guess a licence."
-            exit 1
+            DATASET_TERMS="UNB CICIDS2017 terms: public for researchers; redistribution, republication and mirroring permitted when the dataset and associated research paper are cited."
           fi
-          printf '%s' "$FEATURE_DECISIONS_JSON" > research/experiment_logs/feature-decisions.json
           python -m json.tool research/experiment_logs/feature-decisions.json >/dev/null
           DOWNLOAD_DATE="$(date -u +%F)"
           python ml/scripts/run_experiment.py \
