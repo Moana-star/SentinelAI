@@ -256,17 +256,20 @@ def run_recorded_experiment(
         features = features.loc[~overlap_mask].reset_index(drop=True)
         train_fingerprints = train_fingerprints[~overlap_mask]
 
+        conflicting_label_groups = {}
         for name, fingerprints, target_values in (
             ("training", train_fingerprints, labels),
-            ("external test", test_fingerprints, external_labels),
+            ("external_test", test_fingerprints, external_labels),
         ):
             label_counts = pd.DataFrame({
                 "group": fingerprints, "label": target_values.to_numpy()
             }).groupby("group", observed=True)["label"].nunique()
-            if (label_counts > 1).any():
-                raise DatasetValidationError(
-                    f"Identical feature vectors have conflicting labels in the {name} partition."
-                )
+            conflicting_groups = set(label_counts.index[label_counts > 1].tolist())
+            conflicting_label_groups[name] = {
+                "groups": int(len(conflicting_groups)),
+                "rows": int(np.isin(fingerprints, list(conflicting_groups)).sum()),
+                "handling": "retained together within one split and flagged for review; not silently relabelled or removed",
+            }
 
         validation_splitter = GroupShuffleSplit(
             n_splits=1, test_size=0.15, random_state=random_state
@@ -343,11 +346,13 @@ def run_recorded_experiment(
                 "official_test": int(pd.Series(test_fingerprints).nunique()),
             },
             "cross_partition_feature_overlap_after_filtering": 0,
+            "conflicting_label_feature_groups": conflicting_label_groups,
             "official_test_partition_preserved": True,
             "limitations": [
                 "The supplied official test partition is held out from model fitting and threshold selection.",
                 "Exact feature-vector overlaps between official training and test were removed from training.",
                 "Feature-fingerprint grouping does not prove capture/session independence.",
+                "Some identical feature vectors may have conflicting labels; these groups are kept within one split and explicitly flagged.",
                 "This benchmark reflects its documented laboratory collection environment, not current live traffic.",
             ],
         }
