@@ -39,6 +39,12 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--licence", required=True, help="Record the dataset licence/terms.")
     parser.add_argument("--download-date", required=True, help="Download date in YYYY-MM-DD format.")
     parser.add_argument("--output-dir", type=Path, default=Path("research/artifacts"))
+    parser.add_argument(
+        "--external-test-file",
+        type=Path,
+        default=None,
+        help="Optional untouched official test CSV; training and validation are split only within csv_file.",
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n-estimators", type=int, default=150)
     parser.add_argument("--max-benign-fpr", type=float, default=0.01)
@@ -75,6 +81,7 @@ def main() -> int:
             timestamp_column=args.timestamp_column,
             explain=args.explain,
             max_explanation_rows=args.max_explanation_rows,
+            external_test_path=args.external_test_file,
         )
     except DatasetValidationError as error:
         print(f"Experiment stopped safely: {error}", file=sys.stderr)
