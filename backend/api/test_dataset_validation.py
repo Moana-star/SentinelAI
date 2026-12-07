@@ -36,6 +36,19 @@ class UploadedCsvInspectionTests(SimpleTestCase):
         with self.assertRaises(DatasetUploadError):
             inspect_uploaded_csv(uploaded, target_column="Label")
 
+    def test_exact_repeated_source_headers_are_preserved_with_stable_names(self):
+        uploaded = self.upload(
+            "flows.csv",
+            "Fwd Header Length,Fwd Header Length,Label\n10,10,BENIGN\n20,20,DoS\n",
+        )
+        report = inspect_uploaded_csv(uploaded, target_column="Label")
+        self.assertEqual(
+            report["columns"],
+            ["Fwd Header Length", "Fwd Header Length.1", "Label"],
+        )
+        self.assertEqual(report["duplicate_source_headers"], ["Fwd Header Length"])
+        self.assertEqual(report["row_count"], 2)
+
     def test_missing_target_column_is_rejected(self):
         uploaded = self.upload("flows.csv", "duration,protocol\n1,TCP\n")
         with self.assertRaises(DatasetUploadError):
