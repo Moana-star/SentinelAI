@@ -28,11 +28,8 @@ the dataset authority; the Hugging Face copy is a transport mirror.
    manifest and the actual schema/class-distribution inspection report.
 4. Review every flagged feature against dataset documentation and the research
    protocol. Create explicit JSON decisions with a reason for each flagged field.
-5. Verify current dataset licence/terms from the official source. The mirror
-   metadata uses the non-specific value `other`; SentinelAI must not invent a
-   licence or assume redistribution rights.
-6. Run the workflow again with mode **experiment**, supplying the reviewed
-   feature-decision JSON and verified terms statement.
+5. Confirm the official UNB terms and use the repository's reviewed feature-decision file. The current workflow records the official citation and redistribution conditions.
+6. Review the recorded result and its limitations before presenting metrics as research findings.
 
 The repository includes an initial, documented feature review at
 `research/experiment_logs/cicids2017-ddos-feature-decisions.json`. It excludes
@@ -54,6 +51,54 @@ threshold selection, prediction throughput, runtime environment and bounded
 SHAP explanations for held-out test rows. Results are still not publication-
 ready until capture/session, duplicate-flow and temporal leakage risks have
 been reviewed.
+
+
+## Recorded CICIDS2017 experiment
+
+The checksum-pinned Friday DDoS file has been processed using a duplicate-aware
+group split. The full run record, held-out metrics, SHAP summary, model hash and
+limitations are documented in
+[research/results/CICIDS2017-Friday-DDoS-20261207.md](../research/results/CICIDS2017-Friday-DDoS-20261207.md).
+
+The experiment grouped identical retained feature vectors so none crossed the
+train, validation and test partitions. The audit still flags repeated feature
+groups for human review, and feature grouping does not establish capture- or
+session-level independence. Treat the result as exploratory and scenario-
+specific, not as a claim of generalisation.
+
+## Independent UNSW-NB15 benchmark
+
+- Official source: https://research.unsw.edu.au/projects/unsw-nb15-dataset
+- Published training partition: 175,341 rows
+- Published testing partition: 82,332 rows
+- Target: `label` (0 = normal, 1 = attack)
+- Mirror: `Mouwiya/UNSW-NB15-small`, pinned to revision
+  `6f5f54594dfc80c84264aec4c7cc3d9b162f1e2f`
+- Training SHA-256:
+  `bec7dd5ec88dc2a0ccc7a07879d338395ed7421750f675fd0339e07dfe0648fa`
+- Testing SHA-256:
+  `734fe6642edf758f7c94d7d9149426b49d202fe8e7bf0bef47392489c3c0a559`
+
+The official UNSW page grants free use for academic research and requires
+citation of the provider-designated papers; commercial use must be agreed with
+the authors. SentinelAI does not commit or upload the raw CSV files. The
+third-party mirror is used only as a pinned transport copy; its published
+checksums verify the downloaded bytes against that mirror revision, not against
+a separately signed checksum from UNSW.
+
+The UNSW workflow preserves the official test partition. It creates a
+group-aware train/validation split only inside the official training file,
+removes exact model-feature duplicates from the training side when those
+fingerprints also appear in the untouched official test file, and selects the
+alert threshold using validation data only. The official test partition is
+used once for final evaluation. The workflow uploads provenance, inspection
+reports and experiment artifacts, but not the raw benchmark files.
+
+The UNSW workflow and its result should be treated as pending until the
+GitHub Actions run completes and its experiment artifact has been reviewed.
+Cite the UNSW-NB15 papers listed on the official UNSW page, including Moustafa
+and Slay (MilCIS 2015) and Moustafa and Slay (Information Security Journal,
+2016).
 
 ## Important scope
 
