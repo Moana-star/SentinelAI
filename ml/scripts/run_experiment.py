@@ -45,6 +45,8 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--chunk-size", type=int, default=50_000)
     parser.add_argument("--group-columns", default="", help="Optional comma-separated exact capture/session group columns.")
     parser.add_argument("--timestamp-column", default=None, help="Optional exact timestamp column for temporal diagnostics.")
+    parser.add_argument("--explain", action="store_true", help="Generate bounded SHAP explanations for highest-scoring held-out test rows.")
+    parser.add_argument("--max-explanation-rows", type=int, default=100, help="Maximum held-out rows explained by SHAP (1-500).")
     return parser.parse_args()
 
 
@@ -71,6 +73,8 @@ def main() -> int:
             chunk_size=args.chunk_size,
             group_columns=tuple(item.strip() for item in args.group_columns.split(",") if item.strip()),
             timestamp_column=args.timestamp_column,
+            explain=args.explain,
+            max_explanation_rows=args.max_explanation_rows,
         )
     except DatasetValidationError as error:
         print(f"Experiment stopped safely: {error}", file=sys.stderr)
