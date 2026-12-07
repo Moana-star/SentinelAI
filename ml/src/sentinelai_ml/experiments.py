@@ -22,9 +22,12 @@ from sklearn.metrics import (
     f1_score,
     precision_score,
     recall_score,
+    roc_auc_score,
+    average_precision_score,
 )
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder, StandardScaler, LabelEncoder
+from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
 
@@ -116,11 +119,57 @@ def _build_preprocessor(features: pd.DataFrame) -> ColumnTransformer:
     return ColumnTransformer(transformers=transformers, remainder="drop")
 
 
-def _build_candidates(random_state: int, n_estimators: int) -> dict[str, Any]:
+class EncodedXGBoostClassifier(ClassifierMixin, BaseEstimator):
+    """XGBoost adapter that preserves string class labels for sklearn/SHAP."""
+
+    def __init__(self, random_state: int = 42, n_estimators: int = 150):
+        self.random_state = random_state
+        self.n_estimators = n_estimators
+
+    def fit(self, X, y):
+        try:
+            from xgboost import XGBClassifier
+        except ImportError as exc:
+            raise DatasetValidationError("Install the optional boosting extra to use XGBoost.") from exc
+        self.label_encoder_ = LabelEncoder()
+        encoded = self.label_encoder_.fit_transform(np.asarray(y).astype(str))
+        class_count = len(self.label_encoder_.classes_)
+        options = {
+            "n_estimators": self.n_estimators,
+            "max_depth": 6,
+            "learning_rate": 0.08,
+            "subsample": 0.9,
+            "colsample_bytree": 0.9,
+            "reg_lambda": 1.0,
+            "random_state": self.random_state,
+            "n_jobs": -1,
+            "tree_method": "hist",
+            "objective": "binary:logistic" if class_count == 2 else "multi:softprob",
+            "eval_metric": "logloss" if class_count == 2 else "mlogloss",
+        }
+        if class_count > 2:
+            options["num_class"] = class_count
+        self.estimator_ = XGBClassifier(**options)
+        self.estimator_.fit(X, encoded)
+        self.classes_ = self.label_encoder_.classes_
+        return self
+
+    def predict(self, X):
+        encoded = self.estimator_.predict(X).astype(int)
+        return self.label_encoder_.inverse_transform(encoded)
+
+    def predict_proba(self, X):
+        return self.estimator_.predict_proba(X)
+
+    def __call__(self, X):
+        return self.predict_proba(X)
+
+
+def _build_candidates(random_state: int, n_estimators: int, class_count: int) -> dict[str, Any]:
     if n_estimators < 10:
         raise DatasetValidationError("Random forest n_estimators must be at least 10.")
 
-    return {
+    candidates = {
         "logistic_regression": LogisticRegression(
             max_iter=1000,
             class_weight="balanced",
@@ -139,6 +188,15 @@ def _build_candidates(random_state: int, n_estimators: int) -> dict[str, Any]:
             min_samples_leaf=2,
         ),
     }
+    try:
+        import xgboost  # noqa: F401
+    except ImportError:
+        pass
+    else:
+        candidates["xgboost"] = EncodedXGBoostClassifier(
+            random_state=random_state, n_estimators=n_estimators
+        )
+    return candidates
 
 
 def _metrics(
@@ -146,6 +204,7 @@ def _metrics(
     y_pred: np.ndarray,
     classes: list[str],
     benign_label: str,
+    probabilities: np.ndarray | None = None,
 ) -> dict[str, Any]:
     y_true_text = y_true.astype(str).to_numpy()
     y_pred_text = np.asarray(y_pred).astype(str)
@@ -163,8 +222,32 @@ def _metrics(
     false_alerts = int(np.sum(y_pred_text[benign_mask] != benign_label))
     benign_fpr = false_alerts / benign_count if benign_count else None
 
+    roc_auc = None
+    pr_auc = None
+    if probabilities is not None:
+        try:
+            if len(classes) == 2:
+                positive_index = 1
+                binary_truth = (y_true_text == classes[positive_index]).astype(int)
+                roc_auc = float(roc_auc_score(binary_truth, probabilities[:, positive_index]))
+                pr_auc = float(average_precision_score(binary_truth, probabilities[:, positive_index]))
+            else:
+                from sklearn.preprocessing import label_binarize
+                binary_truth = label_binarize(y_true_text, classes=classes)
+                roc_auc = float(roc_auc_score(
+                    y_true_text, probabilities, labels=classes,
+                    multi_class="ovr", average="macro"
+                ))
+                pr_auc = float(average_precision_score(binary_truth, probabilities, average="macro"))
+        except ValueError:
+            # Some small splits may not contain every class; leave AUC unavailable.
+            roc_auc = None
+            pr_auc = None
+
     return {
         "accuracy": float(accuracy_score(y_true_text, y_pred_text)),
+        "roc_auc_ovr_macro": roc_auc,
+        "pr_auc_macro": pr_auc,
         "precision_macro": float(precision_score(y_true_text, y_pred_text, average="macro", zero_division=0)),
         "recall_macro": float(recall_score(y_true_text, y_pred_text, average="macro", zero_division=0)),
         "f1_macro": float(f1_score(y_true_text, y_pred_text, average="macro", zero_division=0)),
@@ -295,7 +378,7 @@ def run_baseline_experiment(
     X_test = selected.iloc[indices["test"]]
     y_test = target.iloc[indices["test"]]
 
-    candidates = _build_candidates(random_state, n_estimators)
+    candidates = _build_candidates(random_state, n_estimators, len(classes))
     validation_results: dict[str, Any] = {}
     fitted_models: dict[str, Any] = {}
 
@@ -317,13 +400,17 @@ def run_baseline_experiment(
         prediction_seconds = perf_counter() - prediction_started
 
         metrics = _metrics(
-            y_validation, validation_predictions, classes, benign_label
+            y_validation, validation_predictions, classes, benign_label,
+            probabilities=validation_probabilities,
         )
         metrics["fit_seconds"] = float(fit_seconds)
         metrics["prediction_seconds"] = float(prediction_seconds)
         metrics["prediction_seconds_per_row"] = float(
             prediction_seconds / len(X_validation)
         )
+        metrics["prediction_rows_per_second"] = float(
+            len(X_validation) / prediction_seconds
+        ) if prediction_seconds > 0 else None
         validation_results[name] = metrics
         fitted_models[name] = pipeline
 
@@ -352,7 +439,10 @@ def run_baseline_experiment(
     test_prediction_seconds = perf_counter() - test_started
     model_classes = selected_model.named_steps["classifier"].classes_
     test_predictions = model_classes[np.argmax(test_probabilities, axis=1)]
-    test_results = _metrics(y_test, test_predictions, classes, benign_label)
+    test_results = _metrics(
+        y_test, test_predictions, classes, benign_label,
+        probabilities=test_probabilities,
+    )
     test_attack_scores = 1.0 - test_probabilities[:, int(np.flatnonzero(np.asarray(model_classes).astype(str) == benign_label)[0])]
     test_results["binary_alert_metrics"] = _binary_alert_metrics(
         y_test, test_attack_scores, validation_threshold, benign_label
@@ -361,6 +451,9 @@ def run_baseline_experiment(
     test_results["prediction_seconds_per_row"] = float(
         test_prediction_seconds / len(X_test)
     )
+    test_results["prediction_rows_per_second"] = float(
+        len(X_test) / test_prediction_seconds
+    ) if test_prediction_seconds > 0 else None
 
     summary = {
         "experiment": "sentinelai_baseline_v1",
@@ -368,6 +461,7 @@ def run_baseline_experiment(
         "selected_model": selected_name,
         "random_state": int(random_state),
         "n_estimators": int(n_estimators),
+        "available_candidates": sorted(candidates),
         "threshold_selection": {
             "method": "maximum validation attack recall subject to a benign false-positive-rate cap",
             "max_benign_fpr": float(max_benign_fpr),
