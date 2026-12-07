@@ -36,16 +36,16 @@ Can an explainable, resource-efficient intrusion detection system reduce false s
 | Testing | pytest, Django tests, Postman |
 | Version control | Git and GitHub |
 
-The first development stage will favour a lightweight local setup. SQLite may be used for early development; PostgreSQL is the planned application database.
+Local development may use SQLite where appropriate; the deployed application is configured for PostgreSQL. The production database connection and migrations have been verified separately from the ML benchmark workflows.
 
 ## Benchmark datasets and acquisition
 
-- **Primary benchmark:** CICIDS2017, beginning with the Friday afternoon DDoS labelled flow CSV (225,745 rows, 79 columns).
-- **Independent evaluation:** UNSW-NB15 remains a separate validation stage and must not be represented as completed until its source files are admitted and evaluated.
+- **Primary benchmark:** CICIDS2017, using the Friday afternoon DDoS labelled-flow CSV (225,745 rows). A checksum-verified, duplicate-aware grouped-split experiment has completed; its exploratory results and limitations are documented in [the CICIDS2017 run record](research/results/CICIDS2017-Friday-DDoS-20261207.md).
+- **Independent benchmark:** UNSW-NB15, using the published training and testing partitions. The experiment workflow preserves the official test partition, removes exact feature overlaps from the training side, performs group-aware train/validation splitting, and evaluates the untouched test partition. Its run is in progress; do not treat UNSW-NB15 validation as complete until the workflow and artifact have been reviewed.
 
-The repository includes a checksum-pinned acquisition workflow. See [CICIDS2017 benchmark acquisition](docs/BENCHMARK_ACQUISITION.md). The workflow downloads the 77.1 MB CSV, verifies SHA-256, inspects labels/missing values/infinite values and duplicate headers, and uploads the source file plus provenance and inspection report as a short-lived GitHub Actions artifact. It never commits raw data to Git.
+See [CICIDS2017 benchmark acquisition](docs/BENCHMARK_ACQUISITION.md). Both acquisition workflows pin source revisions and verify SHA-256 values. Raw benchmark files are not committed to Git; the UNSW workflow also excludes raw source CSVs from uploaded artifacts.
 
-The initial feature review excludes the exact duplicate `Fwd Header Length.1` field and the scenario-sensitive `Destination Port` field from the primary model. The source file is preserved unchanged. The official dataset terms require citing the dataset and its associated paper when using or redistributing it.
+For CICIDS2017, the initial feature review excludes the exact duplicate `Fwd Header Length.1` field and the scenario-sensitive `Destination Port` field from the primary model. The source file is preserved unchanged. UNB permits redistribution with citation to the dataset and associated paper. UNSW grants free academic research use; commercial use requires agreement by the authors.
 
 ## Current platform capabilities
 
@@ -63,7 +63,7 @@ See [Security and privacy requirements](docs/SECURITY_AND_PRIVACY.md) and [Produ
 
 ## Research integrity
 
-No performance figures in this repository should be treated as achieved until experiments have actually been run and independently checked. We will not fabricate metrics or claim that the system guarantees protection. Model predictions are decision-support signals; a human analyst must assess the surrounding evidence.
+The CICIDS2017 Friday DDoS experiment has been run and recorded, but it is exploratory and not independently audited; its unusually high scores must not be generalized beyond that scenario. The independent UNSW-NB15 official-partition run is pending review. We will not fabricate metrics or claim that the system guarantees protection. Model predictions are decision-support signals; a human analyst must assess the surrounding evidence.
 
 To reduce evaluation leakage:
 - Split data before fitting preprocessing steps.
@@ -109,11 +109,11 @@ python manage.py process_detection_runs --max-runs 1
 
 Install the ML runtime and optional SHAP dependency with `pip install -e "ml[explain]"`. See the [backend worker guide](backend/README.md), [ML workspace guide](ml/README.md), [research plan](docs/RESEARCH_PLAN.md) and [architecture](docs/ARCHITECTURE.md).
 
-**Research boundary:** no real CICIDS2017 or UNSW-NB15 benchmark CSV has been run yet. Synthetic CI fixtures verify software behaviour only. The worker's alerts are predictions on held-out rows from a labelled benchmark file—not live network monitoring or automated blocking. Dataset-specific duplicate, capture and temporal leakage review is still required before publishing research results.
+**Research boundary:** one real CICIDS2017 Friday DDoS CSV has been processed and evaluated with feature-fingerprint group splitting; the result is recorded but remains subject to dataset-specific review. The independent UNSW-NB15 workflow is being validated against its published external test partition. Synthetic CI fixtures verify software behaviour only. The worker's alerts are predictions on labelled benchmark records—not live network monitoring or automated blocking. Capture/session/time leakage review and independent replication are still required before publishing generalisation claims.
 
 ## Reproducibility
 
-When experiments are added, each run should record:
+Each experiment records or should record:
 - dataset name, source, version, and selected files;
 - preprocessing and feature-selection configuration;
 - split strategy and random seed;
