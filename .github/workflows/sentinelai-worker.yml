@@ -1,0 +1,89 @@
+name: SentinelAI scheduled research worker
+
+on:
+  # Bounded queue processing; this is not a persistent daemon.
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinelai-production-worker
+  cancel-in-progress: false
+
+jobs:
+  process-queued-research:
+    name: Validate one upload and process one queued run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: SENTINELAI_DATABASE_URL
+    steps:
+      - name: Check out reviewed main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Check required production secrets without exposing values
+        id: configuration
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: |
+          missing=()
+          [[ -n "$DATABASE_URL" ]] || missing+=("SENTINELAI_DATABASE_URL")
+          [[ -n "$DJANGO_SECRET_KEY" ]] || missing+=("DJANGO_SECRET_KEY")
+          [[ -n "$BLOB_READ_WRITE_TOKEN" ]] || missing+=("BLOB_READ_WRITE_TOKEN")
+          if (( ${#missing[@]} > 0 )); then
+            echo "::warning::Worker is not configured. Add these secrets to the SENTINELAI_DATABASE_URL GitHub environment: ${missing[*]}. No production data was accessed."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.configuration.outputs.configured == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            ml/pyproject.toml
+
+      - name: Install backend and ML worker dependencies
+        if: steps.configuration.outputs.configured == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt
+          python -m pip install -e "ml[explain,boosting]"
+
+      - name: Validate one pending private dataset
+        if: steps.configuration.outputs.configured == 'true'
+        working-directory: backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings
+          DJANGO_DEBUG: "False"
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          USE_VERCEL_BLOB: "True"
+          DJANGO_ALLOWED_HOSTS: "sentinelai-ruddy-pi.vercel.app"
+        run: python manage.py validate_pending_datasets --max-datasets 1 --stale-after-minutes 30
+
+      - name: Process one approved research run
+        if: steps.configuration.outputs.configured == 'true'
+        working-directory: backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings
+          DJANGO_DEBUG: "False"
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          USE_VERCEL_BLOB: "True"
+          DJANGO_ALLOWED_HOSTS: "sentinelai-ruddy-pi.vercel.app"
+        run: python manage.py process_detection_runs --max-runs 1
