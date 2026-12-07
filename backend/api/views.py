@@ -152,6 +152,11 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
                 {"detail": "The dataset validation report does not confirm that basic checks passed."},
                 status=status.HTTP_409_CONFLICT,
             )
+        if not dataset.notes.strip():
+            return Response(
+                {"detail": "Add the human feature and leakage review rationale to dataset notes before approval."},
+                status=status.HTTP_409_CONFLICT,
+            )
         previous_status = dataset.status
         dataset.status = DatasetRecord.Status.APPROVED
         dataset.save(update_fields=["status", "updated_at"])
