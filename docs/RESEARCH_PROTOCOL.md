@@ -2,7 +2,7 @@
 
 **Study title:** Design and Implementation of an Explainable and Resource-Efficient Machine Learning-Based Network Intrusion Detection System for Reducing False Security Alerts.
 
-**Status:** Protocol and evaluation plan. No dataset has yet been registered or evaluated in the production workspace. All result fields remain intentionally blank until experiments are run.
+**Status:** The protocol has been exercised through checksum-pinned CICIDS2017 and UNSW-NB15 GitHub Actions benchmark runs. These are exploratory CI experiments, not approved dataset registrations or detection runs in the production workspace. They have not been independently audited; results are recorded in the linked run manifests and result notes.
 
 ## 1. Scope and claims
 
@@ -101,9 +101,10 @@ Populate this table only from completed, reproducible test runs.
 
 | Dataset/version | Model | Test split | Precision | Recall | F1 | False-positive rate | Training time | Inference latency | Peak memory |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Pending dataset admission | Not run | Not run | — | — | — | — | — | — | — |
+| CICIDS2017 Friday DDoS subset (exploratory CI run) | XGBoost | Grouped 15% held-out test | 99.9948% attack precision at selected threshold | 99.9948% attack recall at selected threshold | 99.9948% attack F1 at selected threshold | 0.0068% benign FPR at selected threshold (1/14,757) | 2.58 s fit (single run) | 1.71 µs/row (single run) | 1,223 MB process peak RSS |
+| UNSW-NB15 official partitions (exploratory CI run) | XGBoost | Official 82,332-row test partition | 96.12% attack precision at selected threshold | 90.40% attack recall at selected threshold | 93.17% attack F1 at selected threshold | 4.473% benign FPR at selected threshold (1,655/37,000) | See run artifact | 3.59 µs/row (single run) | 975 MB process peak RSS |
 
-No performance values are claimed in this protocol.
+These figures are single-run CI observations, not controlled deployment benchmarks. The CICIDS2017 result is specific to one DDoS scenario and remains vulnerable to capture/session/time interpretation limits. On UNSW-NB15, the selected threshold's benign FPR rose above the 1% validation cap on the official test partition. See [CICIDS2017 rerun](../research/results/CICIDS2017-Friday-DDoS-20261207-rerun.md) and [UNSW-NB15 run record](../research/results/UNSW-NB15-20261207.md). These results are exploratory, not independently audited, and not production-performance claims.
 
 ## 11. Limitations to disclose
 
