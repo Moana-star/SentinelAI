@@ -28,7 +28,7 @@ SentinelAI is an offline research platform for labelled network-flow datasets an
 - Verify registration, login, logout, password-reset email delivery and reset-link completion with a real account.
 - Verify the private Blob upload/finalize/download flow with an authenticated analyst.
 - Configure the scheduled GitHub Actions worker with `SENTINELAI_DATABASE_URL`, `DJANGO_SECRET_KEY` and `BLOB_READ_WRITE_TOKEN` in the protected `SENTINELAI_DATABASE_URL` environment, then verify a successful manual run and scheduled execution. It is a bounded 15-minute job runner, not a persistent daemon. Vercel Functions do not provide a persistent worker process; do not run `--watch` inside the web/API function.
-- Configure and test database backups, restore procedures and retention.
+- The pre-release Neon snapshot is created. Configure the weekly encrypted PostgreSQL backup workflow secrets and complete a restore test into a new branch. Back up private Vercel Blob objects separately; a database dump alone is not full recovery.
 - Enable HSTS only after the HTTPS proxy and domain behaviour are verified.
 - Complete a deployed security test, including CSRF, CORS, rate limits, role escalation, object ownership and private storage access.
 - Review dependency advisories and rotate credentials if any were ever exposed outside the secret manager.
