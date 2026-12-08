@@ -45,7 +45,7 @@ This is a recovery canary, not a backup of every dataset or model artifact. The 
 
 ## 4. Application workflow still requiring production evidence
 
-The codebase contains authentication, owner-scoped permissions, CSV validation, approval gates, a scheduled worker, model evaluation, SHAP explanations, alert review and audit history. Automated tests cover several of these behaviours.
+The codebase contains authentication, owner-scoped permissions, CSV validation, approval gates, a scheduled worker, model evaluation, SHAP explanations, alert review and audit history. CI now passes 40 Django tests, including a new complete synthetic backend integration test from upload through administrator approval, worker execution, alert review, investigation and audit. This is local test storage, not proof of the production browser/Blob workflow.
 
 However, a complete authenticated production journey has not yet been verified:
 1. registration and sign-in with a real browser session;
@@ -102,6 +102,6 @@ The frontend dependency audit workflow uses read-only repository permissions and
 
 **Status: not yet final-submission ready.**
 
-The application deployment for the latest verified application code is READY; subsequent commits update documentation, dependency constraints and CI workflows without changing the product interface. Vercel SSO protects preview deployments only; production is configured for public evaluator access. Production HTTPS redirection and one-year HSTS are configured. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, independent security review, a stronger capture/session/time leakage review, and a final access check from an unaffiliated browser.
+The application deployment for the latest verified application code is READY; subsequent commits update documentation, dependency constraints, CI workflows and automated integration tests without changing the product interface. Latest CI run `48064786850` passed all four jobs. Vercel SSO protects preview deployments only; production is configured for public evaluator access. Production HTTPS redirection and one-year HSTS are configured. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, independent security review, a stronger capture/session/time leakage review, and a final access check from an unaffiliated browser.
 
 The most valuable next proof is a complete synthetic software smoke test through the actual production UI, followed by the same lifecycle with a properly licensed and approved research dataset. Synthetic results must remain separate from scientific findings.
