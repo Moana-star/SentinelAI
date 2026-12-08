@@ -21,9 +21,17 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
     with source.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.reader(handle)
         try:
-            headers = [item.strip() for item in next(reader)]
+            raw_headers = [item.strip() for item in next(reader)]
         except StopIteration as exc:
             raise ValueError("The CSV is empty; research audit cannot run.") from exc
+
+        # Match the upload inspector's stable names for literally repeated headers.
+        occurrences: Counter[str] = Counter()
+        headers = []
+        for raw_name in raw_headers:
+            occurrence = occurrences[raw_name]
+            headers.append(raw_name if occurrence == 0 else f"{raw_name}.{occurrence}")
+            occurrences[raw_name] += 1
 
         if target_column not in headers:
             raise ValueError(f"Target column '{target_column}' is not present in the CSV.")
