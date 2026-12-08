@@ -1,0 +1,75 @@
+# SentinelAI — Competition Submission Brief
+
+## Project title
+
+**SentinelAI: An Explainable AI Research Platform for Network Intrusion Detection**
+
+## Short description
+
+SentinelAI is a secure, explainable, dataset-driven network intrusion-detection research platform. It helps cybersecurity researchers validate labelled network-flow datasets, evaluate machine-learning models, inspect suspicious traffic records, understand model predictions through SHAP-based explanations, and document analyst investigations in an auditable workspace.
+
+Unlike a black-box accuracy dashboard, SentinelAI connects dataset provenance, schema and leakage review, model evaluation, explainability, role-based review and audit history in one workflow. It is designed for controlled research and human-led analysis; it does not claim to monitor live networks or automatically block traffic.
+
+## Problem
+
+Network intrusion-detection research faces several connected challenges:
+- labelled traffic datasets can contain identifiers, duplicate records, timestamps and scenario-specific features that inflate benchmark results;
+- a high model score does not explain why a flow was classified as suspicious;
+- researchers need to distinguish validation results from external test performance;
+- detection outputs need traceable human review rather than unsupported automated incident claims;
+- research files, model artifacts and audit records need controlled access and recovery procedures.
+
+## Solution
+
+SentinelAI provides a research workflow that:
+1. accepts labelled CSV network-flow datasets and records provenance, checksums and schema findings;
+2. applies structural validation and exposes potential leakage features for documented human review;
+3. gates research approval behind authorised administrator review;
+4. queues model evaluation for a bounded background worker;
+5. persists evaluation metrics, held-out predictions, model artifacts and bounded SHAP explanations;
+6. generates model-derived alerts for analyst triage and investigation;
+7. records important workflow changes in an audit trail;
+8. protects dataset files using private object storage and maintains separate encrypted database and object-recovery procedures.
+
+## Technical architecture
+
+- **Frontend:** React dashboard built with Vite.
+- **API:** Django and Django REST Framework.
+- **Authentication and permissions:** CSRF-protected session authentication, least-privilege public registration, server-side role permissions and owner-scoped records.
+- **Database:** Neon PostgreSQL.
+- **Private object storage:** Vercel Blob, with public object URLs disabled in the application storage adapter.
+- **Background processing:** bounded GitHub Actions worker for pending dataset validation and approved detection runs.
+- **Machine learning:** scikit-learn pipeline with optional XGBoost and SHAP explainability.
+- **CI and recovery:** automated backend, ML and frontend tests; dependency/static security scans; encrypted PostgreSQL backup/isolated restore; private Blob canary recovery.
+
+## Evidence and current benchmark limitations
+
+The project has run controlled offline experiments on public benchmark data.
+
+- **CICIDS2017 Friday DDoS subset:** repeated seeds 42, 43 and 44 completed. Final held-out macro-F1 values were approximately 0.999880, 0.999880 and 0.999970. Benign false alerts were 3, 2 and 0 respectively on the corresponding held-out benign records. This is one DDoS scenario and one splitting protocol; the unusually high scores require independent capture/session/host/time leakage review.
+- **UNSW-NB15:** the prior official-test experiment achieved macro-F1 0.86926 and produced 1,655 false alerts among 37,000 benign test records (4.473% FPR) at the validation-selected threshold. The validation false-positive cap did not transfer to the official test set. A controlled repeated-seed run is in progress and must be reviewed before submission.
+
+These results are research measurements on offline datasets. They are not evidence of live-network effectiveness, a guarantee of detection, or proof that all observations are independent.
+
+## Security and reliability evidence
+
+- Main CI passes Django system checks, production security checks, migration checks, backend tests, ML tests and React production build.
+- pip-audit passes for backend and ML dependency sets after the vulnerable pytest 8.4.2 constraint was upgraded to pytest 9.0.3 or later.
+- Bandit reports no high-severity, high-confidence findings in the scanned Django API/configuration code.
+- Encrypted PostgreSQL backup and isolated restore passed checksum, decryption, archive and database verification.
+- A private Vercel Blob canary passed upload, authenticated read-back, AES-256 encrypted backup, separate-path restore, SHA-256 verification and cleanup.
+- Production HTTPS redirect and one-year HSTS are configured. Vercel SSO protects previews; production is configured for public evaluator access.
+
+The Blob canary is not a full inventory backup of all user datasets. An independent penetration test and authenticated end-to-end production dataset lifecycle are not yet complete. Production SMTP password-reset delivery also remains unconfigured.
+
+## Responsible-use boundary
+
+SentinelAI is intended for public benchmark datasets or traffic collected with explicit authorisation. Researchers must follow dataset terms, cite source datasets and papers, obtain institutional approval where required, and avoid uploading personal or confidential traffic without documented permission.
+
+A model prediction is a triage signal, not proof of malicious activity. SHAP explains model behaviour, not causality. Severity is a review heuristic, not measured incident impact. Human analysts remain responsible for investigation decisions.
+
+## Demonstration
+
+Use the repository's synthetic demonstration CSV for the software workflow only. Clearly label it as synthetic and do not present its results as scientific evidence.
+
+See [Competition demonstration and judge Q&A](DEMO_SCRIPT.md) for the timed walkthrough and [Submission readiness](SUBMISSION_READINESS.md) for the latest verified state and outstanding work.
