@@ -75,6 +75,19 @@ jobs:
           DJANGO_ALLOWED_HOSTS: "sentinelai-ruddy-pi.vercel.app"
         run: python manage.py validate_pending_datasets --max-datasets 1 --stale-after-minutes 30
 
+      - name: Audit one validated private dataset
+        if: steps.configuration.outputs.configured == 'true'
+        working-directory: backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings
+          DJANGO_DEBUG: "False"
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          USE_VERCEL_BLOB: "True"
+          DJANGO_ALLOWED_HOSTS: "sentinelai-ruddy-pi.vercel.app"
+        run: python manage.py audit_validated_datasets --max-datasets 1
+
       - name: Process one approved research run
         if: steps.configuration.outputs.configured == 'true'
         working-directory: backend
