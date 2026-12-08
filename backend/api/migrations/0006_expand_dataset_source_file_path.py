@@ -1,3 +1,5 @@
+"""Allow account-scoped private Blob paths longer than Django FileField defaults."""
+
 from django.db import migrations, models
 
 
