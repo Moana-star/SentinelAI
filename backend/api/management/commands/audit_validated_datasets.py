@@ -4,7 +4,6 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from django.core.files import File
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -49,9 +48,7 @@ class Command(BaseCommand):
                 actual_size = _download_private_blob(dataset.source_file.name, path)
                 if actual_size != size:
                     raise CommandError(f"Dataset {dataset.pk} private file size verification failed.")
-                with path.open("rb") as raw:
-                    with File(raw, name=dataset.file_name):
-                        audit = audit_research_csv(path, target_column=dataset.target_column)
+                audit = audit_research_csv(path, target_column=dataset.target_column)
 
             report["research_audit"] = audit
             report["research_audit"]["completed_at"] = timezone.now().isoformat()
