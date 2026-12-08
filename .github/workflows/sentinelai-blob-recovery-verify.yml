@@ -1,0 +1,97 @@
+name: SentinelAI private Blob recovery verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinelai-private-blob-recovery
+  cancel-in-progress: false
+
+jobs:
+  create-encrypted-backup:
+    name: Upload and encrypt a disposable private Blob canary
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: SENTINELAI_DATABASE_URL
+    steps:
+      - name: Check out reviewed main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Verify required secrets are configured
+        shell: bash
+        env:
+          BLOB_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          [[ -n "$BLOB_TOKEN" ]] || { echo "::error::BLOB_READ_WRITE_TOKEN is missing from the SENTINELAI_DATABASE_URL environment."; exit 1; }
+          [[ -n "$BACKUP_PASSPHRASE" ]] || { echo "::error::BACKUP_ENCRYPTION_PASSPHRASE is missing from the SENTINELAI_DATABASE_URL environment."; exit 1; }
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install private Blob SDK
+        run: python -m pip install "vercel-blob>=0.6,<0.7"
+
+      - name: Upload, read back and encrypt the synthetic canary
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnupg
+          python scripts/verify_private_blob_recovery.py backup
+
+      - name: Store encrypted canary backup for the restore job
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinelai-private-blob-canary-${{ github.run_id }}
+          path: |
+            sentinelai-blob-canary.csv.gpg
+            sentinelai-blob-canary-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+
+  restore-and-verify:
+    name: Decrypt, restore and verify private Blob object
+    needs: create-encrypted-backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: SENTINELAI_DATABASE_URL
+    steps:
+      - name: Check out reviewed main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Download encrypted canary backup
+        uses: actions/download-artifact@v4
+        with:
+          name: sentinelai-private-blob-canary-${{ github.run_id }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install private Blob SDK
+        run: python -m pip install "vercel-blob>=0.6,<0.7"
+
+      - name: Restore to private Blob and verify checksum
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnupg
+          python scripts/verify_private_blob_recovery.py restore
