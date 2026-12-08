@@ -30,6 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: SENTINELAI_DATABASE_URL
+    env:
+      BACKUP_RUN_ID: ${{ inputs.backup_run_id || '47831758332' }}
+      RESTORE_CONFIRMATION: ${{ inputs.confirm_restore || 'RESTORE-TO-ISOLATED-BRANCH' }}
     steps:
       - name: Validate explicit confirmation and target configuration
         id: config
@@ -37,8 +40,6 @@ jobs:
         env:
           RESTORE_DATABASE_URL: ${{ secrets.SENTINELAI_RESTORE_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
-          CONFIRM: ${{ inputs.confirm_restore || 'RESTORE-TO-ISOLATED-BRANCH' }}
-          BACKUP_RUN_ID: ${{ inputs.backup_run_id || '47831758332' }}
         run: |
           set -euo pipefail
           [[ "$CONFIRM" == "RESTORE-TO-ISOLATED-BRANCH" ]] || { echo "::error::Explicit restore confirmation did not match."; exit 1; }
@@ -67,7 +68,7 @@ jobs:
       - name: Download encrypted backup artifact from selected run
         uses: actions/download-artifact@v4
         with:
-          name: sentinelai-neon-backup-${{ inputs.backup_run_id }}
+          name: sentinelai-neon-backup-${{ env.BACKUP_RUN_ID }}
           path: backup-artifact
           repository: ${{ github.repository }}
           run-id: ${{ inputs.backup_run_id }}
@@ -120,7 +121,7 @@ jobs:
           {
             echo "## SentinelAI restore verification"
             echo ""
-            echo "- Backup artifact run: ${{ inputs.backup_run_id }}"
+            echo "- Backup artifact run: ${{ env.BACKUP_RUN_ID }}"
             echo "- Target: isolated Neon verification branch (production untouched)"
             echo "- Public base tables restored: $table_count"
             echo "- Django migration records restored: $migration_count"
