@@ -95,7 +95,7 @@ Each experiment should be traceable to an approved dataset record, dataset check
 
 Record failed and cancelled runs as well as successful runs. Never silently overwrite a prior experiment or manually edit measured metrics.
 
-## 10. Results register
+## 10. Controlled repeatability plan\n\nThe repository includes a manual workflow at `.github/workflows/sentinelai-repeated-benchmarks.yml`. It repeats the reviewed CICIDS2017 Friday DDoS experiment and the UNSW-NB15 training/official-test experiment with fixed seeds 42, 43 and 44. Each seed writes to a separate output directory; raw dataset CSVs are not included in uploaded artifacts.\n\nDo not describe results as stable or repeatable until all six runs complete. Compare selected model, threshold, class-wise metrics, false-positive rate, confusion matrix, throughput, peak memory and SHAP sample. Report the mean, standard deviation and range across seeds where a statistic is meaningful. Treat the seeds as repeated runs on the same source datasets, not as independent external datasets or independent replications. Preserve any failed runs and investigate material differences rather than silently discarding them.\n\nThe repeated workflow does not replace capture-, host-, session- or temporal-independence review. The current feature-fingerprint grouping is a limited duplicate-control measure, not a proof that observations are independent.\n\n## 11. Results register
 
 Populate this table only from completed, reproducible test runs.
 
