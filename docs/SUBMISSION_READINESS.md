@@ -82,13 +82,13 @@ A small synthetic demonstration CSV is available in the repository for a softwar
 - Test macro-F1 was 0.86926.
 - At the validation-selected alert threshold, 1,655 of 37,000 benign records were false alerts (4.473% FPR). The 1% validation cap did not transfer to the external test partition.
 
-Both benchmark workflows are exploratory CI experiments, not independent replication, not production workspace dataset registrations and not proof of live-network effectiveness. A manual repeated-seed workflow has been added at `.github/workflows/sentinelai-repeated-benchmarks.yml` to run seeds 42, 43 and 44 separately on both benchmark datasets. It has not yet been dispatched, so repeated-run stability is not established. Duplicate/conflicting-label, feature semantics, capture/session/time leakage and controlled repeated-run reviews remain necessary.
+Both benchmark workflows are exploratory CI experiments, not independent replication, not production workspace dataset registrations and not proof of live-network effectiveness. A manual repeated-seed workflow has been added at `.github/workflows/sentinelai-repeated-benchmarks.yml`. The CICIDS2017 job completed successfully for seeds 42, 43 and 44: final held-out macro-F1 values 0.999880, 0.999880 and 0.999970, with 3, 2 and 0 benign false alerts respectively. This is a single DDoS subset and a single splitting protocol; it does not prove capture/session/time independence. The UNSW-NB15 job is still running at the time of this record; its repeated-run results are not yet available. Duplicate/conflicting-label, feature semantics, capture/session/time leakage and controlled repeated-run reviews remain necessary.
 
 ## 7. Security and operational review
 
 Implemented controls include server-side role permissions, owner-scoped querysets, CSRF-protected session authentication, throttling, bounded CSV validation, private Blob storage and append-only audit events. Automated tests and CI provide useful evidence, but no independent penetration test has been completed.
 
-The frontend dependency audit workflow has been tightened to use read-only repository permissions and install from the committed lockfile. The next CI run must confirm that change.
+The frontend dependency audit workflow uses read-only repository permissions and installs from the committed lockfile. Backend and ML dependency auditing with `pip-audit` and high-severity/high-confidence Bandit scanning now pass in CI. The audit initially detected pytest 8.4.2 (`PYSEC-2026-1845`); the backend and ML test dependency constraints were raised to pytest 9.0.3 or later, and the subsequent audit passed.
 
 ## 8. Documentation, licensing and presentation
 
@@ -102,6 +102,6 @@ The frontend dependency audit workflow has been tightened to use read-only repos
 
 **Status: not yet final-submission ready.**
 
-The latest application commit is deployed to a READY Vercel Production deployment. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, completion and review of repeated-seed ML experiments, independent security review, and a final access check from an unaffiliated browser.
+The application deployment for commit `e531caed` is READY; later commits are documentation, dependency and CI workflow updates and are progressing through Vercel's production deployment queue. The project SSO setting now protects previews only; production is configured for public evaluator access. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, completion and review of the UNSW-NB15 repeated-seed experiments, independent security review, and a final access check from an unaffiliated browser.
 
 The most valuable next proof is a complete synthetic software smoke test through the actual production UI, followed by the same lifecycle with a properly licensed and approved research dataset. Synthetic results must remain separate from scientific findings.
