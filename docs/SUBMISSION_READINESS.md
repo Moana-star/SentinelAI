@@ -3,7 +3,7 @@
 **Verification date:** 8 December 2026  
 **Repository:** `Moana-star/SentinelAI`  
 **Production branch:** `main`  
-**Latest repository documentation commit:** `3a510dd62da24f93708da94d1c9ceefcf7872199`  
+**Repository state:** current changes are tracked on the `main` branch; see the repository commit history for the exact revision.  
 **Latest verified Vercel Production application commit:** `f505b1c5ddf949819e4340fed580407311b2c75e`
 
 ## 1. Production deployment and access
