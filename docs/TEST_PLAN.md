@@ -8,7 +8,7 @@ The main CI workflow checks:
 - React production build;
 - ML dataset validation, splitting, leakage-audit and explainability tests.
 
-The frontend dependency workflow uses the committed lockfile with `npm ci`, runs `npm audit`, verifies the Vercel Blob upload SDK entry point and builds the frontend. It has been tightened to read-only repository permissions; it no longer generates and pushes a lockfile from an audit job.
+The frontend dependency workflow uses the committed lockfile with `npm ci`, runs `npm audit`, verifies the Vercel Blob upload SDK entry point and builds the frontend. It has read-only repository permissions. A backend security-audit job now runs `pip-audit` against backend requirements and Bandit against Django API/config code; its first result is pending.
 
 ## 2. Existing automated test coverage
 
@@ -37,7 +37,7 @@ These are automated test results, not proof that a production email provider, pr
 | Isolated PostgreSQL restore | GitHub Actions run `48058430047`; checksum, decrypt, archive inspection, restore, 15 public tables and 23 migrations | Passed |
 | Scheduled worker infrastructure | Run `47831554129`; secret/command checks succeeded; no pending datasets or queued runs | Infrastructure only |
 | Private Blob store | Private, active, connected to SentinelAI; last observed object count 0 | Configured; no real object recovery |
-| Blob canary recovery workflow | Added as `.github/workflows/sentinelai-blob-recovery-verify.yml` | Awaiting manual run |
+| Blob canary recovery workflow | Run `48063471546`; encrypted backup and private-object restore both passed, with cleanup | Passed synthetic canary only |
 | Production password-reset email | Gmail sender, username and App Password environment values were blank at last inspection | Not configured |
 | Authenticated production lifecycle | No production dataset/run/alert lifecycle verified end to end | Pending |
 | Independent penetration test | Not performed | Pending |
@@ -53,13 +53,13 @@ Both runs used documented pinned source revisions and checksums, but remain expl
 
 A manual repeated-seed benchmark workflow, `.github/workflows/sentinelai-repeated-benchmarks.yml`, has also been added. It runs seeds 42, 43 and 44 independently for the CICIDS2017 Friday DDoS subset and UNSW-NB15 official test partition, preserving separate run artifacts and excluding raw CSVs from artifacts. It is not yet executed; do not report repeatability until all six experiments complete and their outputs are reviewed.\n\n## 5. Manual production tests still required
 
-1. Manually dispatch the private Blob recovery workflow and verify both jobs pass. It tests a disposable synthetic canary, not existing user files.
+1. The private Blob recovery workflow passed run `48063471546`: authenticated upload/read-back, AES-256 backup, artifact transfer, restore, SHA-256 verification and canary cleanup. It tests a disposable synthetic canary, not existing user files.
 2. Sign in as an authorised analyst and upload the included synthetic demonstration CSV. Verify private upload, authenticated finalize, validation report, checksum and download. Mark the dataset synthetic and do not report its model metrics as research results.
 3. Verify a second user cannot list, download, update or investigate another user's records.
 4. Have an authorised administrator review the synthetic dataset and approve it only after feature/leakage notes are recorded.
 5. Queue one synthetic demonstration run and verify worker completion, stored model artifact, metrics, SHAP output, alerts, analyst review and audit history.
 6. Configure production SMTP in Vercel, redeploy, request a password reset for a controlled test account, receive the email, complete reset and verify the token cannot be reused.
-7. Confirm external evaluator access. Vercel SSO protection is enabled for default deployment domains except custom domains.
+7. Confirm external evaluator access from an unaffiliated browser. Vercel SSO is now configured for preview deployments only; production is intended to be publicly reachable.
 8. Complete an independent security review covering CSRF, CORS, rate limits, IDOR, role escalation, XSS, upload validation, private-file access, error handling and sensitive-data exposure.
 9. Test responsive behaviour on representative mobile and desktop browsers.
 10. Decide the repository licence and document dataset attribution and institutional/ethics requirements.
