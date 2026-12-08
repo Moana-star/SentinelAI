@@ -12,6 +12,7 @@ const navigation = [
   { section: "AI RESEARCH LAB", label: "Model evaluation", icon: "▥" },
   { section: "AI RESEARCH LAB", label: "Model comparison", icon: "⇄" },
   { section: "AI RESEARCH LAB", label: "Explainability", icon: "✳" },
+  { section: "AI RESEARCH LAB", label: "Dataset Research Audit", icon: "⌗" },
   { section: "AI RESEARCH LAB", label: "Research reports", icon: "▧" },
   { section: "ADMINISTRATION", label: "Audit trail", icon: "≋" },
   { section: "ADMINISTRATION", label: "Notifications", icon: "♧" },
@@ -204,6 +205,7 @@ function App() {
   const [apiStatus, setApiStatus] = useState("checking");
   const [overview, setOverview] = useState(null);
   const [datasets, setDatasets] = useState([]);
+  const [researchDatasetId, setResearchDatasetId] = useState("");
   const [runs, setRuns] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [investigations, setInvestigations] = useState([]);
@@ -227,6 +229,11 @@ function App() {
       } else if (active === "Datasets") {
         const data = await apiRequest("/datasets/");
         setDatasets(data.results || data);
+      } else if (active === "Dataset Research Audit") {
+        const data = await apiRequest("/datasets/");
+        const records = data.results || data;
+        setDatasets(records);
+        setResearchDatasetId((current) => current || records[0]?.id || "");
       } else if (active === "Detection runs") {
         const data = await apiRequest("/runs/");
         setRuns(data.results || data);
@@ -529,6 +536,11 @@ function App() {
             ]} rows={auditEvents} emptyTitle="Audit trail is empty" emptyDetail="Dataset, alert and investigation changes will be recorded here." />
           </section>}
 
+          {active === "Dataset Research Audit" && <DatasetResearchAuditPage
+            datasets={datasets}
+            selectedId={researchDatasetId}
+            onSelect={setResearchDatasetId}
+          />}
           {active === "Explainability" && <ExplainabilityPage runs={runs} alerts={alerts} />}
           {active === "Model evaluation" && <ModelEvaluationPage runs={runs} />}
           {active === "Threat analytics" && <ThreatAnalyticsPage runs={runs} alerts={alerts} investigations={investigations} />}
@@ -544,6 +556,72 @@ function App() {
   );
 }
 
+
+
+function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
+  const dataset = datasets.find((item) => item.id === selectedId) || datasets[0];
+  const audit = dataset?.validation_report?.research_audit;
+  const findings = audit?.findings || [];
+  const numeric = audit?.numeric_missing_and_infinite || [];
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Dataset research audit</h3><p>Evidence-based checks on the stored CSV. This audit does not approve a dataset, remove features or train a model.</p></div></div>
+    {!datasets.length ? <EmptyState title="No datasets available" detail="Upload a labelled CSV in the Datasets workspace before running a research audit." /> : <>
+      <div className="workflow-form compact-form">
+        <label className="wide-field">Select dataset
+          <select value={dataset?.id || ""} onChange={(event) => onSelect(event.target.value)}>
+            {datasets.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.status}</option>)}
+          </select>
+        </label>
+      </div>
+      {!audit ? <EmptyState title="Research audit is queued" detail="The scheduled private-data worker will inspect this validated CSV. Refresh this page after the worker completes; no findings are assumed in advance." /> : <>
+        <div className="health-grid">
+          <article className="health-card"><small>Rows examined</small><strong>{Number(audit.rows_examined || 0).toLocaleString()}</strong><p>Actual CSV rows processed by the audit.</p></article>
+          <article className="health-card"><small>Exact duplicate rows</small><strong>{Number(audit.exact_duplicate_rows_after_first_occurrence || 0).toLocaleString()}</strong><p>Repeated full rows after the first occurrence.</p></article>
+          <article className="health-card"><small>Numeric columns reviewed</small><strong>{numeric.length}</strong><p>Columns assessed for missing and infinite values.</p></article>
+          <article className="health-card"><small>Review state</small><strong>Human review required</strong><p>Audit completion is not research approval.</p></article>
+        </div>
+        <div className="section-title-row"><div><h3>Feature and data findings</h3><p>Each item is a review prompt supported by the stored CSV inspection.</p></div></div>
+        <DataTable columns={[
+          { key: "column", label: "Column" },
+          { key: "finding", label: "Observed evidence" },
+          { key: "severity", label: "Review level" },
+          { key: "recommendation", label: "Next step" },
+        ]} rows={findings.map((item, index) => ({ ...item, id: String(index), severity: item.severity || "review" }))} emptyTitle="No flagged patterns were found by these checks" emptyDetail="This is not proof that the dataset is leakage-free. Review provenance, capture design and split strategy separately."} />
+        {audit.duplicate_feature_comparison && <div className="analytics-card">
+          <h3>Fwd Header Length comparison</h3>
+          <div className="status-list">
+            <div><span>Rows compared</span><b>{Number(audit.duplicate_feature_comparison.compared_rows).toLocaleString()}</b></div>
+            <div><span>Equal values</span><b>{Number(audit.duplicate_feature_comparison.equal_rows).toLocaleString()}</b></div>
+            <div><span>Exact match across all rows</span><b>{audit.duplicate_feature_comparison.exact_match ? "Yes" : "No"}</b></div>
+          </div>
+        </div>}
+        {audit.destination_port_analysis && <div className="analytics-card">
+          <h3>Destination Port distribution</h3>
+          <p className="upload-hint">{audit.destination_port_analysis.interpretation}</p>
+          <DataTable columns={[
+            { key: "port", label: "Port" }, { key: "rows", label: "Rows" },
+            { key: "labels", label: "Label counts", render: (item) => Object.entries(item.label_counts || {}).map(([label, count]) => label + ": " + count.toLocaleString()).join(" · ") },
+          ]} rows={(audit.destination_port_analysis.most_frequent_ports_by_label || []).map((item, index) => ({ ...item, id: String(index) }))} emptyTitle="No destination-port values" />
+        </div>}
+        <div className="section-title-row"><div><h3>Numeric missing and infinite values</h3><p>Counts are from the CSV rows examined; target labels are not treated as features.</p></div></div>
+        <DataTable columns={[
+          { key: "column", label: "Numeric column" },
+          { key: "missing_values", label: "Missing values" },
+          { key: "infinite_values", label: "Infinite values" },
+        ]} rows={numeric.map((item, index) => ({ ...item, id: String(index) }))} emptyTitle="No numeric columns identified" />
+        <div className="analytics-card">
+          <h3>Audit limitations and approval gate</h3>
+          <ul>{(audit.limitations || []).map((item, index) => <li key={index}>{item}</li>)}</ul>
+          <div className="status-list">
+            <div><span>Audit completed</span><b>{audit.completed_at ? new Date(audit.completed_at).toLocaleString() : "Recorded"}</b></div>
+            <div><span>Dataset approval</span><b>{dataset.status === "approved" ? "Previously approved" : "Not approved"}</b></div>
+            <div><span>Feature exclusions applied</span><b>No automatic exclusions</b></div>
+          </div>
+        </div>
+      </>}
+    </>}
+  </section>;
+}
 
 function ExplainabilityPage({ runs, alerts }) {
   const completed = runs.find((run) => run.status === "completed" && run.summary?.shap_global_top_features);
