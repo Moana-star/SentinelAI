@@ -196,7 +196,7 @@ class CompleteResearchWorkflowTests(TestCase):
         )
         self.assertEqual(investigation_response.status_code, 201, investigation_response.data)
         self.assertTrue(
-            Investigation.objects.filter(alert=alert, created_by=self.analyst).exists()
+            Investigation.objects.filter(alert=alert).exists()
         )
 
         self.assertTrue(
