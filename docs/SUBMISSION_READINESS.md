@@ -82,7 +82,7 @@ A small synthetic demonstration CSV is available in the repository for a softwar
 - Test macro-F1 was 0.86926.
 - At the validation-selected alert threshold, 1,655 of 37,000 benign records were false alerts (4.473% FPR). The 1% validation cap did not transfer to the external test partition.
 
-Both benchmark workflows are exploratory CI experiments, not independent replication, not production workspace dataset registrations and not proof of live-network effectiveness. Further duplicate/conflicting-label, feature semantics, capture/session/time leakage and controlled repeated-run reviews remain necessary.
+Both benchmark workflows are exploratory CI experiments, not independent replication, not production workspace dataset registrations and not proof of live-network effectiveness. A manual repeated-seed workflow has been added at `.github/workflows/sentinelai-repeated-benchmarks.yml` to run seeds 42, 43 and 44 separately on both benchmark datasets. It has not yet been dispatched, so repeated-run stability is not established. Duplicate/conflicting-label, feature semantics, capture/session/time leakage and controlled repeated-run reviews remain necessary.
 
 ## 7. Security and operational review
 
