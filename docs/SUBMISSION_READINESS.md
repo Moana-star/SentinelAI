@@ -12,8 +12,8 @@
 - Production URL: https://sentinelai-ruddy-pi.vercel.app
 - Vercel reports a READY Production deployment for application commit `f505b1c`.
 - The later commits in this verification window add CI/operations tooling and documentation; they do not intentionally change the application UI or API.
-- SSO protection is enabled for default Vercel deployment domains except custom domains. An evaluator using a default `.vercel.app` hostname may be asked to authenticate with Vercel. Do not assume the application is publicly accessible to an unaffiliated evaluator.
-- No custom domain is currently attached. Do not remove SSO protection without an explicit access-policy decision.
+- On 8 December 2026, Vercel SSO protection was changed to apply to preview deployments only. The production `.vercel.app` URL is configured for public evaluator access; preview deployments remain protected.
+- No custom domain is attached. The application must enforce its own authentication and role permissions; do not rely on Vercel SSO as application authorization.
 
 ## 2. Verified infrastructure and recovery
 
@@ -25,7 +25,7 @@
 | Isolated PostgreSQL restore | Run `48058430047`; checksum, GPG decryption, archive validation, restore, 15 public tables and 23 migration rows | Passed |
 | Scheduled worker | Run `47831554129`; configuration and worker commands executed, but no pending dataset or queued run existed | Infrastructure only |
 | Private Vercel Blob | Private store active and connected; last observed object count 0 | Configured, no existing object to recover |
-| Private Blob recovery canary | Manual workflow and script added; requires GitHub secrets | Awaiting manual execution |
+| Private Blob recovery canary | Run `48063471546`; both upload/encrypt and restore/verify jobs succeeded; both canary objects deleted | Passed synthetic object recovery |
 
 The successful PostgreSQL restore was performed into an isolated verification branch. It did not overwrite production. It does not include Vercel Blob objects and therefore does not establish full disaster recovery.
 
@@ -35,13 +35,13 @@ The repository now contains:
 - `.github/workflows/sentinelai-blob-recovery-verify.yml`
 - `scripts/verify_private_blob_recovery.py`
 
-The manual workflow uses a disposable synthetic CSV, writes it to the private Blob store, verifies authenticated read-back, creates an AES-256 encrypted backup, transfers the encrypted artifact between two GitHub Actions jobs, restores to a second private object path, verifies size and SHA-256, then deletes both canary objects.
+The workflow ran successfully on 8 December 2026 (run `48063471546`). It used a disposable synthetic CSV, wrote it to the private Blob store, verified authenticated read-back, created an AES-256 encrypted backup, transferred the encrypted artifact between two GitHub Actions jobs, restored to a second private object path, verified size and SHA-256, then deleted both canary objects. This proves the canary recovery path only.
 
 Required GitHub environment secrets in `SENTINELAI_DATABASE_URL`:
 - `BLOB_READ_WRITE_TOKEN`
 - `BACKUP_ENCRYPTION_PASSPHRASE`
 
-This is a recovery canary, not a backup of every dataset or model artifact. It must pass before the canary test itself can be called verified. The last observed Blob inventory contained zero objects, so no pre-existing user dataset object was available to restore.
+This is a recovery canary, not a backup of every dataset or model artifact. The canary test passed. The last observed Blob inventory contained zero objects, so no pre-existing user dataset object was available to restore.
 
 ## 4. Application workflow still requiring production evidence
 
@@ -102,6 +102,6 @@ The frontend dependency audit workflow has been tightened to use read-only repos
 
 **Status: not yet final-submission ready.**
 
-The latest application commit is deployed to a READY Vercel Production deployment. Encrypted PostgreSQL backup and isolated restore have passed. The remaining blockers are the unexecuted Blob recovery canary, real authenticated end-to-end application testing, production email configuration and verification, evaluator access through the current SSO policy, independent security review, and further ML validation.
+The latest application commit is deployed to a READY Vercel Production deployment. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, completion and review of repeated-seed ML experiments, independent security review, and a final access check from an unaffiliated browser.
 
 The most valuable next proof is a complete synthetic software smoke test through the actual production UI, followed by the same lifecycle with a properly licensed and approved research dataset. Synthetic results must remain separate from scientific findings.
