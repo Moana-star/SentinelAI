@@ -1,6 +1,4 @@
 import { handleUpload } from "@vercel/blob/client";
-import { randomUUID } from "node:crypto";
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -55,13 +53,18 @@ export default async function handler(req, res) {
     const result = await handleUpload({
       body,
       request: req,
-      onBeforeGenerateToken: async (pathname) => ({
-        pathname: `sentinelai/pending/${session.user_id}/${randomUUID()}.csv`,
-        addRandomSuffix: true,
-        allowedContentTypes: ["text/csv", "application/vnd.ms-excel", "application/octet-stream"],
-        maximumSizeInBytes: 2 * 1024 * 1024 * 1024,
-        tokenPayload: JSON.stringify({ userId: session.user_id }),
-      }),
+      onBeforeGenerateToken: async (pathname) => {
+        const expectedPrefix = `sentinelai/pending/${session.user_id}/`;
+        if (!pathname.startsWith(expectedPrefix) || !pathname.toLowerCase().endsWith(".csv")) {
+          throw new Error("The upload path is not authorised for this account.");
+        }
+        return {
+          addRandomSuffix: false,
+          allowedContentTypes: ["text/csv", "application/vnd.ms-excel", "application/octet-stream"],
+          maximumSizeInBytes: 2 * 1024 * 1024 * 1024,
+          tokenPayload: JSON.stringify({ userId: session.user_id }),
+        };
+      },
       onUploadCompleted: async () => {
         // The authenticated Django finalize endpoint performs ownership and
         // private-object existence checks before creating the dataset record.
