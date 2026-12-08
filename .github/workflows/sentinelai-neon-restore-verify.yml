@@ -1,0 +1,126 @@
+name: SentinelAI encrypted backup restore verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: "GitHub Actions run ID that produced the encrypted backup artifact"
+        required: true
+        type: string
+      confirm_restore:
+        description: "Type RESTORE-TO-ISOLATED-BRANCH to authorize the test restore"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: sentinelai-restore-verification
+  cancel-in-progress: false
+
+jobs:
+  restore-verify:
+    name: Restore encrypted backup to isolated Neon branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: SENTINELAI_DATABASE_URL
+    steps:
+      - name: Validate explicit confirmation and target configuration
+        id: config
+        shell: bash
+        env:
+          RESTORE_DATABASE_URL: ${{ secrets.SENTINELAI_RESTORE_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          CONFIRM: ${{ inputs.confirm_restore }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRM" == "RESTORE-TO-ISOLATED-BRANCH" ]] || { echo "::error::Explicit restore confirmation did not match."; exit 1; }
+          [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Backup run ID must be numeric."; exit 1; }
+          [[ -n "$RESTORE_DATABASE_URL" ]] || { echo "::error::Missing SENTINELAI_RESTORE_DATABASE_URL in GitHub environment SENTINELAI_DATABASE_URL."; exit 1; }
+          [[ -n "$BACKUP_PASSPHRASE" ]] || { echo "::error::Missing BACKUP_ENCRYPTION_PASSPHRASE in GitHub environment SENTINELAI_DATABASE_URL."; exit 1; }
+          target_host="${RESTORE_DATABASE_URL#*@}"
+          target_host="${target_host%%/*}"
+          target_host="${target_host%%:*}"
+          case "$target_host" in
+            ep-plain-star-bj6l5rob.c-3.eu-west-2.aws.neon.tech|ep-plain-star-bj6l5rob-pooler.c-3.eu-west-2.aws.neon.tech) ;;
+            *) echo "::error::Restore target is not the approved isolated verification endpoint. No restore was attempted."; exit 1 ;;
+          esac
+          echo "configuration=valid" >> "$GITHUB_OUTPUT"
+          echo "Restore target endpoint allowlist passed."
+
+      - name: Download encrypted backup artifact from selected run
+        uses: actions/download-artifact@v4
+        with:
+          name: sentinelai-neon-backup-${{ inputs.backup_run_id }}
+          path: backup-artifact
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.backup_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify checksum and decrypt backup
+        shell: bash
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          cd backup-artifact
+          test -s sentinelai-production.dump.gpg
+          test -s sentinelai-backup-manifest.txt
+          expected="$(sed -n 's/^encrypted_sha256=//p' sentinelai-backup-manifest.txt)"
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Backup manifest checksum is missing or malformed."; exit 1; }
+          actual="$(sha256sum sentinelai-production.dump.gpg | cut -d ' ' -f 1)"
+          [[ "$actual" == "$expected" ]] || { echo "::error::Encrypted backup checksum mismatch."; exit 1; }
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --output sentinelai-production.dump --decrypt sentinelai-production.dump.gpg
+          test -s sentinelai-production.dump
+          pg_restore --list sentinelai-production.dump > archive-list.txt
+          grep -q 'TABLE DATA' archive-list.txt
+          echo "Encrypted artifact checksum verified; PostgreSQL archive is readable."
+
+      - name: Restore into isolated verification branch
+        shell: bash
+        env:
+          RESTORE_DATABASE_URL: ${{ secrets.SENTINELAI_RESTORE_DATABASE_URL }}
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: "15"
+        run: |
+          set -euo pipefail
+          # This target is an isolated Neon branch. --clean replaces objects from
+          # the archive on that branch only; the endpoint allowlist above blocks production.
+          pg_restore --clean --if-exists --exit-on-error --no-owner --no-acl --dbname="$RESTORE_DATABASE_URL" backup-artifact/sentinelai-production.dump
+          echo "PostgreSQL restore command completed."
+
+      - name: Verify restored schema and Django migration history
+        shell: bash
+        env:
+          RESTORE_DATABASE_URL: ${{ secrets.SENTINELAI_RESTORE_DATABASE_URL }}
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: "15"
+        run: |
+          set -euo pipefail
+          table_count="$(psql "$RESTORE_DATABASE_URL" -X -A -t -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';" | tr -d '[:space:]')"
+          migration_count="$(psql "$RESTORE_DATABASE_URL" -X -A -t -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.django_migrations;" | tr -d '[:space:]')"
+          [[ "$table_count" =~ ^[0-9]+$ ]] && (( table_count > 0 )) || { echo "::error::No restored public tables were detected."; exit 1; }
+          [[ "$migration_count" =~ ^[0-9]+$ ]] && (( migration_count > 0 )) || { echo "::error::Django migration history is missing."; exit 1; }
+          {
+            echo "## SentinelAI restore verification"
+            echo ""
+            echo "- Backup artifact run: ${{ inputs.backup_run_id }}"
+            echo "- Target: isolated Neon verification branch (production untouched)"
+            echo "- Public base tables restored: $table_count"
+            echo "- Django migration records restored: $migration_count"
+            echo "- PostgreSQL archive checksum: verified"
+            echo "- Restore result: **PASS**"
+            echo ""
+            echo "This verifies the logical PostgreSQL restore only. It does not verify Vercel Blob object recovery, application sign-in, or end-to-end dataset processing."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Restore verification passed: $table_count public tables; $migration_count migration records."
+
+      - name: Remove decrypted archive from runner workspace
+        if: always()
+        shell: bash
+        run: |
+          rm -f backup-artifact/sentinelai-production.dump
+          rm -f backup-artifact/archive-list.txt
