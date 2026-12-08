@@ -133,7 +133,7 @@ No open-source license has been selected yet. Until one is added, normal copyrig
 
 The application has a READY Vercel Production deployment, and the encrypted PostgreSQL backup has passed an isolated restore test. Private Vercel Blob storage is configured, but its last observed inventory was empty; a manual encrypted Blob recovery canary workflow is now available and must pass before object recovery is considered verified. Production SMTP credentials are not yet configured, and a complete authenticated production dataset-to-alert workflow still requires a controlled smoke test.
 
-Vercel SSO protection is enabled for default deployment domains except custom domains. Confirm evaluator access before sharing the default `.vercel.app` address.
+Vercel SSO protection is now limited to preview deployments; the production `.vercel.app` address is configured for public evaluator access. Application accounts and server-side role permissions still control access to research records.
 
 See:
 - [System architecture](docs/ARCHITECTURE.md)
