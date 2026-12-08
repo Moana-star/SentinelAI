@@ -31,6 +31,17 @@ jobs:
         run: python -m pip install -r backend/requirements.txt
       - name: Install ML runtime used by the background worker
         run: python -m pip install -e "ml[test]"
+      - name: Validate private Blob recovery script and SDK contract
+        run: |
+          python -m py_compile scripts/verify_private_blob_recovery.py
+          python - <<'PY'
+          from vercel.blob import sync as blob
+          required = ("put_blob", "get_blob", "head_blob", "delete_blob")
+          missing = [name for name in required if not callable(getattr(blob, name, None))]
+          if missing:
+              raise SystemExit("Private Blob SDK is missing required methods: " + ", ".join(missing))
+          print("Private Blob SDK recovery methods are available.")
+          PY
       - name: Run Django system checks
         working-directory: backend
         run: python manage.py check
