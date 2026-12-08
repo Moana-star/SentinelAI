@@ -141,6 +141,7 @@ See:
 - [Test plan and verification record](docs/TEST_PLAN.md)
 - [Submission readiness](docs/SUBMISSION_READINESS.md)
 - [Competition demonstration and judge Q&A](docs/DEMO_SCRIPT.md)
+- [Competition submission brief](docs/COMPETITION_SUBMISSION.md)
 - [Database backup and restore](docs/BACKUP_AND_RESTORE.md)
 
 **Research boundary:** SentinelAI analyses labelled network-flow datasets and supports human analyst review. It is not a live network sensor or an automated blocking system. Synthetic demonstration data is for software testing only and must not be presented as benchmark evidence.
