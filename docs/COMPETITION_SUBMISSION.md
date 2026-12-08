@@ -47,7 +47,7 @@ SentinelAI provides a research workflow that:
 The project has run controlled offline experiments on public benchmark data.
 
 - **CICIDS2017 Friday DDoS subset:** repeated seeds 42, 43 and 44 completed. Final held-out macro-F1 values were approximately 0.999880, 0.999880 and 0.999970. Benign false alerts were 3, 2 and 0 respectively on the corresponding held-out benign records. This is one DDoS scenario and one splitting protocol; the unusually high scores require independent capture/session/host/time leakage review.
-- **UNSW-NB15:** the prior official-test experiment achieved macro-F1 0.86926 and produced 1,655 false alerts among 37,000 benign test records (4.473% FPR) at the validation-selected threshold. The validation false-positive cap did not transfer to the official test set. A controlled repeated-seed run is in progress and must be reviewed before submission.
+- **UNSW-NB15:** the prior official-test experiment achieved macro-F1 0.86926 and produced 1,655 false alerts among 37,000 benign test records (4.473% FPR) at the validation-selected threshold. The validation false-positive cap did not transfer to the official test set. The repeated-seed evidence is documented in `research/results/REPEATED-SEED-BENCHMARKS-20261208.md` and remains subject to the limitations above.
 
 These results are research measurements on offline datasets. They are not evidence of live-network effectiveness, a guarantee of detection, or proof that all observations are independent.
 
