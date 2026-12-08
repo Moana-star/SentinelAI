@@ -51,11 +51,17 @@ The repository records two exploratory benchmark workflows:
 
 Both runs used documented pinned source revisions and checksums, but remain exploratory and have not been independently audited or replicated. The metrics must not be described as live-network effectiveness or guaranteed detection. See the per-run records under `research/results/`.
 
-A manual repeated-seed benchmark workflow, `.github/workflows/sentinelai-repeated-benchmarks.yml`, has also been added. It runs seeds 42, 43 and 44 independently for the CICIDS2017 Friday DDoS subset and UNSW-NB15 official test partition, preserving separate run artifacts and excluding raw CSVs from artifacts. It is not yet executed; do not report repeatability until all six experiments complete and their outputs are reviewed.\n\n
+The repeated-seed benchmark workflow `.github/workflows/sentinelai-repeated-benchmarks.yml` completed both datasets with seeds 42, 43 and 44. Each seed wrote a separate output directory; raw dataset CSVs were excluded from the artifacts. Full per-seed metrics and interpretation are recorded in `research/results/REPEATED-SEED-BENCHMARKS-20261208.md`.
+
+
 
 ### Controlled CICIDS2017 repeated-seed run — 8 December 2026
 
 Workflow run `48063479464` completed the CICIDS2017 Friday DDoS subset for seeds 42, 43 and 44. All three runs and artifact upload passed. Final held-out macro-F1 values were 0.999880, 0.999880 and 0.999970. At the validation-selected binary alert thresholds, benign false alerts were 1/14,757, 3/14,734 and 9/14,627 (aggregate 13/44,118; 0.0295% FPR). The raw multiclass confusion-matrix false alerts were 3, 2 and 0 respectively. Mean macro-F1 was 0.999910. These very high results remain restricted to one subset and one splitting protocol; they do not establish independent capture/session/time generalisation. The result artifact is `sentinelai-cicids2017-repeated-seeds-48063479464` (ID `16170125084`).
+
+### Controlled UNSW-NB15 repeated-seed run — 8 December 2026
+
+Workflow run `48063479464` completed all three seeds and uploaded its artifact. Held-out macro-F1 values were 0.869262, 0.869797 and 0.880051 (mean 0.873037). At the validation-selected binary alert thresholds, benign false-positive rates were 4.4730%, 3.3243% and 4.2135%; the mean was 4.0036%. The selected model varied between XGBoost and Random Forest. The 1% validation target did not transfer to the official test partition. The raw multiclass classifier false-positive rates before the selected binary alert threshold were higher (25.97%, 26.00% and 23.39%).
 
 ## 5. Manual production tests still required
 
@@ -79,7 +85,14 @@ Workflow run `48063479464` completed the CICIDS2017 Friday DDoS subset for seeds
 - Investigate the UNSW external-test false-positive rate before making any false-alert-reduction claim.
 - Measure median and 95th-percentile inference latency, throughput, peak memory and artifact size on documented hardware, with repeated trials.
 
-## 7. Latest CI verification — 8 December 2026\n\nThe main CI run #365 passed for commit `c3573209b78dece2ce666fe659208bcf4d9b7aa7`: Django system checks, production security checks, migration drift, backend tests, ML tests, React production build, backend and ML dependency audits, and Bandit high-severity/high-confidence scanning. The dependency audit initially identified pytest 8.4.2 (`PYSEC-2026-1845`); backend requirements, ML test extras and ML requirements were upgraded to pytest 9.0.3 or later. The patched dependency audit and Bandit scan passed. The follow-up CI run #348 passed for commit `40b6af6a1d1943e60851f98e4ce9c1c610dba3ff`, including compilation of the private Blob recovery script and checks that the installed Python SDK exposes `put_blob`, `get_blob`, `head_blob` and `delete_blob`. The most recent main-branch CI run #354 also passed all three jobs (Django/security/migrations/backend tests, ML tests and React production build) for commit `4bb278a7cf5775e371d200c878e2016d221e3d84`: https://github.com/Moana-star/SentinelAI/actions/runs/48062221975.\n\nThe tightened frontend dependency audit run #14 passed: `npm ci` from the committed lockfile, `npm audit` reported 0 vulnerabilities, Vercel Blob `handleUpload` export check passed, and the production frontend build passed. Run: https://github.com/Moana-star/SentinelAI/actions/runs/48060949337\n\n## 8. Evidence links
+## 7. Latest CI verification — 8 December 2026
+
+The main CI run #365 passed for commit `c3573209b78dece2ce666fe659208bcf4d9b7aa7`: Django system checks, production security checks, migration drift, backend tests, ML tests, React production build, backend and ML dependency audits, and Bandit high-severity/high-confidence scanning. The dependency audit initially identified pytest 8.4.2 (`PYSEC-2026-1845`); backend requirements, ML test extras and ML requirements were upgraded to pytest 9.0.3 or later. The patched dependency audit and Bandit scan passed. The follow-up CI run #348 passed for commit `40b6af6a1d1943e60851f98e4ce9c1c610dba3ff`, including compilation of the private Blob recovery script and checks that the installed Python SDK exposes `put_blob`, `get_blob`, `head_blob` and `delete_blob`. The most recent main-branch CI run #354 also passed all three jobs (Django/security/migrations/backend tests, ML tests and React production build) for commit `4bb278a7cf5775e371d200c878e2016d221e3d84`: https://github.com/Moana-star/SentinelAI/actions/runs/48062221975.
+
+The tightened frontend dependency audit run #14 passed: `npm ci` from the committed lockfile, `npm audit` reported 0 vulnerabilities, Vercel Blob `handleUpload` export check passed, and the production frontend build passed. Run: https://github.com/Moana-star/SentinelAI/actions/runs/48060949337
+
+## 8. Evidence links
+- Repeated-seed metrics and artifacts: https://github.com/Moana-star/SentinelAI/actions/runs/48063479464
 - Private Blob canary recovery passed: https://github.com/Moana-star/SentinelAI/actions/runs/48063471546
 - Controlled repeated-seed benchmark run: https://github.com/Moana-star/SentinelAI/actions/runs/48063479464
 - Latest complete backend/ML/frontend/security CI: https://github.com/Moana-star/SentinelAI/actions/runs/48063859545
@@ -91,4 +104,6 @@ Workflow run `48063479464` completed the CICIDS2017 Friday DDoS subset for seeds
 - Repository: https://github.com/Moana-star/SentinelAI
 
 
-The repository includes a manual workflow at `.github/workflows/sentinelai-repeated-benchmarks.yml`. It completed both CICIDS2017 Friday DDoS and UNSW-NB15 official-test experiments with fixed seeds 42, 43 and 44. Each seed wrote to a separate output directory; raw dataset CSVs were not included in uploaded artifacts. See `research/results/REPEATED-SEED-BENCHMARKS-20261208.md` and workflow run `48063479464`.\n\nCICIDS2017 mean held-out macro-F1 was 0.999910; thresholded benign FPR across seeds was 0.0068%, 0.0204% and 0.0615%. UNSW-NB15 mean held-out macro-F1 was 0.873037; thresholded benign FPR was 4.4730%, 3.3243% and 4.2135%. The selected UNSW model varied between XGBoost and Random Forest. Treat seeds as repeated runs on the same source datasets, not independent external datasets or independent replications. The very high CICIDS2017 result still requires stronger capture/session/time leakage review; UNSW false-positive rates remain materially above the 1% validation target.
+The repository includes a manual workflow at `.github/workflows/sentinelai-repeated-benchmarks.yml`. It completed both CICIDS2017 Friday DDoS and UNSW-NB15 official-test experiments with fixed seeds 42, 43 and 44. Each seed wrote to a separate output directory; raw dataset CSVs were not included in uploaded artifacts. See `research/results/REPEATED-SEED-BENCHMARKS-20261208.md` and workflow run `48063479464`.
+
+CICIDS2017 mean held-out macro-F1 was 0.999910; thresholded benign FPR across seeds was 0.0068%, 0.0204% and 0.0615%. UNSW-NB15 mean held-out macro-F1 was 0.873037; thresholded benign FPR was 4.4730%, 3.3243% and 4.2135%. The selected UNSW model varied between XGBoost and Random Forest. Treat seeds as repeated runs on the same source datasets, not independent external datasets or independent replications. The very high CICIDS2017 result still requires stronger capture/session/time leakage review; UNSW false-positive rates remain materially above the 1% validation target.
