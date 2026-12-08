@@ -2,106 +2,89 @@
 
 ## 1. Architectural overview
 
-The application separates the web interface, API, persisted application records, and machine-learning research pipeline.
+SentinelAI separates the analyst-facing interface, Django API, persisted workspace records, private object storage and asynchronous machine-learning research worker.
 
 ```text
-┌──────────────────────────┐
-│ React analyst dashboard  │
-│ JavaScript + Recharts    │
-└────────────┬─────────────┘
-             │ HTTPS / JSON
-┌────────────▼─────────────┐
-│ Django REST Framework    │
-│ Authentication / API     │
-└──────┬─────────────┬─────┘
-       │             │
-┌──────▼──────┐ ┌────▼─────────────────┐
-│ PostgreSQL  │ │ Application services │
-│ users,      │ │ uploads, detection,  │
-│ alerts,     │ │ investigations,      │
-│ audit data  │ │ evaluation reports   │
-└─────────────┘ └──────────┬───────────┘
-                           │
-                  ┌────────▼─────────┐
-                  │ ML inference     │
-                  │ versioned model  │
-                  │ preprocessing    │
-                  │ SHAP explanation │
-                  └──────────────────┘
-
-Separate research workflow:
-dataset → validation/preparation → training → evaluation
-       → approved model artifact + metadata → inference service
+React dashboard
+      │ HTTPS / JSON + CSRF-protected session
+      ▼
+Django REST API ──────────────── Neon PostgreSQL
+      │                         users, datasets, runs,
+      │                         alerts, investigations,
+      │                         audit events
+      │
+      ├── authenticated upload/finalize/download
+      │
+      ▼
+Private Vercel Blob
+      │
+      ▼
+Bounded GitHub Actions worker (15-minute schedule)
+      │
+      ├── validate pending CSV
+      └── process approved research run
+              │
+              ├── model evaluation
+              ├── metrics and held-out predictions
+              ├── bounded SHAP explanations
+              └── private model artifact
 ```
 
 ## 2. Frontend
 
-React provides the analyst-facing interface:
-- overview dashboard;
-- dataset upload and validation;
-- detection results;
-- alert details and investigation;
-- model explanation;
-- evaluation reports;
-- audit history.
+React provides the analyst-facing interface for overview, dataset upload/review, detection runs, alert triage, explanations, investigations, evaluation reports and audit history. The frontend communicates with Django through JSON API endpoints and must not contain database credentials, Blob write tokens or model secrets.
 
-The frontend communicates with Django through versioned JSON API endpoints. It must not contain model secrets or database credentials.
-
-## 3. Backend
+## 3. Backend and access control
 
 Django REST Framework handles:
 - CSRF-protected session authentication and server-side group-based role permissions;
-- private CSV upload, streaming structural inspection, checksum and dataset metadata;
-- persisted detection-run queue records; a separate Django management-command worker exists, but automatic production queue execution is not yet connected to a verified scheduler/job runner;
-- alert and investigation records with analyst status updates;
-- model metadata and evaluation reports;
-- append-only application audit events exposed through a read-only API.
+- public registration with the least-privileged Research Evaluator role;
+- private CSV upload, checksum, validation and dataset metadata;
+- research approval/rejection gates;
+- queued detection runs, alerts and investigations;
+- model metadata, evaluation reports and append-only audit events.
 
-Proposed Django application boundaries:
-- accounts
-- datasets
-- detection
-- alerts
-- investigations
-- explainability
-- evaluation
-- audit
+Dataset, run, alert and investigation queries are owner-scoped for ordinary research users. Administrators have separately authorised review access. Research Evaluators have read-only workspace access.
 
-The final app layout may be adjusted as implementation requirements become clearer.
+## 4. Asynchronous worker
 
-## 4. Machine-learning boundary
+Training and large evaluation jobs do not run inside ordinary HTTP requests. The Django API persists pending uploads and queued runs. A bounded GitHub Actions workflow, `.github/workflows/sentinelai-worker.yml`, runs every 15 minutes and can validate at most one pending dataset and process at most one approved run per invocation.
 
-Training and large evaluation jobs run as explicit research or management commands, not inside ordinary web requests. The Django API persists queued work; the `process_detection_runs` management command claims and processes approved runs outside HTTP requests. A bounded GitHub Actions runner (`.github/workflows/sentinelai-worker.yml`) is scheduled every 15 minutes to validate at most one pending dataset and process at most one approved run per invocation. It requires the production Neon URL, Django secret and Vercel Blob token in the GitHub environment named `SENTINELAI_DATABASE_URL`. Until those secrets are configured and a manual production run succeeds, the runner is present but not operationally verified. GitHub Actions provides scheduled job execution; Vercel continues to host the frontend and Django API. No Railway service is used.
+The worker requires the protected GitHub environment `SENTINELAI_DATABASE_URL` to contain `SENTINELAI_DATABASE_URL`, `DJANGO_SECRET_KEY` and `BLOB_READ_WRITE_TOKEN`. It is scheduled job execution, not a persistent daemon. A successful no-work run proves that the commands can connect and execute; it does not prove that a real dataset has completed processing.
 
-The GitHub Actions benchmark workflows acquire pinned CICIDS2017 and UNSW-NB15 source files, inspect them, run controlled experiments, and store provenance/model artifacts as temporary workflow artifacts. Those workflows are research CI jobs; they are not the production workspace's queued detection worker.
+The CICIDS2017 and UNSW-NB15 acquisition/benchmark workflows are separate research CI jobs. They do not automatically create approved production workspace datasets.
 
-SHAP explanations are generated only for supported model and input combinations and are bounded to avoid unbounded request-time work.
+## 5. Data storage and recovery
 
-## 5. Data storage
+Neon PostgreSQL stores user accounts, dataset metadata, detection runs, alerts, investigations, model metadata and audit records. Private Vercel Blob stores uploaded source CSVs and model artifacts. The Django storage adapter deliberately does not expose public object URLs; application views must authorise access before serving files.
 
-Neon PostgreSQL stores users, dataset metadata, detection runs, alerts, investigations, model versions and audit records. Production dataset uploads and model artifacts use private Vercel Blob storage; the browser must never receive a public object URL or an unrestricted storage token. The upload/finalize/download and worker-access round trips still require end-to-end production verification, including owner isolation, retention and recovery.
+The encrypted PostgreSQL backup has passed a restore test into an isolated Neon branch. PostgreSQL dumps do not include Blob objects.
 
-Do not store raw network data longer than required by the documented research and operational purpose.
+A disposable private-Blob recovery verification workflow has been added. It writes a synthetic canary object, reads it back, encrypts a backup with AES-256, transfers the encrypted artifact between GitHub Actions jobs, restores it to a separate private object path, verifies the SHA-256 checksum and deletes the canary objects. This workflow is not yet verified until a manual run passes. It is not a substitute for an inventory-backed backup of all production datasets and model artifacts. The last observed Blob inventory was empty.
 
-## 6. Security controls
+## 6. Machine-learning boundary
 
-- Use Django password hashing and secure authentication practices.
-- Enforce role permissions on the server, not only in the UI.
-- Validate file size, extension, content, and schema.
-- Never execute uploaded files.
-- Keep secrets in environment variables.
-- Restrict CORS and allowed hosts for deployment.
-- Apply rate limits and safe error handling.
-- Record security-relevant actions in an audit trail.
-- Use HTTPS in deployment and restrict database access.
-- Back up required application data securely.
+The research pipeline validates labelled CSV data, applies documented feature decisions, trains candidate models, evaluates held-out records and stores metrics and explanations. The supported worker model version is explicitly versioned. SHAP output is bounded to avoid unbounded request-time work.
 
-## 7. Reliability and performance
+Benchmark experiments are exploratory. CICIDS2017 Friday DDoS and UNSW-NB15 results are recorded separately; neither proves generalisation to current live networks. The UNSW-NB15 external-test false-positive rate exceeded the validation-selected cap, and the CICIDS2017 result is limited to one DDoS scenario. Capture-, session-, host- and time-level independence still requires further review.
 
-The API should process bounded batches and avoid loading arbitrarily large files into memory. Model inference and explanation timings should be measured separately. Long-running uploads or evaluation tasks may be moved to a background worker after the MVP demonstrates a need.
+## 7. Security and reliability
+
+- Enforce permissions in Django, not only in the UI.
+- Validate file size, type, CSV structure and provenance; never execute uploaded files.
+- Keep secrets in encrypted environment/secret stores.
+- Restrict CORS, hosts and CSRF trusted origins.
+- Use HTTPS, secure cookies and safe error responses.
+- Avoid public Blob URLs and enforce owner checks on file access.
+- Use bounded worker batches, checksums and audit records.
+- Maintain separate encrypted database and object-storage recovery procedures.
+
+See [Security and privacy](SECURITY_AND_PRIVACY.md), [Backup and restore](BACKUP_AND_RESTORE.md) and [Submission readiness](SUBMISSION_READINESS.md).
 
 ## 8. Deployment
 
-The current project is linked to Vercel. React is built as the frontend and Django is exposed through Vercel Python serverless functions; Neon PostgreSQL is the relational database and Vercel Blob is the private file store. The latest research-platform code is merged to `main` and has a READY Vercel preview build. The public production alias still serves the earlier deployment because the Vercel Hobby deployment quota was reached; a proper production deployment must be completed after the quota reset or plan limit is resolved.
+The project is linked to Vercel and uses Vercel Python serverless functions for Django, Vercel static hosting for React, Neon PostgreSQL and private Vercel Blob. Railway is not part of the current deployment.
 
-Vercel Functions do not provide a persistent process for `process_detection_runs --watch` or `validate_pending_datasets`. The bounded GitHub Actions runner is the current Vercel-compatible companion job runner; it still needs the required GitHub environment secrets and a successful production execution. GitHub Actions run history provides execution logs, while a live application heartbeat and automatic stale-run recovery still require verification. Do not run a worker inside an HTTP function or web-process startup hook. Railway is not part of this project.
+As of 8 December 2026, Vercel reports a READY Production deployment for commit `f505b1c5ddf949819e4340fed580407311b2c75e` (the encrypted database restore workflow correction). The later repository commit that adds the private-Blob recovery canary is operations/test code and does not change the application interface. Confirm the Vercel production deployment after each subsequent application-code change.
+
+Vercel SSO protection is enabled on default deployment domains except custom domains. Confirm access requirements before sharing the default production URL with external evaluators.
