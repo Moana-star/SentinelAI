@@ -128,3 +128,18 @@ Large datasets, credentials, local virtual environments, and generated model bin
 ## License
 
 No open-source license has been selected yet. Until one is added, normal copyright restrictions apply.
+
+## Production verification status — 8 December 2026
+
+The application has a READY Vercel Production deployment, and the encrypted PostgreSQL backup has passed an isolated restore test. Private Vercel Blob storage is configured, but its last observed inventory was empty; a manual encrypted Blob recovery canary workflow is now available and must pass before object recovery is considered verified. Production SMTP credentials are not yet configured, and a complete authenticated production dataset-to-alert workflow still requires a controlled smoke test.
+
+Vercel SSO protection is enabled for default deployment domains except custom domains. Confirm evaluator access before sharing the default `.vercel.app` address.
+
+See:
+- [System architecture](docs/ARCHITECTURE.md)
+- [Security and privacy](docs/SECURITY_AND_PRIVACY.md)
+- [Test plan and verification record](docs/TEST_PLAN.md)
+- [Submission readiness](docs/SUBMISSION_READINESS.md)
+- [Database backup and restore](docs/BACKUP_AND_RESTORE.md)
+
+**Research boundary:** SentinelAI analyses labelled network-flow datasets and supports human analyst review. It is not a live network sensor or an automated blocking system. Synthetic demonstration data is for software testing only and must not be presented as benchmark evidence.
