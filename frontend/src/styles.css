@@ -213,3 +213,8 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 
 .admin-link{display:inline-block;margin-top:13px;color:#aebcff;font-size:10px;font-weight:600;text-decoration:none}
 .admin-link:hover{color:#fff;text-decoration:underline}
+
+/* Dataset research audit */
+.analytics-card ul{margin:10px 0 0;padding-left:18px;color:#91a1ba;font-size:10px;line-height:1.8}
+.analytics-card li{padding:2px 0}
+.analytics-card .status-list{margin-top:10px}
