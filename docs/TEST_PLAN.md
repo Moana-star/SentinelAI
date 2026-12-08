@@ -1,97 +1,82 @@
-# SentinelAI Test Plan
+# SentinelAI Test Plan and Verification Record
 
-## Backend tests
+## 1. Automated software tests
 
-- Health endpoint returns a stable JSON response.
-- Authentication and role permissions are enforced for protected endpoints.
-- Invalid, oversized, malformed, and unsupported uploads are rejected safely.
-- Dataset schema validation reports actionable errors.
-- Detection jobs retain model and dataset version metadata.
-- Alert status changes and investigation notes are permission-checked and audited.
-- API errors do not expose stack traces or secrets.
+The main CI workflow checks:
+- Django system checks, production security checks and migration drift;
+- Django API, authentication, upload, permission, worker and workflow tests;
+- React production build;
+- ML dataset validation, splitting, leakage-audit and explainability tests.
 
-## Frontend tests
+The frontend dependency workflow uses the committed lockfile with `npm ci`, runs `npm audit`, verifies the Vercel Blob upload SDK entry point and builds the frontend. It has been tightened to read-only repository permissions; it no longer generates and pushes a lockfile from an audit job.
 
-- Dashboard loads without fabricated operational metrics.
-- API unavailable state is visible and understandable.
-- Navigation and responsive layouts work on mobile and desktop.
-- Upload validation errors are readable.
-- Alert and explanation views distinguish model output from analyst conclusions.
+## 2. Existing automated test coverage
 
-## ML pipeline tests
+Repository tests include:
+- registration creates only the Research Evaluator role;
+- registered account sign-in;
+- duplicate email rejection;
+- password-reset request, single-use reset token and generic response for unknown email;
+- owner-scoped datasets, runs and alerts;
+- evaluator read-only access;
+- administrator-only dataset approval;
+- cross-owner investigation rejection;
+- CSV parsing, malformed row and duplicate-header checks;
+- private Blob streaming validation worker behaviour;
+- detection worker, metrics and explainability behaviour using test fixtures.
 
-- Preprocessing handles missing, malformed, and unexpected values deterministically.
-- Train/validation/test splits do not overlap unexpectedly.
-- Learned preprocessing is fitted on training data only.
-- Resampling is applied only to training data.
-- Threshold selection does not inspect the final test set.
-- Metrics are computed correctly on known toy examples.
-- Model save/load produces consistent predictions.
-- Explanations correspond to the same model version and feature ordering as predictions.
+These are automated test results, not proof that a production email provider, production browser session or real uploaded dataset has been exercised.
 
-## Performance tests
+## 3. Infrastructure verification — 8 December 2026
 
-Measure inference latency, throughput, and memory on documented hardware. Separate model inference time from data loading, preprocessing, and explanation time. Use representative batch sizes and repeat measurements.
+| Area | Evidence | Status |
+|---|---|---|
+| Vercel production | Deployment for commit `f505b1c5ddf949819e4340fed580407311b2c75e` reports READY | Verified |
+| Neon connection and migrations | Production connection and migrations previously checked | Verified previously |
+| Encrypted PostgreSQL backup | GitHub Actions run `47831758332`; AES-256 encrypted artifact and SHA-256 manifest uploaded | Passed |
+| Isolated PostgreSQL restore | GitHub Actions run `48058430047`; checksum, decrypt, archive inspection, restore, 15 public tables and 23 migrations | Passed |
+| Scheduled worker infrastructure | Run `47831554129`; secret/command checks succeeded; no pending datasets or queued runs | Infrastructure only |
+| Private Blob store | Private, active, connected to SentinelAI; last observed object count 0 | Configured; no real object recovery |
+| Blob canary recovery workflow | Added as `.github/workflows/sentinelai-blob-recovery-verify.yml` | Awaiting manual run |
+| Production password-reset email | Gmail sender, username and App Password environment values were blank at last inspection | Not configured |
+| Authenticated production lifecycle | No production dataset/run/alert lifecycle verified end to end | Pending |
+| Independent penetration test | Not performed | Pending |
 
-## Research validity
+## 4. Machine-learning research evidence
 
-- Report class-wise results and confusion matrices.
-- Include false-positive rate and false alerts per 10,000 benign records.
-- Document dataset provenance, sampling, label mapping, and split design.
-- Keep independent-dataset evaluation separate from model selection.
-- Record failed runs and deviations from the planned protocol.
+The repository records two exploratory benchmark workflows:
 
-## Verified main-branch CI — 4 December 2026
+- CICIDS2017 Friday-afternoon DDoS subset: 225,745 records; one false alert among 14,757 benign records at the validation-selected threshold. This is one scenario and does not establish capture/session/time independence or broad generalisation.
+- UNSW-NB15 official test partition: 82,332 records; 1,655 false alerts among 37,000 benign records (4.473% FPR) at the validation-selected threshold. The validation false-positive cap did not transfer to the external test set.
 
-Main CI run #275 passed:
+Both runs used documented pinned source revisions and checksums, but remain exploratory and have not been independently audited or replicated. The metrics must not be described as live-network effectiveness or guaranteed detection. See the per-run records under `research/results/`.
 
-| Suite/check | Result |
-|---|---:|
-| Django backend tests | Passed |
-| ML data validation tests | Passed |
-| React production build | Passed |
-| Django system checks | Passed |
-| Django production security checks | Passed |
-| Migration drift check | Passed |
+## 5. Manual production tests still required
 
-Run: https://github.com/Moana-star/SentinelAI/actions/runs/47345133301
+1. Manually dispatch the private Blob recovery workflow and verify both jobs pass. It tests a disposable synthetic canary, not existing user files.
+2. Sign in as an authorised analyst and upload the included synthetic demonstration CSV. Verify private upload, authenticated finalize, validation report, checksum and download. Mark the dataset synthetic and do not report its model metrics as research results.
+3. Verify a second user cannot list, download, update or investigate another user's records.
+4. Have an authorised administrator review the synthetic dataset and approve it only after feature/leakage notes are recorded.
+5. Queue one synthetic demonstration run and verify worker completion, stored model artifact, metrics, SHAP output, alerts, analyst review and audit history.
+6. Configure production SMTP in Vercel, redeploy, request a password reset for a controlled test account, receive the email, complete reset and verify the token cannot be reused.
+7. Confirm external evaluator access. Vercel SSO protection is enabled for default deployment domains except custom domains.
+8. Complete an independent security review covering CSRF, CORS, rate limits, IDOR, role escalation, XSS, upload validation, private-file access, error handling and sensitive-data exposure.
+9. Test responsive behaviour on representative mobile and desktop browsers.
+10. Decide the repository licence and document dataset attribution and institutional/ethics requirements.
 
-## Verified frontend dependency security checks
+## 6. Research validity and performance checks
 
-Audit workflow run #13 passed all steps:
+- Review duplicates and conflicting-label feature groups.
+- Investigate identifiers, timestamps, capture/session/host overlap and target proxies.
+- Repeat experiments with controlled seeds and record deviations.
+- Preserve the official UNSW-NB15 test partition; do not tune thresholds on it.
+- Investigate the UNSW external-test false-positive rate before making any false-alert-reduction claim.
+- Measure median and 95th-percentile inference latency, throughput, peak memory and artifact size on documented hardware, with repeated trials.
 
-- Generated the frontend lockfile.
-- Installed dependencies with `npm ci`.
-- `npm audit` reported 0 vulnerabilities.
-- Verified the `@vercel/blob/client` `handleUpload` export.
-- Built the frontend successfully.
-- Committed `frontend/package-lock.json` to `main`.
+## 7. Evidence links
 
-Run: https://github.com/Moana-star/SentinelAI/actions/runs/47345133310  
-Security remediation: https://github.com/Moana-star/SentinelAI/pull/4
-
-## Live production smoke checks
-
-Public production URL: https://sentinelai-ruddy-pi.vercel.app
-
-- Public login page loads without Vercel SSO or an application error.
-- `GET /api/health/` returns `status=ok` and `database=connected`.
-- `GET /api/auth/csrf/` returns a CSRF token.
-- `GET /api/auth/session/` returns `authenticated=false` when signed out.
-- Unauthenticated `GET /api/overview/`, `/api/datasets/`, and `/api/alerts/` return HTTP 403.
-- `GET /api/dataset-upload/` returns HTTP 405, confirming the route is present and POST-only.
-
-These checks establish public page availability, API routing, database connectivity, CSRF setup, and anonymous access control. They do not establish a successful authenticated session or a complete analyst workflow.
-
-## Still pending
-
-- Add the three administrator secrets to GitHub environment `SENTINELAI_DATABASE_URL` and run the guarded administrator bootstrap workflow.
-- Sign in and test the authenticated dashboard, role permissions, dataset upload/finalization, research approval, detection queue, worker processing, private download, alert review, investigations, and audit history.
-- Obtain and admit real CICIDS2017 and UNSW-NB15 labelled CSV data.
-- Review feature semantics, label mapping, duplicates, capture/session overlap, timestamps and possible target proxies. The current runner's group/timestamp options are diagnostics only; they do not create group-aware or time-aware splits.
-- Run reproducible real-dataset experiments and report confusion matrices, class-wise metrics, FPR, macro-F1, and independently evaluated results.
-- Measure latency, throughput, peak memory, and artifact size on documented hardware.
-
-Neon currently contains zero users, role groups, datasets, detection runs, alerts, investigations, and audit events. No real benchmark data has been registered. Synthetic CI fixtures are software tests only and must not be presented as research findings.
-
-See `docs/SUBMISSION_READINESS.md` and `docs/RESEARCH_PROTOCOL.md` for the submission boundary and research method.
+- Encrypted PostgreSQL backup: https://github.com/Moana-star/SentinelAI/actions/runs/47831758332
+- Successful isolated database restore: https://github.com/Moana-star/SentinelAI/actions/runs/48058430047
+- Scheduled worker infrastructure check: https://github.com/Moana-star/SentinelAI/actions/runs/47831554129
+- Current Vercel production URL: https://sentinelai-ruddy-pi.vercel.app
+- Repository: https://github.com/Moana-star/SentinelAI
