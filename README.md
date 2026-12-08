@@ -131,9 +131,9 @@ No open-source license has been selected yet. Until one is added, normal copyrig
 
 ## Production verification status — 8 December 2026
 
-The application has a READY Vercel Production deployment, and the encrypted PostgreSQL backup has passed an isolated restore test. Private Vercel Blob storage is configured, but its last observed inventory was empty; a manual encrypted Blob recovery canary workflow is now available and must pass before object recovery is considered verified. Production SMTP credentials are not yet configured, and a complete authenticated production dataset-to-alert workflow still requires a controlled smoke test.
+The application has a READY Vercel Production deployment, and the encrypted PostgreSQL backup has passed an isolated restore test. The private Vercel Blob recovery canary also passed: encrypted synthetic object backup, separate-path restore, SHA-256 verification and cleanup. The last observed Blob inventory was empty, so this does not prove recovery of existing user files. Backend and ML dependency audits plus high-severity Bandit scanning pass in CI. Production SMTP credentials are not yet configured, and a complete authenticated production dataset-to-alert workflow still requires a controlled smoke test.
 
-Vercel SSO protection is now limited to preview deployments; the production `.vercel.app` address is configured for public evaluator access. Application accounts and server-side role permissions still control access to research records.
+Vercel SSO protection is now limited to preview deployments; the production `.vercel.app` address is configured for public evaluator access. Application accounts and server-side role permissions still control access to research records. Production HTTPS redirection and one-year HSTS are configured.
 
 See:
 - [System architecture](docs/ARCHITECTURE.md)
