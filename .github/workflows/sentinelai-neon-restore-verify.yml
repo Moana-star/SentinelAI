@@ -42,7 +42,7 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
-          [[ "$CONFIRM" == "RESTORE-TO-ISOLATED-BRANCH" ]] || { echo "::error::Explicit restore confirmation did not match."; exit 1; }
+          [[ "$RESTORE_CONFIRMATION" == "RESTORE-TO-ISOLATED-BRANCH" ]] || { echo "::error::Explicit restore confirmation did not match."; exit 1; }
           [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Backup run ID must be numeric."; exit 1; }
           [[ -n "$RESTORE_DATABASE_URL" ]] || { echo "::error::Missing SENTINELAI_RESTORE_DATABASE_URL in GitHub environment SENTINELAI_DATABASE_URL."; exit 1; }
           [[ -n "$BACKUP_PASSPHRASE" ]] || { echo "::error::Missing BACKUP_ENCRYPTION_PASSPHRASE in GitHub environment SENTINELAI_DATABASE_URL."; exit 1; }
@@ -71,7 +71,7 @@ jobs:
           name: sentinelai-neon-backup-${{ env.BACKUP_RUN_ID }}
           path: backup-artifact
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.backup_run_id }}
+          run-id: ${{ env.BACKUP_RUN_ID }}
           github-token: ${{ github.token }}
 
       - name: Verify checksum and decrypt backup
