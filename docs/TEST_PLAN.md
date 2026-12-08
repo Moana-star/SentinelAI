@@ -51,7 +51,7 @@ The repository records two exploratory benchmark workflows:
 
 Both runs used documented pinned source revisions and checksums, but remain exploratory and have not been independently audited or replicated. The metrics must not be described as live-network effectiveness or guaranteed detection. See the per-run records under `research/results/`.
 
-## 5. Manual production tests still required
+A manual repeated-seed benchmark workflow, `.github/workflows/sentinelai-repeated-benchmarks.yml`, has also been added. It runs seeds 42, 43 and 44 independently for the CICIDS2017 Friday DDoS subset and UNSW-NB15 official test partition, preserving separate run artifacts and excluding raw CSVs from artifacts. It is not yet executed; do not report repeatability until all six experiments complete and their outputs are reviewed.\n\n## 5. Manual production tests still required
 
 1. Manually dispatch the private Blob recovery workflow and verify both jobs pass. It tests a disposable synthetic canary, not existing user files.
 2. Sign in as an authorised analyst and upload the included synthetic demonstration CSV. Verify private upload, authenticated finalize, validation report, checksum and download. Mark the dataset synthetic and do not report its model metrics as research results.
@@ -73,7 +73,7 @@ Both runs used documented pinned source revisions and checksums, but remain expl
 - Investigate the UNSW external-test false-positive rate before making any false-alert-reduction claim.
 - Measure median and 95th-percentile inference latency, throughput, peak memory and artifact size on documented hardware, with repeated trials.
 
-## 7. Latest CI verification — 8 December 2026\n\nThe main CI run #347 passed for commit `732814efa56b4ad0745396a8149840706642ba10`: Django system checks, production security checks, migration drift, backend tests, ML tests and React production build. The CI workflow now also compiles the private Blob recovery script and checks that the installed Python SDK exposes `put_blob`, `get_blob`, `head_blob` and `delete_blob`; that additional guard was added after run #347 and is awaiting its own CI result.\n\nThe tightened frontend dependency audit run #14 passed: `npm ci` from the committed lockfile, `npm audit` reported 0 vulnerabilities, Vercel Blob `handleUpload` export check passed, and the production frontend build passed. Run: https://github.com/Moana-star/SentinelAI/actions/runs/48060949337\n\n## 8. Evidence links
+## 7. Latest CI verification — 8 December 2026\n\nThe main CI run #347 passed for commit `732814efa56b4ad0745396a8149840706642ba10`: Django system checks, production security checks, migration drift, backend tests, ML tests and React production build. The follow-up CI run #348 passed for commit `40b6af6a1d1943e60851f98e4ce9c1c610dba3ff`, including compilation of the private Blob recovery script and checks that the installed Python SDK exposes `put_blob`, `get_blob`, `head_blob` and `delete_blob`.\n\nThe tightened frontend dependency audit run #14 passed: `npm ci` from the committed lockfile, `npm audit` reported 0 vulnerabilities, Vercel Blob `handleUpload` export check passed, and the production frontend build passed. Run: https://github.com/Moana-star/SentinelAI/actions/runs/48060949337\n\n## 8. Evidence links
 
 - Encrypted PostgreSQL backup: https://github.com/Moana-star/SentinelAI/actions/runs/47831758332
 - Successful isolated database restore: https://github.com/Moana-star/SentinelAI/actions/runs/48058430047
