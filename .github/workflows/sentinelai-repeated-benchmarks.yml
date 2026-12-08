@@ -1,0 +1,98 @@
+name: SentinelAI repeated-seed benchmark validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinelai-repeated-benchmarks
+  cancel-in-progress: false
+
+jobs:
+  cicids2017:
+    name: CICIDS2017 Friday DDoS — controlled seeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out reviewed main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ml/requirements.txt
+
+      - name: Install reproducible ML runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "ml[explain,boosting]"
+
+      - name: Acquire checksum-pinned CICIDS2017 subset
+        run: python ml/scripts/acquire_cicids2017.py --output-dir research/datasets/acquired
+
+      - name: Repeat reviewed experiment with fixed seeds 42, 43 and 44
+        shell: bash
+        run: |
+          set -euo pipefail
+          DOWNLOAD_DATE="$(date -u +%F)"
+          for seed in 42 43 44; do
+            python ml/scripts/run_experiment.py               research/datasets/acquired/Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv               --target Label               --benign-label BENIGN               --decisions research/experiment_logs/cicids2017-ddos-feature-decisions.json               --dataset-name CICIDS2017-Friday-DDoS               --dataset-version "c01dsnap/CIC-IDS2017@ab9327e"               --source-url "https://www.unb.ca/cic/datasets/ids-2017.html"               --licence "UNB CICIDS2017 research dataset; cite the dataset and associated research paper and follow the publisher's current terms."               --download-date "$DOWNLOAD_DATE"               --seed "$seed"               --output-dir "research/artifacts/cicids-seed-$seed"               --explain               --max-explanation-rows 25
+          done
+
+      - name: Upload CICIDS repeated-run evidence (no raw CSV)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinelai-cicids2017-repeated-seeds-${{ github.run_id }}
+          path: research/artifacts/cicids-seed-*/
+          if-no-files-found: error
+          retention-days: 30
+
+  unsw_nb15:
+    name: UNSW-NB15 — controlled seeds and official external holdout
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out reviewed main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ml/requirements.txt
+
+      - name: Install reproducible ML runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "ml[explain,boosting]"
+
+      - name: Acquire checksum-pinned UNSW-NB15 partitions
+        run: python ml/scripts/acquire_unsw_nb15.py --output-dir research/datasets/unsw_nb15
+
+      - name: Repeat experiment with fixed seeds 42, 43 and 44
+        shell: bash
+        run: |
+          set -euo pipefail
+          DOWNLOAD_DATE="$(date -u +%F)"
+          for seed in 42 43 44; do
+            python ml/scripts/run_experiment.py               research/datasets/unsw_nb15/UNSW_NB15_training-set.csv               --target label               --benign-label 0               --decisions research/experiment_logs/unsw-nb15-feature-decisions.json               --dataset-name UNSW-NB15               --dataset-version "official train/test partitions; mirror pinned to 6f5f54594dfc80c84264aec4c7cc3d9b162f1e2f"               --source-url "https://research.unsw.edu.au/projects/unsw-nb15-dataset"               --licence "Free academic research use; cite UNSW-NB15. Commercial use requires agreement by the authors."               --download-date "$DOWNLOAD_DATE"               --external-test-file research/datasets/unsw_nb15/UNSW_NB15_testing-set.csv               --seed "$seed"               --output-dir "research/artifacts/unsw-seed-$seed"               --explain               --max-explanation-rows 25
+          done
+
+      - name: Upload UNSW repeated-run evidence (no raw CSV)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinelai-unsw-nb15-repeated-seeds-${{ github.run_id }}
+          path: research/artifacts/unsw-seed-*/
+          if-no-files-found: error
+          retention-days: 30
