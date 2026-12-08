@@ -296,7 +296,12 @@ function App() {
     try {
       if (!datasetFile) throw new Error("Choose a labelled CSV file before uploading.");
       if (!datasetFile.name.toLowerCase().endsWith(".csv")) throw new Error("Only .csv files are accepted.");
-      const uploaded = await upload(datasetFile.name, datasetFile, {
+      const session = await apiRequest("/auth/session/");
+      if (!session.authenticated || !session.user_id) {
+        throw new Error("Your SentinelAI session could not be verified. Sign in again before uploading.");
+      }
+      const pathname = `sentinelai/pending/${session.user_id}/${window.crypto.randomUUID()}-${datasetFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const uploaded = await upload(pathname, datasetFile, {
         access: "private",
         handleUploadUrl: "/api/dataset-upload",
         multipart: true,
