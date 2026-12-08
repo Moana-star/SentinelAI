@@ -42,3 +42,12 @@ class ResearchAuditTests(SimpleTestCase):
         report = self.audit("Duration,Label\n1,BENIGN\n2,DoS\n")
         self.assertTrue(report["human_review_required"])
         self.assertTrue(any("does not prove absence" in item for item in report["limitations"]))
+
+    def test_matches_literal_duplicate_source_headers(self):
+        report = self.audit(
+            "Fwd Header Length,Fwd Header Length,Label\n"
+            "10,10,BENIGN\n"
+            "20,20,DoS\n"
+        )
+        self.assertTrue(report["duplicate_feature_comparison"]["exact_match"])
+        self.assertEqual(report["duplicate_feature_comparison"]["compared_rows"], 2)
