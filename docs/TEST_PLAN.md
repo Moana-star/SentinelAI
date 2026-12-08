@@ -55,7 +55,7 @@ A manual repeated-seed benchmark workflow, `.github/workflows/sentinelai-repeate
 
 ### Controlled CICIDS2017 repeated-seed run — 8 December 2026
 
-Workflow run `48063479464` completed the CICIDS2017 Friday DDoS subset for seeds 42, 43 and 44. All three runs and artifact upload passed. Final held-out macro-F1 values were 0.999880, 0.999880 and 0.999970; false alerts on benign held-out records were 3/14,757, 2/14,734 and 0/14,627 respectively. Mean macro-F1 was 0.999910. These very high results remain restricted to one subset and one splitting protocol; they do not establish independent capture/session/time generalisation. The result artifact is `sentinelai-cicids2017-repeated-seeds-48063479464` (ID `16170125084`).
+Workflow run `48063479464` completed the CICIDS2017 Friday DDoS subset for seeds 42, 43 and 44. All three runs and artifact upload passed. Final held-out macro-F1 values were 0.999880, 0.999880 and 0.999970. At the validation-selected binary alert thresholds, benign false alerts were 1/14,757, 3/14,734 and 9/14,627 (aggregate 13/44,118; 0.0295% FPR). The raw multiclass confusion-matrix false alerts were 3, 2 and 0 respectively. Mean macro-F1 was 0.999910. These very high results remain restricted to one subset and one splitting protocol; they do not establish independent capture/session/time generalisation. The result artifact is `sentinelai-cicids2017-repeated-seeds-48063479464` (ID `16170125084`).
 
 ## 5. Manual production tests still required
 
@@ -89,3 +89,6 @@ Workflow run `48063479464` completed the CICIDS2017 Friday DDoS subset for seeds
 - Scheduled worker infrastructure check: https://github.com/Moana-star/SentinelAI/actions/runs/47831554129
 - Current Vercel production URL: https://sentinelai-ruddy-pi.vercel.app
 - Repository: https://github.com/Moana-star/SentinelAI
+
+
+The repository includes a manual workflow at `.github/workflows/sentinelai-repeated-benchmarks.yml`. It completed both CICIDS2017 Friday DDoS and UNSW-NB15 official-test experiments with fixed seeds 42, 43 and 44. Each seed wrote to a separate output directory; raw dataset CSVs were not included in uploaded artifacts. See `research/results/REPEATED-SEED-BENCHMARKS-20261208.md` and workflow run `48063479464`.\n\nCICIDS2017 mean held-out macro-F1 was 0.999910; thresholded benign FPR across seeds was 0.0068%, 0.0204% and 0.0615%. UNSW-NB15 mean held-out macro-F1 was 0.873037; thresholded benign FPR was 4.4730%, 3.3243% and 4.2135%. The selected UNSW model varied between XGBoost and Random Forest. Treat seeds as repeated runs on the same source datasets, not independent external datasets or independent replications. The very high CICIDS2017 result still requires stronger capture/session/time leakage review; UNSW false-positive rates remain materially above the 1% validation target.
