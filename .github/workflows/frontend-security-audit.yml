@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: sentinelai-frontend-security-audit
@@ -32,22 +32,25 @@ jobs:
     steps:
       - name: Check out candidate
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
-      - name: Generate a reproducible lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
-      - name: Install exactly from the lockfile
+      - name: Install exactly from the committed lockfile
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run npm security audit
-        id: audit
         run: |
-          npm audit --json > npm-audit.json || audit_status=$?
+          set +e
+          npm audit --json > npm-audit.json
+          audit_status=$?
+          set -e
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
@@ -71,6 +74,9 @@ jobs:
             process.exitCode = 1;
           }
           NODE
+          if (( audit_status != 0 )); then
+            echo "npm audit reported advisories; inspect the severity summary above."
+          fi
 
       - name: Verify Vercel Blob upload SDK entry point
         run: |
@@ -85,27 +91,11 @@ jobs:
       - name: Verify frontend production build
         run: npm run build
 
-      - name: Commit generated lockfile on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "The audited lockfile is already current."
-          else
-            git commit -m "Add audited frontend package lockfile"
-            git push origin HEAD:main
-          fi
-
-      - name: Upload dependency audit and lockfile
+      - name: Upload dependency audit evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sentinelai-dependency-audit-and-lockfile
-          path: |
-            frontend/npm-audit.json
-            frontend/package-lock.json
-          if-no-files-found: error
+          name: sentinelai-dependency-audit
+          path: frontend/npm-audit.json
+          if-no-files-found: warn
           retention-days: 14
