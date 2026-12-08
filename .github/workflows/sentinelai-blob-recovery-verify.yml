@@ -1,6 +1,11 @@
 name: SentinelAI private Blob recovery verification
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/sentinelai-blob-recovery-verify.yml"
+      - "scripts/verify_private_blob_recovery.py"
   workflow_dispatch:
 
 permissions:
