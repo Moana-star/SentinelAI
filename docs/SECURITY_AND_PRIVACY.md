@@ -7,6 +7,7 @@ SentinelAI is an offline, dataset-driven research platform for labelled network-
 ## Implemented controls in the repository
 
 - Production startup requires a non-placeholder `DJANGO_SECRET_KEY` and defaults to `DEBUG=False`.
+- Production HTTPS redirection is enabled. One-year HSTS (`31536000` seconds) and `includeSubDomains` are configured for the production deployment; HSTS preload is not enabled.
 - Configurable host, CORS and CSRF trusted-origin controls; secure session/CSRF cookie settings when debug is disabled.
 - Django CSRF middleware, clickjacking protection, content-type sniffing protection and referrer-policy controls.
 - Anonymous and authenticated API throttling.
@@ -32,6 +33,7 @@ These are implementation controls and repository tests, not a substitute for an 
 - The Vercel Blob store is configured as **private** and connected to the SentinelAI project. Its last observed inventory was zero objects; therefore no production dataset object has yet been recovered.
 - A manual GitHub Actions workflow, `.github/workflows/sentinelai-blob-recovery-verify.yml`, and a disposable synthetic canary script were added to test private upload, authenticated read-back, AES-256 encrypted backup, artifact transfer, restore, checksum verification and cleanup. This workflow must be manually dispatched and pass before Blob recovery can be marked verified. It tests a canary object, not the backup of all user datasets.
 - The current Vercel environment listing showed blank values for `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. SMTP password-reset delivery is not configured or verified.
+- Vercel SSO protection is configured for preview deployments only; production is intended to be publicly reachable for evaluators. Application authentication and server-side role permissions remain mandatory.
 - Vercel SSO protection is enabled for default deployment domains (all except custom domains). Confirm the intended evaluator access path before sharing the default `.vercel.app` URL.
 
 ## Production configuration and verification still required
