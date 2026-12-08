@@ -18,7 +18,7 @@ class ResearchAuditTests(SimpleTestCase):
             "Fwd Header Length,Fwd Header Length.1,Destination Port,Label\n"
             "10,10,80,BENIGN\n"
             "10,10,80,BENIGN\n"
-            "20,21,443,DoS\n"
+            "20,20,443,DoS\n"
         )
         self.assertEqual(report["rows_examined"], 3)
         self.assertEqual(report["exact_duplicate_rows_after_first_occurrence"], 1)
