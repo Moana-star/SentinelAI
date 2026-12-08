@@ -40,7 +40,7 @@ Local development may use SQLite where appropriate; the deployed application is 
 
 ## Benchmark datasets and acquisition
 
-- **Primary benchmark:** CICIDS2017, using the Friday afternoon DDoS labelled-flow CSV (225,745 rows). Checksum-pinned, duplicate-aware exploratory runs have completed. See the [initial CICIDS2017 run record](research/results/CICIDS2017-Friday-DDoS-20261207.md) and the [latest rerun record](research/results/CICIDS2017-Friday-DDoS-20261207-rerun.md).
+- **Primary benchmark:** CICIDS2017, using the Friday afternoon DDoS labelled-flow CSV (225,745 rows). Checksum-pinned, duplicate-aware exploratory runs have completed. See the [initial CICIDS2017 run record](research/results/CICIDS2017-Friday-DDoS-20261207.md), the [latest rerun record](research/results/CICIDS2017-Friday-DDoS-20261207-rerun.md), and the [controlled repeated-seed results](research/results/REPEATED-SEED-BENCHMARKS-20261208.md).
 - **Independent benchmark:** UNSW-NB15, using the supplied training and official testing partitions. The completed exploratory run preserves the official test partition, removes exact feature overlaps from the training side, performs group-aware train/validation splitting, and evaluates the official external test partition. See the [UNSW-NB15 run record](research/results/UNSW-NB15-20261207.md).
 
 See [CICIDS2017 benchmark acquisition](docs/BENCHMARK_ACQUISITION.md). Both acquisition workflows pin source revisions and verify SHA-256 values. Raw benchmark files are not committed to Git; the UNSW workflow also excludes raw source CSVs from uploaded artifacts.
