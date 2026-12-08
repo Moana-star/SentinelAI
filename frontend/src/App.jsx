@@ -586,7 +586,7 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
           { key: "finding", label: "Observed evidence" },
           { key: "severity", label: "Review level" },
           { key: "recommendation", label: "Next step" },
-        ]} rows={findings.map((item, index) => ({ ...item, id: String(index), severity: item.severity || "review" }))} emptyTitle="No flagged patterns were found by these checks" emptyDetail="This is not proof that the dataset is leakage-free. Review provenance, capture design and split strategy separately."} />
+        ]} rows={findings.map((item, index) => ({ ...item, id: String(index), severity: item.severity || "review" }))} emptyTitle="No flagged patterns were found by these checks" emptyDetail="This is not proof that the dataset is leakage-free. Review provenance, capture design and split strategy separately." />
         {audit.duplicate_feature_comparison && <div className="analytics-card">
           <h3>Fwd Header Length comparison</h3>
           <div className="status-list">
