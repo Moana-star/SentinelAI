@@ -23,7 +23,7 @@ class ResearchAuditTests(SimpleTestCase):
         self.assertEqual(report["rows_examined"], 3)
         self.assertEqual(report["exact_duplicate_rows_after_first_occurrence"], 1)
         self.assertTrue(report["duplicate_feature_comparison"]["exact_match"])
-        self.assertEqual(report["duplicate_feature_comparison"]["equal_rows"], 2)
+        self.assertEqual(report["duplicate_feature_comparison"]["equal_rows"], 3)
         self.assertEqual(report["destination_port_analysis"]["distinct_nonempty_ports"], 2)
         self.assertTrue(report["human_review_required"])
 
