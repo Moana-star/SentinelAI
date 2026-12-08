@@ -212,3 +212,35 @@ class CompleteResearchWorkflowTests(TestCase):
                 action=AuditEvent.Action.STATUS_CHANGE,
             ).exists()
         )
+
+    @patch("api.views.blob_storage.head_blob")
+    def test_finalize_private_upload_accepts_long_account_scoped_blob_path(self, head_blob):
+        from types import SimpleNamespace
+
+        head_blob.return_value = SimpleNamespace(size=1024)
+        pathname = (
+            f"sentinelai/pending/{self.analyst.pk}/"
+            + ("long-private-upload-path-" * 5)
+            + "dataset.csv"
+        )
+        self.assertGreater(len(pathname), 100)
+
+        response = self.client.post(
+            "/api/datasets/finalize-client-upload/",
+            {
+                "pathname": pathname,
+                "file_name": "cicids2017-ddos.csv",
+                "name": "CICIDS2017 long-path regression test",
+                "source": "CICIDS2017",
+                "target_column": "Label",
+                "notes": "Automated regression test for account-scoped private Blob paths.",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        dataset = DatasetRecord.objects.get(pk=response.data["id"])
+        self.assertEqual(dataset.source_file.name, pathname)
+        self.assertEqual(dataset.created_by_id, self.analyst.pk)
+        self.assertEqual(dataset.status, DatasetRecord.Status.PENDING)
+
