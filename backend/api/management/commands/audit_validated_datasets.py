@@ -5,13 +5,27 @@ import tempfile
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
-from api.dataset_validation import DatasetUploadError
 from api.management.commands.validate_pending_datasets import _download_private_blob
 from api.models import AuditEvent, DatasetRecord
 from api.research_audit import audit_research_csv
+
+ 
+def validated_datasets_requiring_audit():
+    """Include datasets with no audit key; SQL NOT on a missing JSON key is NULL."""
+    return (
+        DatasetRecord.objects.filter(
+            status=DatasetRecord.Status.VALIDATED,
+            source_file__startswith="sentinelai/pending/",
+        )
+        .filter(
+            Q(validation_report__research_audit__isnull=True)
+            | ~Q(validation_report__research_audit__state="completed")
+        )
+        .order_by("created_at")
+    )
 
 
 class Command(BaseCommand):
@@ -25,14 +39,9 @@ class Command(BaseCommand):
         maximum = options["max_datasets"]
         if not 1 <= maximum <= 20:
             raise CommandError("--max-datasets must be between 1 and 20.")
-        query = DatasetRecord.objects.filter(
-            status=DatasetRecord.Status.VALIDATED,
-            source_file__startswith="sentinelai/pending/",
-        ).order_by("created_at")
+        query = validated_datasets_requiring_audit()
         if options["dataset_id"]:
             query = query.filter(pk=options["dataset_id"])
-        else:
-            query = query.exclude(validation_report__research_audit__state="completed")
         datasets = list(query[:maximum])
         if not datasets:
             self.stdout.write("No validated datasets require a research audit.")
