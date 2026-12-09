@@ -163,6 +163,7 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
         }
 
     findings = []
+    duplicate_feature_comparison = None
     if duplicate_feature_rows:
         findings.append({
             "severity": "review",
@@ -177,7 +178,7 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
             ),
         })
     if duplicate_pair:
-        findings.append({
+        duplicate_feature_comparison = {
             "severity": "review",
             "column": "Fwd Header Length.1",
             "finding": "Compared against Fwd Header Length across every data row.",
@@ -188,7 +189,8 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
                 "Exclude the suffixed column from the primary experiment if exact_match is true; "
                 "retain the comparison result in the experiment record."
             ),
-        })
+        }
+        findings.append(duplicate_feature_comparison)
     if duplicate_rows:
         findings.append({
             "severity": "review",
@@ -215,13 +217,14 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
         "conflicting_label_duplicate_rows": conflicting_label_duplicate_rows,
         "conflicting_label_duplicate_groups": conflicting_label_duplicate_groups,
         "numeric_missing_and_infinite": numeric_findings,
-        "duplicate_feature_comparison": findings[0] if duplicate_pair else None,
+        "duplicate_feature_comparison": duplicate_feature_comparison,
         "destination_port_analysis": port_summary,
         "findings": findings,
         "limitations": [
             "This audit does not prove absence of temporal, host, capture or scenario leakage.",
             "This CSV does not contain a complete network five-tuple, so cross-split flow overlap is not established here.",
             "Exact duplicate rows are counted across all columns including the target label.",
+            "Feature-vector duplicates compare exact parsed feature strings with the target label excluded; this does not establish temporal or session overlap.",
             "No feature was automatically removed and no research approval or model training was performed.",
             "Dataset provenance and licence still require source-level human verification.",
         ],
