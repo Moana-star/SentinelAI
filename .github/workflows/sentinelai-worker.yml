@@ -1,6 +1,11 @@
 name: SentinelAI scheduled research worker
 
 on:
+  # Run once when the worker's own configuration changes on main.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/sentinelai-worker.yml"
   # Bounded queue processing; this is not a persistent daemon.
   schedule:
     - cron: "*/15 * * * *"
