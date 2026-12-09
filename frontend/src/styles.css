@@ -218,3 +218,43 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .analytics-card ul{margin:10px 0 0;padding-left:18px;color:#91a1ba;font-size:10px;line-height:1.8}
 .analytics-card li{padding:2px 0}
 .analytics-card .status-list{margin-top:10px}
+
+
+/* Research workspace refinements */
+.empty-action{margin-top:12px;border:1px solid #344a6a;border-radius:6px;background:#17263d;color:#c8d4e8;padding:8px 11px;font-size:10px;font-weight:600}
+.empty-action:hover{border-color:#8795e8;color:#fff}
+.overview-quick-actions{display:flex;gap:8px;flex-wrap:wrap;margin:17px 0 5px}
+.workflow-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:14px 0 4px}
+.workflow-steps button{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-height:112px;padding:13px;border:1px solid #263a55;border-radius:8px;background:#0e192a;text-align:left;color:#dce5f3}
+.workflow-steps button:hover{border-color:#7485dc;background:#14233a}
+.workflow-steps button>span{font:500 9px 'DM Mono',monospace;color:#94a2ff}
+.workflow-steps button strong{font:600 10px Manrope,sans-serif}
+.workflow-steps button small{font-size:9px;color:#8496b0}
+.audit-table-controls{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:12px 0}
+.audit-table-controls label{display:grid;gap:6px;min-width:min(100%,280px);color:#93a5be;font:500 9px 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.5px}
+.audit-table-controls input{width:100%;border:1px solid #2a3b55;border-radius:6px;background:#0c1728;color:#e4ebf8;padding:10px 11px;font:11px 'DM Sans',sans-serif}
+.hash-value{max-width:68%;overflow-wrap:anywhere}
+.admin-link{display:inline-block;margin-top:9px;color:#aab7ff;font-size:10px;text-decoration:none}
+.admin-link:hover{text-decoration:underline;color:#e0e5ff}
+.benchmark-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:14px}
+.benchmark-card{border:1px solid #2a3b59;border-radius:9px;background:linear-gradient(155deg,#14233a,#101c2e);padding:16px;min-width:0}
+.benchmark-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.benchmark-card-heading small{display:block;color:#9caaff;font:500 8px 'DM Mono',monospace;letter-spacing:.8px}
+.benchmark-card-heading h3{margin:7px 0 4px;color:#edf2fb;font:600 13px Manrope,sans-serif}
+.benchmark-card-heading p{margin:0;color:#8b9db7;font-size:9px;line-height:1.5}
+.benchmark-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0}
+.benchmark-metrics>div{padding:11px;border:1px solid #293b56;border-radius:7px;background:#0c1728}
+.benchmark-metrics small,.benchmark-metrics span{display:block;color:#8194b1;font-size:8px;line-height:1.5}
+.benchmark-metrics strong{display:block;margin:7px 0 4px;color:#edf2fc;font:600 18px Manrope,sans-serif}
+.benchmark-seeds{border-top:1px solid #2a3b55;padding-top:11px}
+.benchmark-seeds>strong{display:block;margin-bottom:8px;color:#cbd7e9;font-size:9px}
+.benchmark-seeds>div{display:grid;grid-template-columns:.7fr 1.4fr 1.1fr;gap:7px;padding:7px 0;border-top:1px solid #203149;color:#92a4bd;font-size:8px}
+.benchmark-seeds b{color:#d7e1f0;font:500 8px 'DM Mono',monospace}
+.benchmark-caveat{margin:12px 0 0;color:#d4c49c;font-size:9px;line-height:1.6}
+.report-link-list{display:grid;gap:8px}
+.report-link-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #253750;border-radius:7px;background:#0e192a}
+.report-link-item strong{color:#e2eaf7;font:600 10px Manrope,sans-serif}
+.report-link-item p{margin:5px 0 0;color:#8294af;font-size:9px;line-height:1.5}
+@media(max-width:1050px){.workflow-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.workflow-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-table-controls{align-items:stretch;flex-direction:column}.audit-table-controls label{min-width:0}.audit-table-controls .secondary-button{width:100%}.benchmark-grid{grid-template-columns:1fr}.overview-quick-actions{display:grid}.overview-quick-actions button{width:100%}.report-link-item{align-items:flex-start;flex-direction:column}.benchmark-seeds>div{grid-template-columns:.7fr 1.2fr 1fr}}
+@media print{.benchmark-card,.report-link-item,.workflow-steps button{background:#fff!important;border:1px solid #bbb!important}.benchmark-card h3,.benchmark-card strong,.benchmark-card span,.benchmark-card p,.benchmark-card small,.report-link-item strong,.report-link-item p{color:#111!important}}
