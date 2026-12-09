@@ -34,10 +34,22 @@ class ValidatedDatasetAuditSelectionTests(TestCase):
 
         self.assertIn(dataset.pk, selected_ids)
 
-    def test_excludes_dataset_with_completed_research_audit(self):
+    def test_reaudits_completed_older_audit_versions(self):
         dataset = self.create_dataset(
-            "already-audited",
-            {"research_audit": {"state": "completed"}},
+            "older-audit",
+            {"research_audit": {"state": "completed", "audit_version": 1}},
+        )
+
+        selected_ids = set(
+            validated_datasets_requiring_audit().values_list("pk", flat=True)
+        )
+
+        self.assertIn(dataset.pk, selected_ids)
+
+    def test_excludes_dataset_with_completed_current_audit(self):
+        dataset = self.create_dataset(
+            "current-audit",
+            {"research_audit": {"state": "completed", "audit_version": 2}},
         )
 
         selected_ids = set(
