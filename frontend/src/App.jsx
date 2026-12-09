@@ -710,7 +710,7 @@ function ModelEvaluationPage({ runs, onNavigate }) {
     <div className="section-title-row"><div><h3>Confusion matrices</h3><p>Actual rows and predicted columns, using the class order recorded in each run manifest.</p></div></div>
     {completed.map((run) => {
       const metrics = run.summary?.experiment?.experiment?.final_test_results || {};
-      return <div className="analytics-card" key={run.id}><h3>Run {String(run.id).slice(0, 8)} · {metrics.class_labels?.join(" / ") || "Classes"}</h3><pre className="matrix-output">{(metrics.confusion_matrix || []).map((row) => row.join("   ")).join("\\n") || "No confusion matrix recorded"}</pre></div>;
+      return <div className="analytics-card" key={run.id}><h3>Run {String(run.id).slice(0, 8)} · {metrics.class_labels?.join(" / ") || "Classes"}</h3><pre className="matrix-output">{(metrics.confusion_matrix || []).map((row) => row.join("   ")).join("\n") || "No confusion matrix recorded"}</pre></div>;
     })}
     <div className="section-title-row"><div><h3>Repository CI benchmark evidence</h3><p>Completed exploratory runs from fixed-seed GitHub Actions workflows. These are separate from production workspace records.</p></div><span className="section-note">NOT PRODUCTION RUNS</span></div>
     <div className="benchmark-grid">{researchBenchmarks.map((benchmark) => <BenchmarkCard key={benchmark.id} benchmark={benchmark} />)}</div>
@@ -920,7 +920,7 @@ function OverviewPage({ overview, apiStatus, onNavigate }) {
       <button type="button" onClick={() => onNavigate("Threat alerts")}><span>05</span><strong>Review findings</strong><small>{overview?.open_alerts ?? 0} open alerts</small></button>
     </div>
     <div className="lower-grid">
-      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>Queued ML worker</span><b>Separate process</b></div><div><span>SHAP explanations</span><b>Worker-integrated</b></div><div><span>CSV file storage</span><b>Private storage configured</b></div></div></section>
+      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>ML worker availability</span><b>Heartbeat not configured</b></div><div><span>SHAP explanations</span><b>Worker-integrated</b></div><div><span>CSV file storage</span><b>Private storage configured</b></div></div></section>
       <section className="principle-panel"><div className="principle-top"><span className="principle-icon">✳</span><span>OUR PRINCIPLE</span></div><h3>Evidence first.<br />Explanations always.</h3><p>Model predictions are signals for investigation, not proof of malicious activity. Human review remains central to every decision.</p><div className="principle-rule" /><div className="principle-foot"><span>01</span> HUMAN-IN-THE-LOOP BY DESIGN</div></section>
     </div>
   </>;
