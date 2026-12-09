@@ -11,6 +11,7 @@ export const researchBenchmarks = [
     falseAlerts: 13,
     benignRecords: 44118,
     selectedModels: "See per-run JSON artifacts",
+    excludedFeatures: ["Fwd Header Length.1 — exact duplicate of Fwd Header Length", "Destination Port — scenario-sensitive endpoint context"],
     perSeed: [
       { seed: 42, macroF1: 0.999880, fprPercent: 0.0068, falseAlerts: 1, benignRecords: 14757 },
       { seed: 43, macroF1: 0.999880, fprPercent: 0.0204, falseAlerts: 3, benignRecords: 14734 },
@@ -33,6 +34,7 @@ export const researchBenchmarks = [
     falseAlerts: 4444,
     benignRecords: 111000,
     selectedModels: "XGBoost (seeds 42/43); Random Forest (seed 44)",
+    excludedFeatures: ["id — record identifier", "attack_cat — alternate target label; excluded to prevent target leakage"],
     perSeed: [
       { seed: 42, macroF1: 0.869262, fprPercent: 4.4730, falseAlerts: 1655, benignRecords: 37000 },
       { seed: 43, macroF1: 0.869797, fprPercent: 3.3243, falseAlerts: 1230, benignRecords: 37000 },
