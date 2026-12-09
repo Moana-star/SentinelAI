@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import math
 import sqlite3
 import tempfile
@@ -61,7 +62,7 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
                 if len(row) != len(headers):
                     raise ValueError(f"Malformed CSV row encountered at data row {rows + 1}.")
                 rows += 1
-                canonical = "\x1f".join(value.strip() for value in row)
+                canonical = json.dumps(row, ensure_ascii=False, separators=(",", ":"))
                 digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
                 try:
                     db.execute("INSERT INTO seen(digest) VALUES (?)", (digest,))
