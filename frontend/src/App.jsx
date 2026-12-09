@@ -404,6 +404,22 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function retryDatasetInspection(dataset) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const updated = await apiRequest(`/datasets/${dataset.id}/inspect/`, { method: "POST", body: "{}" });
+      setDatasets((current) => current.map((item) => item.id === updated.id ? updated : item));
+      if (updated.validation_report?.validation_state === "failed") {
+        setError(updated.validation_report?.error || updated.validation_report?.message || "CSV inspection did not complete. Check the dataset error details and retry after correcting the issue.");
+      } else if (updated.validation_report?.validation_state === "complete" || updated.validation_report?.validation_state === "completed") {
+        setNotice(`CSV inspection completed: ${Number(updated.row_count || 0).toLocaleString()} rows and ${Number(updated.feature_count || 0).toLocaleString()} features. Research approval has not been granted.`);
+      } else {
+        setNotice("The dataset remains registered. Inspection has not yet completed; check the inspection details before retrying.");
+      }
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
   async function submitInvestigation(event) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
@@ -511,6 +527,7 @@ function App() {
               { key: "name", label: "Dataset" }, { key: "source", label: "Source" },
               { key: "file_name", label: "File name" }, { key: "row_count", label: "Rows" }, { key: "feature_count", label: "Features" }, { key: "schema_flags", label: "Schema review flags", render: (r) => r.validation_report?.validation_state === "pending" ? "Inspection pending" : r.validation_report?.validation_state === "failed" ? (r.validation_report?.error || "Inspection failed") : (r.validation_report?.feature_schema_audit?.findings || []).map((item) => item.column).join(", ") || "No automatic flags" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status === "validated" ? "basic checks passed" : r.status === "approved" ? "research approved" : r.status}</span> },
               { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "inspection_action", label: "CSV inspection", render: (r) => ["pending", "failed"].includes(r.validation_report?.validation_state) ? <div className="inline-actions"><button className="small-action" disabled={busy} onClick={() => retryDatasetInspection(r)} type="button">Retry inspection</button></div> : r.validation_report?.validation_state === "complete" || r.validation_report?.validation_state === "completed" ? "Inspection complete" : "—" },
               { key: "review_action", label: "Research approval", render: (r) => isAdministrator && r.status === "validated" ? <div className="inline-actions"><button className="small-action" disabled={busy} onClick={() => reviewDataset(r, "approve")} type="button">Approve</button><button className="small-action danger-action" disabled={busy} onClick={() => reviewDataset(r, "reject")} type="button">Reject</button></div> : "—" },
             ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Upload a labelled CSV file when you have one. The inspector will report its schema, labels and checksum." />
           </section>}
