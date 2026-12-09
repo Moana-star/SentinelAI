@@ -430,7 +430,7 @@ function App() {
   const isResearchEvaluator = user.roles?.includes("Research Evaluator") && !user.roles?.some((role) => ["Administrator", "Security Analyst"].includes(role)) && !user.is_staff;
   const isAdministrator = user.is_staff || user.roles?.includes("Administrator");
   const visibleNavigation = isAdministrator
-    ? [...navigation, { section: "ADMINISTRATION", label: "User management", icon: "♙" }]
+    ? [...navigation, { section: "GOVERNANCE", label: "User management", icon: "♙" }]
     : navigation;
   const userRoleLabel = isAdministrator
     ? "Administrator"
@@ -531,7 +531,7 @@ function App() {
               { key: "confidence", label: "Attack score (uncalibrated)" }, { key: "status", label: "Status" },
               { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "actions", label: "Review", render: (r) => <select aria-label={`Update alert ${r.id}`} value={r.status} disabled={busy || isResearchEvaluator} onChange={(e) => updateAlert(r, e.target.value)}><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select> },
-            ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified detection process produces them." />
+            ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified production detection run produces them. Repository CI benchmarks do not populate this queue." actionLabel="Open detection runs" onAction={() => navigateTo("Detection runs")} />
           </section>}
 
           {active === "Investigations" && <section className="content-panel">
@@ -545,7 +545,7 @@ function App() {
               { key: "alert", label: "Alert", render: (r) => alerts.find((a) => a.id === r.alert)?.predicted_label || String(r.alert).slice(0, 8) },
               { key: "status", label: "Status" }, { key: "outcome", label: "Outcome" }, { key: "notes", label: "Analyst notes" },
               { key: "actions", label: "Update", render: (r) => <div className="inline-actions"><select aria-label="Investigation status" value={r.status} disabled={busy || isResearchEvaluator} onChange={(e) => updateInvestigation(r, e.target.value, r.outcome)}><option value="open">Open</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option></select><select aria-label="Investigation outcome" value={r.outcome} disabled={busy || isResearchEvaluator} onChange={(e) => updateInvestigation(r, r.status, e.target.value)}><option value="pending">Pending</option><option value="true_positive">True positive</option><option value="false_positive">False positive</option><option value="inconclusive">Inconclusive</option></select></div> },
-            ]} rows={investigations} emptyTitle="No investigations opened" emptyDetail="Open an investigation from an existing alert to record analyst review." />
+            ]} rows={investigations} emptyTitle="No investigations opened" emptyDetail="Investigations are opened from persisted alerts. Once an alert exists, record the evidence, analyst notes and outcome here." actionLabel="Review threat alerts" onAction={() => navigateTo("Threat alerts")} />
           </section>}
 
           {active === "Audit trail" && <section className="content-panel">
@@ -687,7 +687,7 @@ function ExplainabilityPage({ runs, alerts }) {
 function ModelEvaluationPage({ runs, onNavigate }) {
   const completed = runs.filter((run) => run.status === "completed" && run.summary?.experiment?.experiment?.final_test_results);
   return <section className="content-panel">
-    <div className="panel-heading"><div><h3>Model evaluation</h3><p>Metrics below come only from completed recorded runs. Synthetic CI fixtures are not research findings.</p></div></div>
+    <div className="panel-heading"><div><h3>Model evaluation</h3><p>Production metrics are read from completed workspace runs. Repository CI benchmark records are shown separately and labelled exploratory.</p></div></div>
     <DataTable columns={[
       { key: "model_version", label: "Run version" },
       { key: "selected_model", label: "Selected candidate", render: (r) => r.summary?.experiment?.experiment?.selected_model || "—" },
@@ -831,6 +831,8 @@ function ResearchReportsPage({ runs, alerts, auditEvents, datasets }) {
     };
   });
   const datasetAuditRows = datasets.flatMap((dataset) => (dataset.validation_report?.research_audit?.numeric_missing_and_infinite || []).map((item) => ({ dataset: dataset.name, status: dataset.status, column: item.column, missing_values: item.missing_values, infinite_values: item.infinite_values, sha256: dataset.sha256 })));
+  const datasetFindingRows = datasets.flatMap((dataset) => (dataset.validation_report?.research_audit?.findings || []).map((item) => ({ dataset: dataset.name, status: dataset.status, finding: item.column, evidence: item.finding, review_level: item.severity, recommended_action: item.recommendation })));
+  const datasetAuditReports = datasets.filter((dataset) => dataset.validation_report?.research_audit);
   const benchmarkRows = researchBenchmarks.flatMap((benchmark) => benchmark.perSeed.map((seed) => ({ dataset: benchmark.name, seed: seed.seed, macro_f1: seed.macroF1, thresholded_benign_fpr_percent: seed.fprPercent, false_alerts: seed.falseAlerts, benign_records: seed.benignRecords, evidence_type: "exploratory GitHub Actions CI" })));
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Research reports and exports</h3><p>Export persisted workspace evidence and access the source reports behind the repository benchmark summaries.</p></div></div>
@@ -838,7 +840,9 @@ function ResearchReportsPage({ runs, alerts, auditEvents, datasets }) {
       <button className="primary-button" type="button" disabled={!metricRows.length} onClick={() => downloadCsv("sentinelai-experiment-results.csv", metricRows)}>Export experiment metrics CSV</button>
       <button className="secondary-button" type="button" disabled={!alerts.length} onClick={() => downloadCsv("sentinelai-alert-register.csv", alerts.map((item) => ({ id: item.id, predicted_label: item.predicted_label, severity: item.severity, score_uncalibrated: item.confidence, status: item.status, created_at: item.created_at })))}>Export alert register CSV</button>
       <button className="secondary-button" type="button" disabled={!auditEvents.length} onClick={() => downloadCsv("sentinelai-audit-history.csv", auditEvents.map((item) => ({ timestamp: item.created_at, actor: item.actor_username, action: item.action, entity_type: item.entity_type, entity_id: item.entity_id, summary: item.summary })))}>Export audit CSV</button>
-      <button className="secondary-button" type="button" disabled={!datasetAuditRows.length} onClick={() => downloadCsv("sentinelai-dataset-audit.csv", datasetAuditRows)}>Export dataset audit CSV</button>
+      <button className="secondary-button" type="button" disabled={!datasetAuditRows.length} onClick={() => downloadCsv("sentinelai-dataset-audit-numeric.csv", datasetAuditRows)}>Export numeric audit CSV</button>
+      <button className="secondary-button" type="button" disabled={!datasetFindingRows.length} onClick={() => downloadCsv("sentinelai-dataset-audit-findings.csv", datasetFindingRows)}>Export audit findings CSV</button>
+      <button className="secondary-button" type="button" disabled={!datasetAuditReports.length} onClick={() => downloadJson("sentinelai-dataset-research-audit.json", datasetAuditReports.map((dataset) => ({ name: dataset.name, status: dataset.status, sha256: dataset.sha256, research_audit: dataset.validation_report.research_audit })))}>Export full audit JSON</button>
       <button className="secondary-button" type="button" disabled={!benchmarkRows.length} onClick={() => downloadCsv("sentinelai-ci-benchmark-summary.csv", benchmarkRows)}>Export CI benchmark summary</button>
       <button className="secondary-button" type="button" onClick={() => window.print()}>Print / save report as PDF</button>
     </div>
@@ -847,6 +851,16 @@ function ResearchReportsPage({ runs, alerts, auditEvents, datasets }) {
     <div className="report-link-list">{researchBenchmarks.map((benchmark) => <article className="report-link-item" key={benchmark.id}><div><strong>{benchmark.name}</strong><p>{benchmark.scope} · {benchmark.runDate} · {benchmark.seedCount} seeds</p></div><a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Open report ↗</a></article>)}</div>
     <p className="upload-hint">CSV exports are data extracts, not a substitute for the complete run manifest. Include provenance, split design, feature decisions and leakage limitations when reporting research findings. Production workspace exports and repository CI benchmark records remain separate.</p>
   </section>;
+}
+
+function downloadJson(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function SystemHealthPage({ health, apiStatus, overview, runs }) {
@@ -910,10 +924,6 @@ function OverviewPage({ overview, apiStatus, onNavigate }) {
       <section className="principle-panel"><div className="principle-top"><span className="principle-icon">✳</span><span>OUR PRINCIPLE</span></div><h3>Evidence first.<br />Explanations always.</h3><p>Model predictions are signals for investigation, not proof of malicious activity. Human review remains central to every decision.</p><div className="principle-rule" /><div className="principle-foot"><span>01</span> HUMAN-IN-THE-LOOP BY DESIGN</div></section>
     </div>
   </>;
-}
-
-function PlaceholderPage({ title, detail }) {
-  return <section className="content-panel"><div className="placeholder-state"><div className="empty-graphic">✳</div><h3>{title}</h3><p>{detail}</p><span className="state-pill">NOT CONNECTED YET</span></div></section>;
 }
 
 export default App;
