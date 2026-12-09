@@ -577,6 +577,8 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
         <div className="health-grid">
           <article className="health-card"><small>Rows examined</small><strong>{Number(audit.rows_examined || 0).toLocaleString()}</strong><p>Actual CSV rows processed by the audit.</p></article>
           <article className="health-card"><small>Exact duplicate rows</small><strong>{Number(audit.exact_duplicate_rows_after_first_occurrence || 0).toLocaleString()}</strong><p>Repeated full rows after the first occurrence.</p></article>
+          <article className="health-card"><small>Repeated feature vectors</small><strong>{audit.duplicate_feature_rows_after_first_occurrence == null ? "Pending v2 audit" : Number(audit.duplicate_feature_rows_after_first_occurrence).toLocaleString()}</strong><p>Feature-identical rows, excluding the target label.</p></article>
+          <article className="health-card"><small>Conflicting-label groups</small><strong>{audit.conflicting_label_duplicate_groups == null ? "Pending v2 audit" : Number(audit.conflicting_label_duplicate_groups).toLocaleString()}</strong><p>Identical feature vectors associated with different labels.</p></article>
           <article className="health-card"><small>Numeric columns reviewed</small><strong>{numeric.length}</strong><p>Columns assessed for missing and infinite values.</p></article>
           <article className="health-card"><small>Review state</small><strong>Human review required</strong><p>Audit completion is not research approval.</p></article>
         </div>
