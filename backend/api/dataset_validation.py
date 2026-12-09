@@ -36,7 +36,12 @@ def inspect_uploaded_csv(
     uploaded_file.seek(0)
 
     try:
-        text_stream = io.TextIOWrapper(uploaded_file.file, encoding="utf-8-sig", newline="")
+        # Django FieldFile wraps the storage-returned ContentFile. Unwrap one
+        # layer so TextIOWrapper receives the underlying binary stream (BytesIO
+        # for private Vercel Blob reads), not Django's File wrapper.
+        raw_stream = uploaded_file.file
+        raw_stream = getattr(raw_stream, "file", raw_stream)
+        text_stream = io.TextIOWrapper(raw_stream, encoding="utf-8-sig", newline="")
         reader = csv.reader(text_stream)
         try:
             raw_header = next(reader)
