@@ -587,6 +587,7 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
   const [showAllNumeric, setShowAllNumeric] = useState(false);
   const flaggedNumeric = numeric.filter((item) => Number(item.missing_values || 0) > 0 || Number(item.infinite_values || 0) > 0);
   const visibleNumeric = (showAllNumeric ? numeric : flaggedNumeric).filter((item) => item.column.toLowerCase().includes(numericQuery.trim().toLowerCase()));
+  const publisherUrl = dataset?.source === "UNSW-NB15" ? "https://research.unsw.edu.au/projects/unsw-nb15-dataset" : dataset?.source === "CICIDS2017" ? "https://www.unb.ca/cic/datasets/ids-2017.html" : "";
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Dataset research audit</h3><p>Evidence-based checks on the stored CSV. This audit does not approve a dataset, remove features or train a model.</p></div></div>
     {!datasets.length ? <EmptyState title="No datasets available" detail="Upload a labelled CSV in the Datasets workspace before running a research audit." /> : <>
@@ -645,8 +646,9 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
             <div><span>SHA-256</span><b className="hash-value">{dataset.sha256 || "Not available"}</b></div>
             <div><span>Registration date</span><b>{dataset.created_at ? new Date(dataset.created_at).toLocaleString() : "Not recorded"}</b></div>
           </div>
+          {dataset.notes && <p className="upload-hint">Reviewer / provenance notes: {dataset.notes}</p>}
           <p className="upload-hint">This production audit did not alter the registered source file. Exploratory CI benchmark runs are separate records and do not approve or train this production dataset.</p>
-          <a className="admin-link" href="https://www.unb.ca/cic/datasets/ids-2017.html" target="_blank" rel="noreferrer">Official CICIDS2017 publisher page ↗</a>
+          {publisherUrl && <a className="admin-link" href={publisherUrl} target="_blank" rel="noreferrer">Open official dataset publisher page ↗</a>}
         </div>
         <div className="analytics-card">
           <h3>Audit limitations and approval gate</h3>
