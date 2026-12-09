@@ -1,16 +1,16 @@
 # SentinelAI submission readiness
 
-**Verification date:** 8 December 2026  
+**Verification date:** 9 December 2026  
 **Repository:** `Moana-star/SentinelAI`  
 **Production branch:** `main`  
 **Repository state:** current changes are tracked on the `main` branch; see the repository commit history for the exact revision.  
-**Latest verified Vercel Production application commit:** `f505b1c5ddf949819e4340fed580407311b2c75e`
+**Latest verified Vercel Production application commit:** `d2b63803ec644901ddd6e28452488a79946c0d57`
 
 ## 1. Production deployment and access
 
 - Vercel project: `sentinelai`, linked to `Moana-star/SentinelAI`.
 - Production URL: https://sentinelai-ruddy-pi.vercel.app
-- Vercel reports a READY Production deployment for application commit `f505b1c`.
+- Vercel reports a READY Production deployment for application commit `d2b6380`. The Dataset Research Audit page is included under AI RESEARCH LAB.
 - The later commits in this verification window add CI/operations tooling and documentation; they do not intentionally change the application UI or API.
 - On 8 December 2026, Vercel SSO protection was changed to apply to preview deployments only. The production `.vercel.app` URL is configured for public evaluator access; preview deployments remain protected.
 - No custom domain is attached. The application must enforce its own authentication and role permissions; do not rely on Vercel SSO as application authorization.
@@ -59,6 +59,27 @@ However, a complete authenticated production journey has not yet been verified:
 
 A small synthetic demonstration CSV is available in the repository for a software smoke test. It is not a benchmark and must never be used to claim accuracy, generalisation or real network detection performance. A real research dataset must be admitted only after provenance, licence, permission, feature semantics and leakage review.
 
+### Production CICIDS2017 intake audit — 9 December 2026
+
+The scheduled production worker completed research audit version 2 against the private file for **CICIDS2017 — Friday Afternoon DDoS**. The report is saved in the dataset's production validation report and an audit event records completion.
+
+| Check | Observed result |
+|---|---:|
+| Rows examined | 225,745 |
+| Exact duplicate full rows | 2,633 |
+| Repeated feature vectors excluding target | 2,633 |
+| Conflicting-label duplicate rows / groups | 0 / 0 |
+| `Fwd Header Length.1` equal to `Fwd Header Length` | 225,745 / 225,745 |
+| Missing numeric values | 0 |
+| Infinite values in `Flow Bytes/s` | 34 |
+| Infinite values in `Flow Packets/s` | 34 |
+| Distinct non-empty destination ports | 23,950 |
+
+Port 80 accounted for 128,024 DDoS and 8,927 BENIGN rows. The most frequent ports 53 and 443 contained BENIGN rows only. This is a strong scenario-association warning, not proof of leakage by itself. The audit cannot establish capture-, host-, session- or temporal independence.
+
+**Approval state remains `validated`, not `approved`.** No feature was automatically excluded and no model was trained. Required research actions: document exclusion of the exact duplicate header; handle infinite values using training-only preprocessing; investigate the 2,633 duplicate rows before splitting; run a with/without-`Destination Port` comparison using a stronger group/time-aware split; and verify provenance and licence with the source publisher. An authorised reviewer must make the approval decision.
+
+
 ## 5. Authentication and email
 
 - Automated tests cover registration, sign-in, role assignment, password-reset token generation, single-use token completion and generic responses for unknown email addresses.
@@ -102,6 +123,6 @@ The frontend dependency audit workflow uses read-only repository permissions and
 
 **Status: not yet final-submission ready.**
 
-The production alias `sentinelai-ruddy-pi.vercel.app` resolves to a READY deployment for commit `feee24846da8cba8ad51329b188b90bc8ee32f0b`. The public landing-page HTML was successfully fetched without Vercel team authentication. Later commits update documentation, dependency constraints, CI workflows and automated integration tests without changing the product interface. Latest CI run `48064786850` passed all four jobs. Interactive sign-in and the authenticated browser workflow still require a controlled user session. Vercel SSO protects preview deployments only; production is configured for public evaluator access. Production HTTPS redirection and one-year HSTS are configured. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, independent security review, a stronger capture/session/time leakage review, and a final interactive sign-in check from an unaffiliated browser.
+The production alias `sentinelai-ruddy-pi.vercel.app` resolves to a READY deployment for commit `d2b63803ec644901ddd6e28452488a79946c0d57`. The Dataset Research Audit navigation and page are deployed. The public landing-page HTML was successfully fetched without Vercel team authentication. Later commits update documentation, dependency constraints, CI workflows and automated integration tests without changing the product interface. Latest CI run `48064786850` passed all four jobs. Interactive sign-in and the authenticated browser workflow still require a controlled user session. Vercel SSO protects preview deployments only; production is configured for public evaluator access. Production HTTPS redirection and one-year HSTS are configured. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, independent security review, source-level licence verification, stronger capture/session/time leakage evaluation, and a final interactive sign-in check from an unaffiliated browser. The production CICIDS2017 intake audit is complete, but its findings are not an approval decision.
 
 The most valuable next proof is a complete synthetic software smoke test through the actual production UI, followed by the same lifecycle with a properly licensed and approved research dataset. Synthetic results must remain separate from scientific findings.

@@ -50,6 +50,7 @@ For CICIDS2017, the initial feature review excludes the exact duplicate `Fwd Hea
 ## Current platform capabilities
 
 - Private CSV upload, structural inspection, provenance and checksum recording.
+- Versioned dataset research audits for exact duplicate rows, feature-only duplicates and label conflicts, duplicate headers, numeric infinities and destination-port distributions; reports remain advisory and require human review.
 - Human-reviewed dataset approval before experiments can be queued.
 - Separate worker-driven model training, held-out inference and bounded SHAP explanations.
 - Logistic Regression, Decision Tree and Random Forest baselines, with optional XGBoost.
@@ -62,6 +63,8 @@ For CICIDS2017, the initial feature review excludes the exact duplicate `Fwd Hea
 See [Security and privacy requirements](docs/SECURITY_AND_PRIVACY.md) and [Production operations](docs/PRODUCTION_OPERATIONS.md).
 
 ## Research integrity
+
+**Production CICIDS2017 intake audit — 9 December 2026:** the registered Friday-afternoon DDoS CSV was inspected in the production worker (audit version 2). All 225,745 rows were examined. The audit found 2,633 exact duplicate full rows and 2,633 repeated feature vectors, with zero conflicting-label duplicate rows or groups. `Fwd Header Length.1` exactly matched `Fwd Header Length` in all 225,745 rows. No numeric missing values were found; `Flow Bytes/s` and `Flow Packets/s` each contained 34 infinite values. `Destination Port` showed a strong scenario association: port 80 contained 128,024 DDoS and 8,927 BENIGN rows, while the most frequent ports 53 and 443 contained BENIGN rows only. The dataset remains **validated, not research-approved**. No feature was automatically removed and the audit did not train a model. These findings require documented feature handling and stronger capture/session/time-aware evaluation before a research run.
 
 The CICIDS2017 Friday DDoS and UNSW-NB15 official-partition experiments have completed in GitHub Actions and are documented as exploratory run records. Neither is independently audited. CICIDS2017's unusually high scores must not be generalized beyond its single DDoS scenario; on UNSW-NB15, the validation false-positive cap did not transfer unchanged to the official test partition. These CI experiments are not production workspace registrations. We will not claim guaranteed protection or live-network effectiveness. Model predictions are decision-support signals; a human analyst must assess the surrounding evidence.
 

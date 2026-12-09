@@ -49,6 +49,12 @@ The project has run controlled offline experiments on public benchmark data.
 - **CICIDS2017 Friday DDoS subset:** repeated seeds 42, 43 and 44 completed. Final held-out macro-F1 values were approximately 0.999880, 0.999880 and 0.999970. At selected binary alert thresholds, benign false alerts were 1/14,757, 3/14,734 and 9/14,627 (aggregate 13/44,118; 0.0295% FPR). The raw multiclass confusion-matrix false alerts were 3, 2 and 0 respectively. This is one DDoS scenario and one splitting protocol; the unusually high scores require independent capture/session/host/time leakage review.
 - **UNSW-NB15:** repeated seeds 42, 43 and 44 on the official test partition produced macro-F1 values 0.869262, 0.869797 and 0.880051 (mean 0.873037). At validation-selected thresholds, benign false-positive rates were 4.4730%, 3.3243% and 4.2135% (mean 4.0036%). The selected model varied between XGBoost and Random Forest. The 1% validation false-positive target did not transfer to the official test partition. The repeated-seed evidence is documented in `research/results/REPEATED-SEED-BENCHMARKS-20261208.md` and remains subject to the limitations above.
 
+### Production dataset intake audit
+
+On 9 December 2026, SentinelAI's version-2 research audit inspected the registered CICIDS2017 Friday-afternoon DDoS CSV in production. It examined 225,745 rows and found 2,633 exact duplicate full rows and 2,633 repeated feature vectors, with **zero conflicting-label duplicate rows or feature groups**. The `Fwd Header Length.1` column matched `Fwd Header Length` in all 225,745 rows. No numeric missing values were found, but `Flow Bytes/s` and `Flow Packets/s` each contained 34 infinite values.
+
+The audit also found a strong `Destination Port`/label association: port 80 contained 128,024 DDoS and 8,927 BENIGN rows; the most frequent ports 53 and 443 contained BENIGN rows only. This raises a substantial scenario/capture-leakage concern for this single DDoS subset. The dataset remains **validated, not research-approved**. The audit did not remove features, approve the dataset or train a model. The next experiment must document removal of the exact duplicate header, handle non-finite values without test leakage, and compare performance with and without `Destination Port` using stronger capture/session/time-aware splits.
+
 These results are research measurements on offline datasets. They are not evidence of live-network effectiveness, a guarantee of detection, or proof that all observations are independent.
 
 ## Security and reliability evidence
