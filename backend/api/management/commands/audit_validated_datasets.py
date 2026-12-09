@@ -23,6 +23,7 @@ def validated_datasets_requiring_audit():
         .filter(
             Q(validation_report__research_audit__isnull=True)
             | ~Q(validation_report__research_audit__state="completed")
+            | Q(validation_report__research_audit__audit_version__lt=2)
         )
         .order_by("created_at")
     )
