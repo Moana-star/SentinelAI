@@ -126,6 +126,43 @@ def session_logout(request):
     return Response({"authenticated": False})
 
 
+def inspect_registered_dataset(dataset):
+    """Inspect a completed private Blob upload and persist its real CSV metadata."""
+    try:
+        with dataset.source_file.open("rb"):
+            report = inspect_uploaded_csv(
+                dataset.source_file, target_column=dataset.target_column
+            )
+        report["file_name"] = dataset.file_name
+        report["validation_state"] = "complete"
+        report["storage"] = "private_vercel_blob"
+        report["file_size_bytes"] = dataset.source_file.size
+        dataset.sha256 = report["sha256"]
+        dataset.row_count = report["row_count"]
+        dataset.feature_count = report["feature_count"]
+        dataset.target_column = report["target_column"]
+        dataset.validation_report = report
+        dataset.status = (
+            DatasetRecord.Status.VALIDATED
+            if report["basic_checks_passed"] else DatasetRecord.Status.PENDING
+        )
+        dataset.save(update_fields=[
+            "sha256", "row_count", "feature_count", "target_column",
+            "validation_report", "status", "updated_at",
+        ])
+    except DatasetUploadError as exc:
+        dataset.validation_report = {
+            "validation_state": "failed",
+            "storage": "private_vercel_blob",
+            "file_size_bytes": dataset.source_file.size,
+            "error": str(exc),
+            "message": "The file is stored privately but did not pass structural CSV inspection.",
+        }
+        dataset.status = DatasetRecord.Status.PENDING
+        dataset.save(update_fields=["validation_report", "status", "updated_at"])
+    return dataset
+
+
 class DatasetRecordViewSet(viewsets.ModelViewSet):
     serializer_class = DatasetRecordSerializer
     permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
@@ -258,6 +295,8 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
 
         existing = DatasetRecord.objects.filter(source_file=pathname, created_by=request.user).first()
         if existing:
+            if (existing.validation_report or {}).get("validation_state") == "pending":
+                inspect_registered_dataset(existing)
             return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
 
         try:
@@ -302,6 +341,8 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
         )
         dataset.source_file.name = pathname
         dataset.save()
+        # Inspect the completed private upload before returning its registry record.
+        inspect_registered_dataset(dataset)
         record_audit(
             request,
             action=AuditEvent.Action.CREATE,
@@ -310,6 +351,20 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
             metadata={"file_size_bytes": metadata.size, "validation_state": "pending"},
         )
         return Response(self.get_serializer(dataset).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="inspect")
+    def inspect(self, request, pk=None):
+        """Retry inspection for an already registered private CSV."""
+        dataset = self.get_object()
+        if dataset.status == DatasetRecord.Status.APPROVED:
+            return Response({"detail": "Approved datasets cannot be re-inspected without a new registration."}, status=409)
+        if not dataset.source_file:
+            return Response({"detail": "The dataset has no stored CSV file."}, status=400)
+        try:
+            inspect_registered_dataset(dataset)
+        except Exception:
+            return Response({"detail": "The private CSV could not be read for inspection. Check Blob access and retry."}, status=503)
+        return Response(self.get_serializer(dataset).data)
 
     def perform_update(self, serializer):
         instance = serializer.save()
