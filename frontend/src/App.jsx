@@ -521,7 +521,7 @@ function App() {
               { key: "model_version", label: "Model version" }, { key: "dataset", label: "Dataset", render: (r) => datasets.find((d) => d.id === r.dataset)?.name || String(r.dataset).slice(0, 8) },
               { key: "status", label: "Status", render: (r) => <span className="state-pill">{r.status}</span> },
               { key: "rows_processed", label: "Held-out rows" }, { key: "alert_count", label: "Alerts", render: (r) => r.summary?.alert_count ?? "—" }, { key: "worker_detail", label: "Worker detail", render: (r) => r.summary?.worker?.message || (r.status === "completed" ? "Completed" : r.status === "queued" ? "Waiting for worker" : r.status === "running" ? "Processing" : "—") }, { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
-            ]} rows={runs} emptyTitle="No detection runs" emptyDetail="A queued record will appear here after an analyst requests a run." />
+            ]} rows={runs} emptyTitle="No detection runs" emptyDetail="Queue an experiment only after an administrator has approved the dataset and the feature/provenance review is recorded." actionLabel="Review dataset registry" onAction={() => navigateTo("Datasets")} />
           </section>}
 
           {active === "Threat alerts" && <section className="content-panel">
@@ -708,10 +708,10 @@ function ModelEvaluationPage({ runs, onNavigate }) {
       { key: "f1", label: "F1", render: (r) => formatMetric(r.f1_score) }, { key: "support", label: "Support" },
     ]} rows={completed.flatMap((run) => Object.entries(run.summary?.experiment?.experiment?.final_test_results?.per_class || {}).map(([class_name, metrics], index) => ({ id: `${run.id}-${index}`, run_id: run.id, class_name, ...metrics })))} emptyTitle="No per-class results" emptyDetail="Per-class metrics appear after a completed experiment." />
     <div className="section-title-row"><div><h3>Confusion matrices</h3><p>Actual rows and predicted columns, using the class order recorded in each run manifest.</p></div></div>
-    {completed.map((run) => {
+    {completed.length ? completed.map((run) => {
       const metrics = run.summary?.experiment?.experiment?.final_test_results || {};
       return <div className="analytics-card" key={run.id}><h3>Run {String(run.id).slice(0, 8)} · {metrics.class_labels?.join(" / ") || "Classes"}</h3><pre className="matrix-output">{(metrics.confusion_matrix || []).map((row) => row.join("   ")).join("\n") || "No confusion matrix recorded"}</pre></div>;
-    })}
+    }) : <EmptyState title="No production confusion matrices yet" detail="The CI benchmark summaries shown below contain aggregate metrics. Open their linked run records for detailed benchmark matrices; production matrices appear after a completed workspace run." />}
     <div className="section-title-row"><div><h3>Repository CI benchmark evidence</h3><p>Completed exploratory runs from fixed-seed GitHub Actions workflows. These are separate from production workspace records.</p></div><span className="section-note">NOT PRODUCTION RUNS</span></div>
     <div className="benchmark-grid">{researchBenchmarks.map((benchmark) => <BenchmarkCard key={benchmark.id} benchmark={benchmark} />)}</div>
     <p className="upload-hint">These are repeated runs on the same source datasets, not independent scientific replications. CICIDS2017 represents one DDoS scenario and needs stronger capture/session/time review. UNSW-NB15 test false-positive rates remained above the 1% validation target across all three seeds.</p>
