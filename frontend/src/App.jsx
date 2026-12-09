@@ -244,8 +244,16 @@ function App() {
         const data = await apiRequest("/overview/");
         setOverview(data);
       } else if (active === "Datasets") {
-        const data = await apiRequest("/datasets/");
-        setDatasets(data.results || data);
+        let data = await apiRequest("/datasets/");
+        let records = data.results || data;
+        // Automatically repair older uploads registered before Blob inspection was added.
+        const awaitingInspection = records.filter((item) => item.validation_report?.validation_state === "pending");
+        if (awaitingInspection.length) {
+          await Promise.all(awaitingInspection.map((item) => apiRequest(`/datasets/${item.id}/inspect/`, { method: "POST" })));
+          data = await apiRequest("/datasets/");
+          records = data.results || data;
+        }
+        setDatasets(records);
       } else if (active === "Dataset Research Audit") {
         const data = await apiRequest("/datasets/");
         const records = data.results || data;
@@ -333,7 +341,7 @@ function App() {
         multipart: true,
         contentType: "text/csv",
       });
-      await apiRequest("/datasets/finalize-client-upload/", {
+      const registered = await apiRequest("/datasets/finalize-client-upload/", {
         method: "POST",
         body: JSON.stringify({
           pathname: uploaded.pathname,
@@ -346,7 +354,11 @@ function App() {
       });
       setDatasetForm({ name: "", source: "CICIDS2017", target_column: "Label", notes: "" });
       setDatasetFile(null);
-      setNotice("CSV uploaded directly to private Blob storage. The upload is registered; structural validation and feature review are still pending.");
+      setNotice(registered.validation_report?.validation_state === "complete"
+        ? `CSV uploaded and inspected successfully: ${registered.row_count?.toLocaleString() || 0} rows and ${registered.feature_count?.toLocaleString() || 0} features. Research approval remains pending human review.`
+        : registered.validation_report?.error
+          ? `CSV stored, but automatic inspection needs attention: ${registered.validation_report.error}`
+          : "CSV uploaded and registered. Automatic inspection is still pending; refresh the registry to retry.");
       await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -491,13 +503,13 @@ function App() {
               <label>Source<select value={datasetForm.source} onChange={(e) => setDatasetForm({ ...datasetForm, source: e.target.value })}><option>CICIDS2017</option><option>UNSW-NB15</option><option>Other</option></select></label>
               <label className="wide-field">Labelled CSV file<input key={datasetFile?.name || "no-file"} required type="file" accept=".csv,text/csv" onChange={(e) => setDatasetFile(e.target.files?.[0] || null)} /></label>
               <label>Target column<input required value={datasetForm.target_column} onChange={(e) => setDatasetForm({ ...datasetForm, target_column: e.target.value })} /></label>
-              <span className="upload-hint">Large CSVs upload directly to private Blob storage using multipart transfer. Structural validation and research approval happen after upload.</span>
+              <span className="upload-hint">CSV files upload directly to private Blob storage. SentinelAI automatically inspects the file and records row counts, feature counts, labels and schema review flags. Research approval remains a separate human-reviewed step.</span>
               <label className="wide-field">Notes<textarea value={datasetForm.notes} onChange={(e) => setDatasetForm({ ...datasetForm, notes: e.target.value })} rows="2" placeholder="Source URL, acquisition date, provenance…" /></label>
               <button className="primary-button" disabled={busy} type="submit">{busy ? "Uploading…" : "Upload and inspect CSV"} <span>→</span></button>
             </form>}
             <DataTable columns={[
               { key: "name", label: "Dataset" }, { key: "source", label: "Source" },
-              { key: "file_name", label: "File name" }, { key: "row_count", label: "Rows" }, { key: "feature_count", label: "Features" }, { key: "schema_flags", label: "Schema review flags", render: (r) => (r.validation_report?.feature_schema_audit?.findings || []).map((item) => item.column).join(", ") || "No automatic flags" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status === "validated" ? "basic checks passed" : r.status === "approved" ? "research approved" : r.status}</span> },
+              { key: "file_name", label: "File name" }, { key: "row_count", label: "Rows" }, { key: "feature_count", label: "Features" }, { key: "schema_flags", label: "Schema review flags", render: (r) => r.validation_report?.validation_state === "pending" ? "Inspection pending" : r.validation_report?.validation_state === "failed" ? (r.validation_report?.error || "Inspection failed") : (r.validation_report?.feature_schema_audit?.findings || []).map((item) => item.column).join(", ") || "No automatic flags" }, { key: "status", label: "Review status", render: (r) => <span className="state-pill">{r.status === "validated" ? "basic checks passed" : r.status === "approved" ? "research approved" : r.status}</span> },
               { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "review_action", label: "Research approval", render: (r) => isAdministrator && r.status === "validated" ? <div className="inline-actions"><button className="small-action" disabled={busy} onClick={() => reviewDataset(r, "approve")} type="button">Approve</button><button className="small-action danger-action" disabled={busy} onClick={() => reviewDataset(r, "reject")} type="button">Reject</button></div> : "—" },
             ]} rows={datasets} emptyTitle="No dataset records" emptyDetail="Upload a labelled CSV file when you have one. The inspector will report its schema, labels and checksum." />
