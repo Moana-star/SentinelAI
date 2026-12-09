@@ -45,7 +45,7 @@ Local development may use SQLite where appropriate; the deployed application is 
 
 See [CICIDS2017 benchmark acquisition](docs/BENCHMARK_ACQUISITION.md). Both acquisition workflows pin source revisions and verify SHA-256 values. Raw benchmark files are not committed to Git; the UNSW workflow also excludes raw source CSVs from uploaded artifacts.
 
-For CICIDS2017, the initial feature review excludes the exact duplicate `Fwd Header Length.1` field and the scenario-sensitive `Destination Port` field from the primary model. The source file is preserved unchanged. UNB permits redistribution with citation to the dataset and associated paper. UNSW grants free academic research use; commercial use requires agreement by the authors.
+For the exploratory CICIDS2017 CI benchmark, the documented feature review excludes the exact duplicate `Fwd Header Length.1` field and scenario-sensitive `Destination Port` from that experiment's primary model; the source file is preserved unchanged. This experiment is separate from the production dataset registration, which remains unapproved and has not been modified by the intake audit. The official UNB page describes CICIDS2017 as publicly available for researchers and requests citation, but does not expressly state commercial-use or redistribution rights. UNSW grants free academic research use; commercial use requires agreement by the authors.
 
 ## Current platform capabilities
 
@@ -57,7 +57,7 @@ For CICIDS2017, the initial feature review excludes the exact duplicate `Fwd Hea
 - Alert review, analyst investigations and immutable application audit history.
 - Owner-scoped records; Research Evaluators have read-only access and administrators control approval and role assignment.
 - Model evaluation and comparison, ROC-AUC/PR-AUC where valid, per-class metrics, confusion matrices and throughput.
-- Threat analytics, activity notifications, CSV exports, browser print-to-PDF reports and system-health checks.
+- Threat analytics, research-report exports, browser print-to-PDF reports and system-health checks.
 - Administrator user/group management through Django admin.
 
 See [Security and privacy requirements](docs/SECURITY_AND_PRIVACY.md) and [Production operations](docs/PRODUCTION_OPERATIONS.md).
