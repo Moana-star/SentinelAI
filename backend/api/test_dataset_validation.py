@@ -25,7 +25,7 @@ class UploadedCsvInspectionTests(SimpleTestCase):
         from django.core.files import File
         from django.core.files.base import ContentFile
 
-        source = "Flow Duration,Label\\n10,BENIGN\\n20,DoS\\n"
+        source = "Flow Duration,Label\n10,BENIGN\n20,DoS\n"
         wrapped = File(ContentFile(source.encode("utf-8")), name="flows.csv")
         report = inspect_uploaded_csv(wrapped, target_column="Label")
         self.assertEqual(report["row_count"], 2)
