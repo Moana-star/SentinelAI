@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/sentinelai-worker.yml"
+      - "backend/api/management/commands/audit_validated_datasets.py"
+      - "backend/api/research_audit.py"
   # Bounded queue processing; this is not a persistent daemon.
   schedule:
     - cron: "*/15 * * * *"
