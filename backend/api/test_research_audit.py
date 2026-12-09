@@ -30,8 +30,8 @@ class ResearchAuditTests(SimpleTestCase):
     def test_duplicate_hash_preserves_field_boundaries_and_whitespace(self):
         report = self.audit(
             "Feature,Label\n"
-            '"left\\x1fmiddle",right\n'
-            'left,"middle\\x1fright"\n'
+            '"left\x1fmiddle",right\n'
+            'left,"middle\x1fright"\n'
             '" value ",BENIGN\n'
             "value,BENIGN\n"
         )
