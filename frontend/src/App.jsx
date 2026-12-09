@@ -850,7 +850,7 @@ function ResearchReportsPage({ runs, alerts, auditEvents, datasets }) {
     </div>
     <div className="status-list"><div><span>Completed experiments available</span><b>{completed.length}</b></div><div><span>Persisted alerts available</span><b>{alerts.length}</b></div><div><span>Audit events available</span><b>{auditEvents.length}</b></div></div>
     <div className="section-title-row"><div><h3>Source benchmark reports</h3><p>Original run records and limitations behind the exploratory metrics.</p></div></div>
-    <div className="report-link-list">{researchBenchmarks.map((benchmark) => <article className="report-link-item" key={benchmark.id}><div><strong>{benchmark.name}</strong><p>{benchmark.scope} · {benchmark.runDate} · {benchmark.seedCount} seeds</p></div><div><a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Open report ↗</a><a className="admin-link" href={benchmark.workflowUrl} target="_blank" rel="noreferrer">Open workflow ↗</a></div></article>)}</div>
+    <div className="report-link-list">{researchBenchmarks.map((benchmark) => <article className="report-link-item" key={benchmark.id}><div><strong>{benchmark.name}</strong><p>{benchmark.scope} · {benchmark.runDate} · {benchmark.seedCount} seeds</p></div><div><a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Repeated-seed summary ↗</a><a className="admin-link" href={benchmark.detailedReportUrl} target="_blank" rel="noreferrer">Individual run record ↗</a><a className="admin-link" href={benchmark.workflowUrl} target="_blank" rel="noreferrer">GitHub workflow ↗</a></div></article>)}</div>
     <p className="upload-hint">CSV exports are data extracts, not a substitute for the complete run manifest. Include provenance, split design, feature decisions and leakage limitations when reporting research findings. Production workspace exports and repository CI benchmark records remain separate.</p>
   </section>;
 }
@@ -891,7 +891,8 @@ function BenchmarkCard({ benchmark, compact = false }) {
       <div className="benchmark-seeds"><strong>Per-seed test evidence</strong>{benchmark.perSeed.map((seed) => <div key={seed.seed}><span>Seed {seed.seed}</span><b>Macro-F1 {seed.macroF1.toFixed(6)}</b><span>Benign FPR {seed.fprPercent.toFixed(4)}%</span></div>)}</div>
       <div className="benchmark-feature-decisions"><strong>Documented feature exclusions in this CI experiment</strong><ul>{benchmark.excludedFeatures.map((feature) => <li key={feature}>{feature}</li>)}</ul></div>
       <p className="benchmark-caveat">{benchmark.caveat}</p>
-      <a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Read full run record ↗</a>
+      <a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Open repeated-seed summary ↗</a>
+      <a className="admin-link" href={benchmark.detailedReportUrl} target="_blank" rel="noreferrer">Open individual run record ↗</a>
       <a className="admin-link" href={benchmark.workflowUrl} target="_blank" rel="noreferrer">Open GitHub Actions run ↗</a>
     </>}
   </article>;
