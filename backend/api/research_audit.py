@@ -52,10 +52,17 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
         port_values: set[str] = set()
         rows = 0
         duplicate_rows = 0
+        duplicate_feature_rows = 0
+        conflicting_label_duplicate_rows = 0
+        conflicting_label_duplicate_groups = 0
 
         with tempfile.TemporaryDirectory(prefix="sentinelai-research-audit-") as directory:
             db = sqlite3.connect(str(Path(directory) / "rows.sqlite3"))
             db.execute("CREATE TABLE seen (digest TEXT PRIMARY KEY)")
+            db.execute(
+                "CREATE TABLE feature_labels ("
+                "digest TEXT PRIMARY KEY, first_label TEXT NOT NULL, conflicting INTEGER NOT NULL DEFAULT 0)"
+            )
             for row in reader:
                 if not row or all(not value.strip() for value in row):
                     continue
@@ -68,6 +75,29 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
                     db.execute("INSERT INTO seen(digest) VALUES (?)", (digest,))
                 except sqlite3.IntegrityError:
                     duplicate_rows += 1
+
+                label_value = row[target_index].strip()
+                feature_values = [value for index, value in enumerate(row) if index != target_index]
+                feature_canonical = json.dumps(feature_values, ensure_ascii=False, separators=(",", ":"))
+                feature_digest = hashlib.sha256(feature_canonical.encode("utf-8")).hexdigest()
+                previous = db.execute(
+                    "SELECT first_label, conflicting FROM feature_labels WHERE digest = ?",
+                    (feature_digest,),
+                ).fetchone()
+                if previous is None:
+                    db.execute(
+                        "INSERT INTO feature_labels(digest, first_label) VALUES (?, ?)",
+                        (feature_digest, label_value),
+                    )
+                else:
+                    duplicate_feature_rows += 1
+                    if previous[0] != label_value:
+                        conflicting_label_duplicate_rows += 1
+                        if not previous[1]:
+                            db.execute(
+                                "UPDATE feature_labels SET conflicting = 1 WHERE digest = ?",
+                                (feature_digest,),
+                            )
 
                 for index, value in enumerate(row):
                     value = value.strip()
@@ -91,11 +121,14 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
 
                 if port_index is not None:
                     port = row[port_index].strip()
-                    label = row[target_index].strip()
+                    label = label_value
                     if port:
                         port_values.add(port)
                         counts = port_labels.setdefault(port, Counter())
                         counts[label] += 1
+            conflicting_label_duplicate_groups = db.execute(
+                "SELECT COUNT(*) FROM feature_labels WHERE conflicting = 1"
+            ).fetchone()[0]
             db.close()
 
     numeric_findings = []
@@ -130,6 +163,19 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
         }
 
     findings = []
+    if duplicate_feature_rows:
+        findings.append({
+            "severity": "review",
+            "column": "__feature_rows__",
+            "finding": "Repeated feature vectors were compared without the target label.",
+            "duplicate_feature_rows_after_first_occurrence": duplicate_feature_rows,
+            "conflicting_label_duplicate_rows": conflicting_label_duplicate_rows,
+            "conflicting_label_duplicate_groups": conflicting_label_duplicate_groups,
+            "recommendation": (
+                "Inspect feature-identical records with different labels before splitting or training; "
+                "resolve label conflicts using documented source evidence."
+            ),
+        })
     if duplicate_pair:
         findings.append({
             "severity": "review",
@@ -160,11 +206,14 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
         })
 
     return {
-        "audit_version": 1,
+        "audit_version": 2,
         "state": "completed",
         "rows_examined": rows,
         "target_column": target_column,
         "exact_duplicate_rows_after_first_occurrence": duplicate_rows,
+        "duplicate_feature_rows_after_first_occurrence": duplicate_feature_rows,
+        "conflicting_label_duplicate_rows": conflicting_label_duplicate_rows,
+        "conflicting_label_duplicate_groups": conflicting_label_duplicate_groups,
         "numeric_missing_and_infinite": numeric_findings,
         "duplicate_feature_comparison": findings[0] if duplicate_pair else None,
         "destination_port_analysis": port_summary,
