@@ -715,6 +715,8 @@ function ModelEvaluationPage({ runs, onNavigate }) {
     <div className="section-title-row"><div><h3>Repository CI benchmark evidence</h3><p>Completed exploratory runs from fixed-seed GitHub Actions workflows. These are separate from production workspace records.</p></div><span className="section-note">NOT PRODUCTION RUNS</span></div>
     <div className="benchmark-grid">{researchBenchmarks.map((benchmark) => <BenchmarkCard key={benchmark.id} benchmark={benchmark} />)}</div>
     <p className="upload-hint">These are repeated runs on the same source datasets, not independent scientific replications. CICIDS2017 represents one DDoS scenario and needs stronger capture/session/time review. UNSW-NB15 test false-positive rates remained above the 1% validation target across all three seeds.</p>
+    <div className="section-title-row"><div><h3>Metric interpretation</h3><p>Read the false-alert burden alongside aggregate model scores.</p></div></div>
+    <div className="metric-guide"><div><strong>Macro-F1</strong><p>Unweighted mean of class-level F1 scores; useful when class sizes differ.</p></div><div><strong>Benign false-positive rate</strong><p>Share of benign test records incorrectly flagged at the validation-selected threshold.</p></div><div><strong>Threshold stability</strong><p>Thresholds are selected on validation data. Test-set results show whether that operating point transfers.</p></div><div><strong>SHAP</strong><p>Explains model behaviour on the sampled records; it does not establish causation.</p></div></div>
     <p className="upload-hint">Production workspace metrics remain separate and will appear here after an approved dataset is processed by the production worker.</p>
   </section>;
 }
@@ -848,7 +850,7 @@ function ResearchReportsPage({ runs, alerts, auditEvents, datasets }) {
     </div>
     <div className="status-list"><div><span>Completed experiments available</span><b>{completed.length}</b></div><div><span>Persisted alerts available</span><b>{alerts.length}</b></div><div><span>Audit events available</span><b>{auditEvents.length}</b></div></div>
     <div className="section-title-row"><div><h3>Source benchmark reports</h3><p>Original run records and limitations behind the exploratory metrics.</p></div></div>
-    <div className="report-link-list">{researchBenchmarks.map((benchmark) => <article className="report-link-item" key={benchmark.id}><div><strong>{benchmark.name}</strong><p>{benchmark.scope} · {benchmark.runDate} · {benchmark.seedCount} seeds</p></div><a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Open report ↗</a></article>)}</div>
+    <div className="report-link-list">{researchBenchmarks.map((benchmark) => <article className="report-link-item" key={benchmark.id}><div><strong>{benchmark.name}</strong><p>{benchmark.scope} · {benchmark.runDate} · {benchmark.seedCount} seeds</p></div><div><a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Open report ↗</a><a className="admin-link" href={benchmark.workflowUrl} target="_blank" rel="noreferrer">Open workflow ↗</a></div></article>)}</div>
     <p className="upload-hint">CSV exports are data extracts, not a substitute for the complete run manifest. Include provenance, split design, feature decisions and leakage limitations when reporting research findings. Production workspace exports and repository CI benchmark records remain separate.</p>
   </section>;
 }
@@ -887,8 +889,10 @@ function BenchmarkCard({ benchmark, compact = false }) {
     </div>
     {!compact && <>
       <div className="benchmark-seeds"><strong>Per-seed test evidence</strong>{benchmark.perSeed.map((seed) => <div key={seed.seed}><span>Seed {seed.seed}</span><b>Macro-F1 {seed.macroF1.toFixed(6)}</b><span>Benign FPR {seed.fprPercent.toFixed(4)}%</span></div>)}</div>
+      <div className="benchmark-feature-decisions"><strong>Documented feature exclusions in this CI experiment</strong><ul>{benchmark.excludedFeatures.map((feature) => <li key={feature}>{feature}</li>)}</ul></div>
       <p className="benchmark-caveat">{benchmark.caveat}</p>
       <a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Read full run record ↗</a>
+      <a className="admin-link" href={benchmark.workflowUrl} target="_blank" rel="noreferrer">Open GitHub Actions run ↗</a>
     </>}
   </article>;
 }
