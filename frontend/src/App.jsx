@@ -280,13 +280,13 @@ function App() {
         ];
         if (active === "System health") requests.push(apiRequest("/health/"));
         if (active === "Research reports") requests.push(apiRequest("/datasets/"));
-        const [runData, alertData, investigationData, auditData, healthData, datasetData] = await Promise.all(requests);
+        const [runData, alertData, investigationData, auditData, extraData] = await Promise.all(requests);
         setRuns(runData.results || runData);
         setAlerts(alertData.results || alertData);
         setInvestigations(investigationData.results || investigationData);
         setAuditEvents(auditData.results || auditData);
-        if (healthData) setSystemHealth(healthData);
-        if (datasetData) setDatasets(datasetData.results || datasetData);
+        if (active === "System health" && extraData) setSystemHealth(extraData);
+        if (active === "Research reports" && extraData) setDatasets(extraData.results || extraData);
       }
       setApiStatus("online");
     } catch (err) {
@@ -672,6 +672,8 @@ function ExplainabilityPage({ runs, alerts }) {
       <div className="section-title-row"><div><h3>Global top features</h3><p>Mean absolute SHAP contribution across the bounded explained sample, not the full dataset.</p></div></div>
       <DataTable columns={[{ key: "feature", label: "Transformed feature" }, { key: "mean_absolute_shap", label: "Mean |SHAP|", render: (r) => Number(r.mean_absolute_shap).toFixed(6) }]} rows={globalFeatures.map((item, index) => ({ ...item, id: String(index) }))} />
     </>}
+    <div className="section-title-row"><div><h3>Exploratory benchmark explanations</h3><p>Top-ranked features from the repository’s bounded 25-record SHAP samples. These are CI research notes, not explanations for production alerts.</p></div></div>
+    <div className="health-grid">{researchBenchmarks.map((benchmark) => <article className="health-card" key={benchmark.id}><small>{benchmark.name} · SHAP sample</small><strong>{benchmark.shapFeatures.slice(0, 3).join(" · ")}</strong><p>Top reported features: {benchmark.shapFeatures.join(", ")}.</p><a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Open benchmark record ↗</a></article>)}</div>
     <div className="section-title-row"><div><h3>Per-alert explanations</h3><p>Top contributing transformed features for each model-generated alert.</p></div></div>
     <DataTable columns={[
       { key: "predicted_label", label: "Predicted class" },
@@ -800,7 +802,7 @@ function csvCell(value) {
 function downloadCsv(filename, rows) {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]);
-  const content = [headers.map(csvCell).join(","), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(","))].join("\\r\\n");
+  const content = [headers.map(csvCell).join(","), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(","))].join("\r\n");
   const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -810,7 +812,7 @@ function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
-function ResearchReportsPage({ runs, alerts, auditEvents }) {
+function ResearchReportsPage({ runs, alerts, auditEvents, datasets }) {
   const completed = runs.filter((run) => run.status === "completed");
   const metricRows = completed.map((run) => {
     const metrics = run.summary?.experiment?.experiment?.final_test_results || {};
@@ -828,36 +830,31 @@ function ResearchReportsPage({ runs, alerts, auditEvents }) {
       completed_at: run.completed_at || "",
     };
   });
+  const datasetAuditRows = datasets.flatMap((dataset) => (dataset.validation_report?.research_audit?.numeric_missing_and_infinite || []).map((item) => ({ dataset: dataset.name, status: dataset.status, column: item.column, missing_values: item.missing_values, infinite_values: item.infinite_values, sha256: dataset.sha256 })));
+  const benchmarkRows = researchBenchmarks.flatMap((benchmark) => benchmark.perSeed.map((seed) => ({ dataset: benchmark.name, seed: seed.seed, macro_f1: seed.macroF1, thresholded_benign_fpr_percent: seed.fprPercent, false_alerts: seed.falseAlerts, benign_records: seed.benignRecords, evidence_type: "exploratory GitHub Actions CI" })));
   return <section className="content-panel">
-    <div className="panel-heading"><div><h3>Research reports and exports</h3><p>Export only records currently visible to your account. PDF output uses the browser print dialog.</p></div></div>
+    <div className="panel-heading"><div><h3>Research reports and exports</h3><p>Export persisted workspace evidence and access the source reports behind the repository benchmark summaries.</p></div></div>
     <div className="report-actions">
       <button className="primary-button" type="button" disabled={!metricRows.length} onClick={() => downloadCsv("sentinelai-experiment-results.csv", metricRows)}>Export experiment metrics CSV</button>
       <button className="secondary-button" type="button" disabled={!alerts.length} onClick={() => downloadCsv("sentinelai-alert-register.csv", alerts.map((item) => ({ id: item.id, predicted_label: item.predicted_label, severity: item.severity, score_uncalibrated: item.confidence, status: item.status, created_at: item.created_at })))}>Export alert register CSV</button>
       <button className="secondary-button" type="button" disabled={!auditEvents.length} onClick={() => downloadCsv("sentinelai-audit-history.csv", auditEvents.map((item) => ({ timestamp: item.created_at, actor: item.actor_username, action: item.action, entity_type: item.entity_type, entity_id: item.entity_id, summary: item.summary })))}>Export audit CSV</button>
+      <button className="secondary-button" type="button" disabled={!datasetAuditRows.length} onClick={() => downloadCsv("sentinelai-dataset-audit.csv", datasetAuditRows)}>Export dataset audit CSV</button>
+      <button className="secondary-button" type="button" disabled={!benchmarkRows.length} onClick={() => downloadCsv("sentinelai-ci-benchmark-summary.csv", benchmarkRows)}>Export CI benchmark summary</button>
       <button className="secondary-button" type="button" onClick={() => window.print()}>Print / save report as PDF</button>
     </div>
     <div className="status-list"><div><span>Completed experiments available</span><b>{completed.length}</b></div><div><span>Persisted alerts available</span><b>{alerts.length}</b></div><div><span>Audit events available</span><b>{auditEvents.length}</b></div></div>
-    <p className="upload-hint">CSV exports are data extracts, not a substitute for the complete run manifest. Include provenance, split design, feature decisions and leakage limitations when reporting research findings.</p>
-  </section>;
-}
-
-function NotificationsPage({ runs, auditEvents }) {
-  const items = [
-    ...runs.map((run) => ({ id: `run-${run.id}`, timestamp: run.updated_at || run.created_at, type: "Detection run", title: `Run ${String(run.id).slice(0, 8)} · ${run.status}`, detail: run.summary?.worker?.message || `Dataset run is ${run.status}.` })),
-    ...auditEvents.map((event) => ({ id: `audit-${event.id}`, timestamp: event.created_at, type: "Audit event", title: event.summary, detail: `${event.actor_username || "System"} · ${event.action} · ${event.entity_type}` })),
-  ].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0)).slice(0, 30);
-  return <section className="content-panel">
-    <div className="panel-heading"><div><h3>Workspace activity</h3><p>Notifications are derived from persisted run and audit records; no unverified email or push delivery is implied.</p></div></div>
-    {!items.length ? <EmptyState title="No notifications yet" detail="Run status changes and audited workspace activity will appear here." /> : <div className="activity-list">{items.map((item) => <article className="activity-item" key={item.id}><span className="activity-dot" /><div><small>{item.type} · {item.timestamp ? new Date(item.timestamp).toLocaleString() : "Time unavailable"}</small><strong>{item.title}</strong><p>{item.detail}</p></div></article>)}</div>}
+    <div className="section-title-row"><div><h3>Source benchmark reports</h3><p>Original run records and limitations behind the exploratory metrics.</p></div></div>
+    <div className="report-link-list">{researchBenchmarks.map((benchmark) => <article className="report-link-item" key={benchmark.id}><div><strong>{benchmark.name}</strong><p>{benchmark.scope} · {benchmark.runDate} · {benchmark.seedCount} seeds</p></div><a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Open report ↗</a></article>)}</div>
+    <p className="upload-hint">CSV exports are data extracts, not a substitute for the complete run manifest. Include provenance, split design, feature decisions and leakage limitations when reporting research findings. Production workspace exports and repository CI benchmark records remain separate.</p>
   </section>;
 }
 
 function SystemHealthPage({ health, apiStatus, overview, runs }) {
   const latestRun = [...runs].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at))[0];
   const checks = [
-    { label: "Django API", value: health?.status === "ok" ? "Healthy" : apiStatus, detail: "Live health endpoint response" },
+    { label: "Django API", value: health?.status === "ok" ? "Healthy" : apiStatus, detail: health?.message || "Live health endpoint response" },
     { label: "PostgreSQL", value: health?.database || "Not verified", detail: "Connection check performed by the API" },
-    { label: "Background ML worker", value: "Separate process", detail: latestRun ? `Latest persisted run: ${latestRun.status} · ${new Date(latestRun.updated_at || latestRun.created_at).toLocaleString()}` : "No worker activity has been recorded in this workspace" },
+    { label: "Background ML worker", value: latestRun?.status === "running" ? "Run active" : latestRun ? "Activity recorded" : "Not verified", detail: latestRun ? `Latest persisted run: ${latestRun.status} · ${new Date(latestRun.updated_at || latestRun.created_at).toLocaleString()}` : "No worker heartbeat is configured; process availability cannot currently be confirmed." },
     { label: "Research records", value: overview ? "Available" : "Not loaded", detail: "Counts are scoped to the signed-in workspace" },
   ];
   return <section className="content-panel">
@@ -886,18 +883,27 @@ function formatMetric(value) {
   return typeof value === "number" && Number.isFinite(value) ? value.toFixed(4) : "—";
 }
 
-function OverviewPage({ overview, apiStatus }) {
+function OverviewPage({ overview, apiStatus, onNavigate }) {
   return <>
     <div className="welcome-panel">
       <div className="welcome-copy"><div className="welcome-kicker">EVIDENCE-LED NETWORK SECURITY</div><h2>Clarity behind<br />every security signal.</h2><p>Register datasets, track detection runs, review alerts and document investigations with an auditable analyst workflow.</p><div className="welcome-actions"><span className="quiet-label">No live network monitoring or automated blocking enabled</span></div></div>
       <div className="signal-visual" aria-hidden="true"><div className="signal-ring ring-one" /><div className="signal-ring ring-two" /><div className="signal-ring ring-three" /><div className="signal-core"><span>◎</span></div><span className="signal-point point-one" /><span className="signal-point point-two" /><span className="signal-point point-three" /><span className="signal-caption">MODEL INSIGHT<br /><b>AWAITING VERIFIED DATA</b></span></div>
     </div>
+    <div className="overview-quick-actions"><button className="secondary-button" type="button" onClick={() => onNavigate("Datasets")}>Open dataset registry →</button><button className="secondary-button" type="button" onClick={() => onNavigate("Dataset Research Audit")}>Review research audit →</button><button className="secondary-button" type="button" onClick={() => onNavigate("Threat alerts")}>Review alert queue →</button></div>
     <div className="section-title-row"><div><h3>Operational records</h3><p>Persisted workflow counts from the Django API.</p></div><span className="section-note">DATABASE SUMMARY</span></div>
     <div className="status-grid">
       <MetricCard label="DATASETS" value={overview?.datasets ?? "—"} detail={`${overview?.validated_datasets ?? 0} basic checks passed · ${overview?.approved_datasets ?? 0} research approved`} tone="blue" />
       <MetricCard label="DETECTION RUNS" value={overview?.detection_runs ?? "—"} detail={`${overview?.active_runs ?? 0} queued or running`} tone="violet" />
       <MetricCard label="OPEN ALERTS" value={overview?.open_alerts ?? "—"} detail={`${overview?.critical_alerts ?? 0} critical unresolved`} tone="amber" />
       <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" />
+    </div>
+    <div className="section-title-row"><div><h3>Research workflow</h3><p>Move through the evidence and approval gates before running an experiment.</p></div><span className="section-note">CURRENT WORKSPACE</span></div>
+    <div className="workflow-steps">
+      <button type="button" onClick={() => onNavigate("Datasets")}><span>01</span><strong>Register dataset</strong><small>{overview?.datasets ?? 0} registered</small></button>
+      <button type="button" onClick={() => onNavigate("Dataset Research Audit")}><span>02</span><strong>Validate & inspect</strong><small>{overview?.validated_datasets ?? 0} basic checks passed</small></button>
+      <button type="button" onClick={() => onNavigate("Datasets")}><span>03</span><strong>Human approval</strong><small>{overview?.approved_datasets ?? 0} approved</small></button>
+      <button type="button" onClick={() => onNavigate("Detection runs")}><span>04</span><strong>Run experiment</strong><small>{overview?.detection_runs ?? 0} recorded runs</small></button>
+      <button type="button" onClick={() => onNavigate("Threat alerts")}><span>05</span><strong>Review findings</strong><small>{overview?.open_alerts ?? 0} open alerts</small></button>
     </div>
     <div className="lower-grid">
       <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>Queued ML worker</span><b>Separate process</b></div><div><span>SHAP explanations</span><b>Worker-integrated</b></div><div><span>CSV file storage</span><b>Private storage configured</b></div></div></section>
