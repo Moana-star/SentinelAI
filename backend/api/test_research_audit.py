@@ -37,6 +37,20 @@ class ResearchAuditTests(SimpleTestCase):
         )
         self.assertEqual(report["exact_duplicate_rows_after_first_occurrence"], 0)
 
+    def test_detects_feature_duplicates_with_conflicting_labels(self):
+        report = self.audit(
+            "Feature,Other,Label\n"
+            "1,alpha,BENIGN\n"
+            "1,alpha,DoS\n"
+            "2,beta,BENIGN\n"
+            "1,alpha,BENIGN\n"
+        )
+        self.assertEqual(report["duplicate_feature_rows_after_first_occurrence"], 2)
+        self.assertEqual(report["conflicting_label_duplicate_rows"], 1)
+        self.assertEqual(report["conflicting_label_duplicate_groups"], 1)
+        finding = next(item for item in report["findings"] if item["column"] == "__feature_rows__")
+        self.assertEqual(finding["conflicting_label_duplicate_groups"], 1)
+
     def test_reports_missing_and_infinite_numeric_values(self):
         report = self.audit(
             "Duration,Destination Port,Label\n"
