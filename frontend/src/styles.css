@@ -267,3 +267,139 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .metric-guide strong{display:block;color:#e0e8f6;font:600 10px Manrope,sans-serif;margin-bottom:5px}
 .metric-guide p{margin:0;color:#8799b4;font-size:9px;line-height:1.6}
 @media(max-width:720px){.metric-guide{grid-template-columns:1fr}}
+
+
+/* Readability and natural page scrolling */
+html, body, #root {
+  min-height: 100%;
+  height: auto;
+  overflow-y: auto;
+}
+body { font-size: 14px; }
+.app-shell { min-height: 100vh; height: auto; overflow: visible; }
+.main-area { min-height: 100vh; height: auto; overflow: visible; }
+.page-content { height: auto; min-height: calc(100vh - 68px); overflow: visible; padding-bottom: 42px; }
+
+/* Keep the navigation accessible without trapping the page scroll. */
+.sidebar {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.navigation { min-height: 0; }
+
+/* Comfortable desktop reading sizes across every workspace page. */
+.workspace-label { font-size: 11px; }
+.nav-section-label { font-size: 10px; }
+.nav-item { font-size: 14px; }
+.nav-icon { font-size: 18px; }
+.nav-soon { font-size: 11px; }
+.environment-card strong { font-size: 12px; }
+.environment-card small { font-size: 11px; }
+.sidebar-foot { font-size: 9px; }
+.breadcrumb { font-size: 13px; }
+.api-indicator { font-size: 11px; }
+.user-chip { font-size: 12px; }
+.user-avatar { font-size: 12px; }
+.eyebrow { font-size: 11px; }
+.page-heading h1, h1 { font-size: 32px; }
+.page-heading p { font-size: 14px; line-height: 1.6; }
+.build-tag { font-size: 10px; }
+.welcome-kicker { font-size: 11px; }
+.welcome-copy h2 { font-size: 34px; }
+.welcome-copy p { font-size: 14px; line-height: 1.75; }
+.primary-button { font-size: 13px; padding: 11px 15px; }
+.quiet-label { font-size: 12px; }
+.section-title-row h3, .panel-heading h3 { font-size: 16px; }
+.section-title-row p, .panel-heading p { font-size: 13px; line-height: 1.6; }
+.section-note { font-size: 10px; }
+.status-label { font-size: 10px; }
+.status-value { font-size: 18px; }
+.status-detail { font-size: 12px; line-height: 1.5; }
+.empty-state strong { font-size: 14px; }
+.empty-state span { font-size: 12px; line-height: 1.7; }
+.empty-state button { font-size: 12px; }
+.principle-top { font-size: 10px; }
+.principle-panel h3 { font-size: 22px; }
+.principle-panel p { font-size: 13px; line-height: 1.75; }
+.principle-foot { font-size: 10px; }
+.page-footer { font-size: 10px; line-height: 1.6; }
+
+/* Forms, tables, empty states and research panels. */
+.auth-card>p { font-size: 14px; }
+.auth-card label, .workflow-form label { font-size: 11px; }
+.auth-card input, .workflow-form input, .workflow-form select,
+.workflow-form textarea, .table-wrap select { font-size: 14px; min-height: 42px; }
+.auth-foot, .auth-switch { font-size: 12px; line-height: 1.7; }
+.text-link { font-size: 12px; }
+.notice { font-size: 13px; line-height: 1.65; }
+.content-panel { padding: 22px; }
+.table-wrap th { font-size: 10px; }
+.table-wrap td { font-size: 13px; line-height: 1.6; }
+.table-empty strong, .placeholder-state h3 { font-size: 16px; }
+.table-empty>span, .placeholder-state p { font-size: 13px; line-height: 1.7; }
+.state-pill, .severity-pill { font-size: 10px; }
+.status-list>div { font-size: 13px; }
+.status-list b { font-size: 11px; }
+.upload-hint { font-size: 12px; }
+.workflow-steps button>span { font-size: 11px; }
+.workflow-steps button strong { font-size: 13px; }
+.workflow-steps button small { font-size: 12px; line-height: 1.5; }
+.audit-table-controls label { font-size: 11px; }
+.audit-table-controls input { font-size: 14px; min-height: 42px; }
+.benchmark-card-heading small { font-size: 10px; }
+.benchmark-card-heading h3 { font-size: 16px; }
+.benchmark-card-heading p { font-size: 12px; }
+.benchmark-metrics small, .benchmark-metrics span { font-size: 11px; }
+.benchmark-metrics strong { font-size: 21px; }
+.benchmark-seeds>strong { font-size: 12px; }
+.benchmark-seeds>div { font-size: 11px; }
+.benchmark-seeds b { font-size: 11px; }
+.benchmark-caveat { font-size: 12px; line-height: 1.7; }
+.report-link-item strong { font-size: 13px; }
+.report-link-item p { font-size: 12px; line-height: 1.6; }
+.benchmark-feature-decisions strong { font-size: 12px; }
+.benchmark-feature-decisions ul { font-size: 12px; line-height: 1.8; }
+.metric-guide strong { font-size: 13px; }
+.metric-guide p { font-size: 12px; line-height: 1.7; }
+.analytics-card h3 { font-size: 16px; }
+.analytics-card ul { font-size: 12px; line-height: 1.8; }
+.bar-row { font-size: 12px; }
+.bar-row b { font-size: 12px; }
+.health-card small { font-size: 11px; }
+.health-card strong { font-size: 18px; }
+.health-card p { font-size: 12px; line-height: 1.7; }
+.activity-item small { font-size: 11px; }
+.activity-item strong { font-size: 14px; }
+.activity-item p { font-size: 13px; line-height: 1.7; }
+.matrix-output { font-size: 13px; }
+.empty-action, .secondary-button { font-size: 12px; }
+
+/* Narrow screens: keep the document scrollable and navigation horizontally usable. */
+@media(max-width:720px) {
+  .sidebar {
+    position: relative;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .navigation {
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex: none;
+  }
+  .nav-item { font-size: 13px; }
+  .main-area { min-height: 0; }
+  .page-content { min-height: 0; padding-bottom: 36px; }
+  .page-heading h1, h1 { font-size: 27px; }
+  .page-heading p { font-size: 13px; }
+  .welcome-copy h2 { font-size: 29px; }
+  .welcome-copy p { font-size: 13px; }
+  .status-detail { font-size: 11px; }
+  .table-wrap td { font-size: 12px; }
+  .content-panel { padding: 16px; }
+}
