@@ -33,6 +33,8 @@ from .serializers import (
 )
 
 
+logger = logging.getLogger(__name__)
+
 @api_view(["GET"])
 @permission_classes([permissions.AllowAny])
 def health_check(request):
