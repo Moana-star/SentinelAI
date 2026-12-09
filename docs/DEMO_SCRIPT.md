@@ -38,12 +38,13 @@
 1. Open the dataset area.
 2. Upload `research/datasets/demo/sentinelai_synthetic_flows.csv`.
 3. Show the detected schema, target column, row/feature counts, validation status and checksum.
-4. Explain any identifier or timestamp findings. Do not automatically exclude a flagged field without a documented feature decision.
-5. Show provenance and licensing fields.
+4. Open **Dataset Research Audit** under AI RESEARCH LAB. Show the production CICIDS2017 audit: 2,633 exact duplicate rows, the exact duplicate `Fwd Header Length.1` column, 34 infinite values in each of `Flow Bytes/s` and `Flow Packets/s`, and the strong `Destination Port`/label association.
+5. State explicitly that this dataset remains **validated, not research-approved**. The audit is evidence for human review; it did not remove features or train a model.
+6. Show provenance and licensing fields. Use the labelled synthetic CSV for the model-run demonstration unless a separately authorised and approved research dataset is available.
 
 **Say:**
 
-"Every dataset is treated as untrusted input. SentinelAI validates its structure, records a checksum and provenance, and surfaces potential identifier or timestamp leakage for human review. A dataset is not automatically research-approved just because it passes structural validation."
+"Every dataset is treated as untrusted input. SentinelAI validates its structure, records a checksum and provenance, and runs a separate research audit for duplicate rows, duplicate feature vectors, label conflicts, non-finite values and suspicious feature distributions. Our CICIDS2017 intake audit found a duplicate header and strong destination-port association, so that dataset remains unapproved pending documented review. Passing structural checks is not the same as research approval."
 
 ## 2:10–2:50 — Approval and model run
 
@@ -93,6 +94,9 @@ No. It evaluates authorised, labelled network-flow datasets. Live packet capture
 **Does a high model score prove malicious activity?**  
 No. A model score is a triage signal. SHAP explains model behaviour, not causality, and analysts must validate findings.
 
+**What did the production dataset audit find?**  
+The CICIDS2017 Friday-afternoon DDoS file had 2,633 exact duplicate rows, an exact duplicate Fwd Header Length.1 feature, 34 infinite values in each of two rate columns, and a strong destination-port/label association. The audit found no feature-identical conflicting-label groups. The dataset remains unapproved until an authorised reviewer documents feature handling and split strategy.
+
 **How do you address data leakage?**  
 The intake process records schema findings and requires explicit feature decisions and administrator review. Current fingerprint-based duplicate controls are limited; capture-, host-, session- and temporal independence still require further validation.
 
@@ -106,6 +110,7 @@ CICIDS2017 evidence covers one DDoS scenario. UNSW-NB15 produced a 4.473% benign
 
 - [ ] Production URL loads in a private browser without Vercel team authentication.
 - [ ] The demo analyst and administrator accounts are authorised and work.
+- [ ] The Dataset Research Audit screenshot shows the real production findings and clearly retains the unapproved status.
 - [ ] One complete dataset lifecycle has been executed and captured on the actual deployed application.
 - [ ] Screenshots are genuine, current and contain no secrets or personal network data.
 - [ ] Synthetic data are labelled as synthetic in every slide/screenshot.
