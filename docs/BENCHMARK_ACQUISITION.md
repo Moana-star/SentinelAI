@@ -28,7 +28,7 @@ the dataset authority; the Hugging Face copy is a transport mirror.
    manifest and the actual schema/class-distribution inspection report.
 4. Review every flagged feature against dataset documentation and the research
    protocol. Create explicit JSON decisions with a reason for each flagged field.
-5. Confirm the official UNB terms and use the repository's reviewed feature-decision file. The current workflow records the official citation and redistribution conditions.
+5. Review the official UNB page's dataset availability and citation instructions. Do not infer a general commercial-use licence or redistribution permission beyond the publisher's explicit terms.
 6. Review the recorded result and its limitations before presenting metrics as research findings.
 
 The repository includes an initial, documented feature review at
@@ -38,11 +38,13 @@ endpoint context, and excludes `Fwd Header Length.1` because direct comparison
 of the pinned file showed it is identical to `Fwd Header Length` in all 225,745
 rows. The original CSV is not changed.
 
-The official UNB dataset page states that the dataset is publicly available for
-research and that redistribution, republication and mirroring are permitted
-provided the dataset and its research paper are cited. The workflow records
-that statement as the dataset terms, rather than assigning an unrelated
-open-source software licence.
+The official UNB dataset page describes the dataset as publicly available
+for researchers and requests citation of the dataset paper. The page does not
+set out an SPDX licence or expressly grant commercial-use, redistribution,
+republication or mirroring rights. Treat research availability and citation
+guidance as the publisher's stated information; do not claim broader rights
+without written clarification from CIC/UNB. This is separate from the licence
+for SentinelAI's own source code.
 
 The experiment uses the reproducible training/validation/test pipeline and
 optionally adds XGBoost to Logistic Regression, Decision Tree and Random Forest.
