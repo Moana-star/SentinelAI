@@ -11,7 +11,7 @@
 - Vercel project: `sentinelai`, linked to `Moana-star/SentinelAI`.
 - Production URL: https://sentinelai-ruddy-pi.vercel.app
 - Vercel reports a READY Production deployment for application commit `d2b6380`. The Dataset Research Audit page is included under AI RESEARCH LAB.
-- The later commits in this verification window add CI/operations tooling and documentation; they do not intentionally change the application UI or API.
+- The production application now includes the Dataset Research Audit page and the version-2 duplicate-feature and conflicting-label summary. The subsequent submission-readiness update is documentation-only.
 - On 8 December 2026, Vercel SSO protection was changed to apply to preview deployments only. The production `.vercel.app` URL is configured for public evaluator access; preview deployments remain protected.
 - No custom domain is attached. The application must enforce its own authentication and role permissions; do not rely on Vercel SSO as application authorization.
 
@@ -23,7 +23,7 @@
 | Database migrations | 23 Django migration records on isolated restored branch | Verified |
 | Encrypted PostgreSQL backup | Run `47831758332`; encrypted custom-format dump, SHA-256 manifest and artifact upload | Passed |
 | Isolated PostgreSQL restore | Run `48058430047`; checksum, GPG decryption, archive validation, restore, 15 public tables and 23 migration rows | Passed |
-| Scheduled worker | Run `47831554129`; configuration and worker commands executed, but no pending dataset or queued run existed | Infrastructure only |
+| Scheduled worker | Run `48241965884`; validated the worker environment, completed production research audit v2 for the registered CICIDS2017 dataset, and found no approved run to process | Passed; audit report and event saved |
 | Private Vercel Blob | Private store active and connected; last observed object count 0 | Configured, no existing object to recover |
 | Private Blob recovery canary | Run `48063471546`; both upload/encrypt and restore/verify jobs succeeded; both canary objects deleted | Passed synthetic object recovery |
 
@@ -45,7 +45,7 @@ This is a recovery canary, not a backup of every dataset or model artifact. The 
 
 ## 4. Application workflow still requiring production evidence
 
-The codebase contains authentication, owner-scoped permissions, CSV validation, approval gates, a scheduled worker, model evaluation, SHAP explanations, alert review and audit history. CI now passes 40 Django tests, including a new complete synthetic backend integration test from upload through administrator approval, worker execution, alert review, investigation and audit. This is local test storage, not proof of the production browser/Blob workflow.
+The codebase contains authentication, owner-scoped permissions, CSV validation, approval gates, a scheduled worker, model evaluation, SHAP explanations, alert review and audit history. CI passes 50 Django tests, including a complete synthetic backend integration test from upload through administrator approval, worker execution, alert review, investigation and audit. This is local test storage, not proof of the production browser/Blob workflow.
 
 However, a complete authenticated production journey has not yet been verified:
 1. registration and sign-in with a real browser session;
@@ -123,6 +123,6 @@ The frontend dependency audit workflow uses read-only repository permissions and
 
 **Status: not yet final-submission ready.**
 
-The production alias `sentinelai-ruddy-pi.vercel.app` resolves to a READY deployment for commit `d2b63803ec644901ddd6e28452488a79946c0d57`. The Dataset Research Audit navigation and page are deployed. The public landing-page HTML was successfully fetched without Vercel team authentication. Later commits update documentation, dependency constraints, CI workflows and automated integration tests without changing the product interface. Latest CI run `48064786850` passed all four jobs. Interactive sign-in and the authenticated browser workflow still require a controlled user session. Vercel SSO protects preview deployments only; production is configured for public evaluator access. Production HTTPS redirection and one-year HSTS are configured. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, independent security review, source-level licence verification, stronger capture/session/time leakage evaluation, and a final interactive sign-in check from an unaffiliated browser. The production CICIDS2017 intake audit is complete, but its findings are not an approval decision.
+The production alias `sentinelai-ruddy-pi.vercel.app` resolves to a READY deployment for commit `d2b63803ec644901ddd6e28452488a79946c0d57`. The Dataset Research Audit navigation and page are deployed. The public landing-page HTML was successfully fetched without Vercel team authentication. Later commits update documentation, dependency constraints, CI workflows and automated integration tests without changing the product interface. Latest full CI run `48241965751` passed all four jobs. Interactive sign-in and the authenticated browser workflow still require a controlled user session. Vercel SSO protects preview deployments only; production is configured for public evaluator access. Production HTTPS redirection and one-year HSTS are configured. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, independent security review, source-level licence verification, stronger capture/session/time leakage evaluation, and a final interactive sign-in check from an unaffiliated browser. The production CICIDS2017 intake audit is complete, but its findings are not an approval decision.
 
 The most valuable next proof is a complete synthetic software smoke test through the actual production UI, followed by the same lifecycle with a properly licensed and approved research dataset. Synthetic results must remain separate from scientific findings.
