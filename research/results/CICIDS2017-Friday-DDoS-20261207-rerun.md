@@ -19,7 +19,7 @@
 - Missing target labels: 0; numeric infinite values: 64.
 - Repeated source header: `Fwd Header Length`.
 
-The mirror revision is pinned. The SHA-256 verifies the downloaded bytes against that mirror artifact; it is not a separately signed checksum from UNB. The acquisition workflow records UNB's research and redistribution-with-citation terms. Cite the official dataset page and associated paper when reusing results.
+The mirror revision is pinned. The SHA-256 verifies the downloaded bytes against that mirror artifact; it is not a separately signed checksum from UNB. The official UNB page describes CICIDS2017 as publicly available for researchers and requests citation of the associated paper. It does not expressly set out commercial-use or redistribution rights; do not claim those rights without written clarification from CIC/UNB.
 
 ## Feature review
 
