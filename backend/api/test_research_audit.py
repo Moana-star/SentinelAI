@@ -27,6 +27,16 @@ class ResearchAuditTests(SimpleTestCase):
         self.assertEqual(report["destination_port_analysis"]["distinct_nonempty_ports"], 2)
         self.assertTrue(report["human_review_required"])
 
+    def test_duplicate_hash_preserves_field_boundaries_and_whitespace(self):
+        report = self.audit(
+            "Feature,Label\n"
+            '"left\\x1fmiddle",right\n'
+            'left,"middle\\x1fright"\n'
+            '" value ",BENIGN\n'
+            "value,BENIGN\n"
+        )
+        self.assertEqual(report["exact_duplicate_rows_after_first_occurrence"], 0)
+
     def test_reports_missing_and_infinite_numeric_values(self):
         report = self.audit(
             "Duration,Destination Port,Label\n"
