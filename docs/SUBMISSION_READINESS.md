@@ -4,13 +4,13 @@
 **Repository:** `Moana-star/SentinelAI`  
 **Production branch:** `main`  
 **Repository state:** current changes are tracked on the `main` branch; see the repository commit history for the exact revision.  
-**Latest verified Vercel Production application commit:** `d2b63803ec644901ddd6e28452488a79946c0d57`
+**Latest verified Vercel Production application commit:** `7a76484a176677c34029fe1384ce29d69bc8f5ac`
 
 ## 1. Production deployment and access
 
 - Vercel project: `sentinelai`, linked to `Moana-star/SentinelAI`.
 - Production URL: https://sentinelai-ruddy-pi.vercel.app
-- Vercel reports a READY Production deployment for application commit `d2b6380`. The Dataset Research Audit page is included under AI RESEARCH LAB.
+- Vercel reports a READY Production deployment for application commit `7a76484a176677c34029fe1384ce29d69bc8f5ac` (deployment `dpl_FVrkQEYuhWFRpKdSphgNFHL91bdU`). The Dataset Research Audit page is included under AI RESEARCH LAB.
 - The production application now includes the Dataset Research Audit page and the version-2 duplicate-feature and conflicting-label summary. The subsequent submission-readiness update is documentation-only.
 - On 8 December 2026, Vercel SSO protection was changed to apply to preview deployments only. The production `.vercel.app` URL is configured for public evaluator access; preview deployments remain protected.
 - No custom domain is attached. The application must enforce its own authentication and role permissions; do not rely on Vercel SSO as application authorization.
@@ -83,9 +83,9 @@ Port 80 accounted for 128,024 DDoS and 8,927 BENIGN rows. The most frequent port
 ## 5. Authentication and email
 
 - Automated tests cover registration, sign-in, role assignment, password-reset token generation, single-use token completion and generic responses for unknown email addresses.
-- Production SMTP is not configured: the last Vercel environment listing showed blank `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`.
-- Configure an authorised sender and provider credential directly in Vercel's encrypted environment manager. For Gmail, use a Google App Password after enabling 2-Step Verification. Never paste the password into chat or commit it.
-- Redeploy after changing production environment variables and verify real delivery and password-reset completion.
+- Gmail SMTP transport settings are already present in Vercel (`smtp.gmail.com`, port `587`, STARTTLS enabled, implicit SSL disabled), and `FRONTEND_BASE_URL` points to the production app. However, the production `EMAIL_HOST_USER`, sensitive `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL` values are blank, so password-reset delivery is not configured or verified.
+- The account owner must supply the Gmail sender address and create a Google App Password after enabling 2-Step Verification, then enter both privately in Vercel's encrypted Production environment settings. Set `DEFAULT_FROM_EMAIL` to a sender identity controlled by that account (for example `SentinelAI <sender@gmail.com>`). Never paste the password into chat or commit it.
+- Redeploy after changing production environment variables and verify real delivery and password-reset completion. Do not claim this is complete until a real message is received and the reset token is successfully used.
 - An earlier workspace observation showed the signed-in account as Research Evaluator, which is read-only. An authorised administrator must grant the least privilege needed for analyst testing and approve any research dataset. Do not bypass role controls for a demo.
 
 ## 6. Machine-learning evidence and limitations
@@ -114,8 +114,10 @@ The frontend dependency audit workflow uses read-only repository permissions and
 ## 8. Documentation, licensing and presentation
 
 - Architecture, security, test plan and submission readiness records have been updated to reflect the verified state and outstanding limitations.
-- Dataset sources and attribution requirements are documented.
-- The repository currently has no open-source licence. The owner must choose reuse terms before adding one.
+- The official UNB CICIDS2017 page states that the dataset is publicly available for researchers and asks users to cite the 2018 Sharafaldin, Lashkari and Ghorbani paper. The page does not identify an SPDX licence or expressly grant commercial reuse/redistribution rights. Treat this as research availability plus attribution guidance, not as a verified permissive open-source licence. See https://www.unb.ca/cic/datasets/ids-2017.html and DOI `10.5220/0006639801080116`.
+- The registered file was acquired through a third-party Hugging Face mirror. Its exact repository/revision and file-level source hash must be recorded and matched to the original UNB distribution before claiming exact provenance. Prefer a fresh download from the official UNB link and compare hashes; if the hashes differ, document the transformation and do not silently relabel the mirror file as an original byte-for-byte copy.
+- Until the publisher confirms otherwise, do not redistribute the dataset or claim commercial-use permission. Request written clarification from CIC/UNB if commercial deployment or redistribution is planned.
+- The SentinelAI code repository currently has no open-source licence. The owner must choose code reuse terms separately; a dataset's terms do not license the software.
 - Prepare screenshots only from a real, authorised test session. Clearly label synthetic data and do not fabricate operational counters or benchmark claims.
 - Demonstration must state that SentinelAI analyses labelled flow datasets and supports human review; it does not monitor live networks or automatically block traffic.
 
@@ -123,6 +125,6 @@ The frontend dependency audit workflow uses read-only repository permissions and
 
 **Status: not yet final-submission ready.**
 
-The production alias `sentinelai-ruddy-pi.vercel.app` resolves to a READY deployment for commit `d2b63803ec644901ddd6e28452488a79946c0d57`. The Dataset Research Audit navigation and page are deployed. The public landing-page HTML was successfully fetched without Vercel team authentication. Later commits update documentation, dependency constraints, CI workflows and automated integration tests without changing the product interface. Latest full CI run `48241965751` passed all four jobs. Interactive sign-in and the authenticated browser workflow still require a controlled user session. Vercel SSO protects preview deployments only; production is configured for public evaluator access. Production HTTPS redirection and one-year HSTS are configured. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email configuration and verification, independent security review, source-level licence verification, stronger capture/session/time leakage evaluation, and a final interactive sign-in check from an unaffiliated browser. The production CICIDS2017 intake audit is complete, but its findings are not an approval decision.
+The production alias `sentinelai-ruddy-pi.vercel.app` resolves to a READY deployment for commit `d2b63803ec644901ddd6e28452488a79946c0d57`. The Dataset Research Audit navigation and page are deployed. The public landing-page HTML was successfully fetched without Vercel team authentication. Later commits update documentation, dependency constraints, CI workflows and automated integration tests without changing the product interface. Latest full CI run `48241965751` passed all four jobs. Interactive sign-in and the authenticated browser workflow still require a controlled user session. Vercel SSO protects preview deployments only; production is configured for public evaluator access. Production HTTPS redirection and one-year HSTS are configured. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email credentials/sender and delivery verification, independent security review, exact mirror-to-official-source provenance and any commercial-use clarification, stronger capture/session/time leakage evaluation, and a final interactive sign-in check from an unaffiliated browser. The production CICIDS2017 intake audit is complete, but its findings are not an approval decision.
 
-The most valuable next proof is a complete synthetic software smoke test through the actual production UI, followed by the same lifecycle with a properly licensed and approved research dataset. Synthetic results must remain separate from scientific findings.
+The most valuable next proof is a complete synthetic software smoke test through the actual production UI, followed by the same lifecycle with a properly sourced and approved research dataset. Synthetic results must remain separate from scientific findings. The exact leakage experiment protocol is recorded in `docs/RESEARCH_REVIEW_PLAN.md`.
