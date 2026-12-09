@@ -20,6 +20,18 @@ class UploadedCsvInspectionTests(SimpleTestCase):
         self.assertEqual(uploaded.read().decode("utf-8"), source)
         self.assertEqual(len(report["sha256"]), 64)
 
+
+    def test_storage_file_wrapper_is_inspected(self):
+        from django.core.files import File
+        from django.core.files.base import ContentFile
+
+        source = "Flow Duration,Label\\n10,BENIGN\\n20,DoS\\n"
+        wrapped = File(ContentFile(source.encode("utf-8")), name="flows.csv")
+        report = inspect_uploaded_csv(wrapped, target_column="Label")
+        self.assertEqual(report["row_count"], 2)
+        self.assertEqual(report["feature_count"], 1)
+        self.assertTrue(report["basic_checks_passed"])
+
     def test_blank_lines_are_ignored(self):
         uploaded = self.upload("flows.csv", "duration,Label\n\n1,BENIGN\n2,DoS\n")
         report = inspect_uploaded_csv(uploaded, target_column="Label")
