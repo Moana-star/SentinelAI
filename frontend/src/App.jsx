@@ -682,7 +682,7 @@ function ExplainabilityPage({ runs, alerts }) {
   </section>;
 }
 
-function ModelEvaluationPage({ runs }) {
+function ModelEvaluationPage({ runs, onNavigate }) {
   const completed = runs.filter((run) => run.status === "completed" && run.summary?.experiment?.experiment?.final_test_results);
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Model evaluation</h3><p>Metrics below come only from completed recorded runs. Synthetic CI fixtures are not research findings.</p></div></div>
@@ -697,7 +697,7 @@ function ModelEvaluationPage({ runs }) {
       { key: "throughput", label: "Test rows / sec", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.prediction_rows_per_second) },
       { key: "alerts", label: "Alerts stored", render: (r) => r.summary?.alert_count ?? 0 },
       { key: "status", label: "Status" },
-    ]} rows={completed.map((run) => ({ ...run, id: run.id }))} emptyTitle="No measured experiment results" emptyDetail="Run the worker on a research-approved labelled CSV. No benchmark results are fabricated or pre-filled." />
+    ]} rows={completed.map((run) => ({ ...run, id: run.id }))} emptyTitle="No production workspace runs yet" emptyDetail="This account has no completed detection runs. The separately listed repository CI experiments below are exploratory benchmark evidence, not production workspace runs." actionLabel="Open detection runs" onAction={() => onNavigate("Detection runs")} />
     <div className="section-title-row"><div><h3>Per-class test performance</h3><p>Class-level precision, recall, F1 and support from each completed run.</p></div></div>
     <DataTable columns={[
       { key: "run", label: "Run", render: (r) => String(r.run_id).slice(0, 8) },
@@ -710,7 +710,10 @@ function ModelEvaluationPage({ runs }) {
       const metrics = run.summary?.experiment?.experiment?.final_test_results || {};
       return <div className="analytics-card" key={run.id}><h3>Run {String(run.id).slice(0, 8)} · {metrics.class_labels?.join(" / ") || "Classes"}</h3><pre className="matrix-output">{(metrics.confusion_matrix || []).map((row) => row.join("   ")).join("\\n") || "No confusion matrix recorded"}</pre></div>;
     })}
-    <p className="upload-hint">Review the run manifest for split counts, threshold selection, provenance, feature decisions, confusion matrix, per-class results and known leakage limitations before reporting metrics. AUC values may be unavailable when a split lacks a required class.</p>
+    <div className="section-title-row"><div><h3>Repository CI benchmark evidence</h3><p>Completed exploratory runs from fixed-seed GitHub Actions workflows. These are separate from production workspace records.</p></div><span className="section-note">NOT PRODUCTION RUNS</span></div>
+    <div className="benchmark-grid">{researchBenchmarks.map((benchmark) => <BenchmarkCard key={benchmark.id} benchmark={benchmark} />)}</div>
+    <p className="upload-hint">These are repeated runs on the same source datasets, not independent scientific replications. CICIDS2017 represents one DDoS scenario and needs stronger capture/session/time review. UNSW-NB15 test false-positive rates remained above the 1% validation target across all three seeds.</p>
+    <p className="upload-hint">Production workspace metrics remain separate and will appear here after an approved dataset is processed by the production worker.</p>
   </section>;
 }
 
@@ -728,7 +731,7 @@ function UserManagementPage() {
   </section>;
 }
 
-function ThreatAnalyticsPage({ runs, alerts, investigations }) {
+function ThreatAnalyticsPage({ runs, alerts, investigations, onNavigate }) {
   const severityOrder = ["critical", "high", "medium", "low"];
   const severityCounts = severityOrder.map((severity) => ({
     id: severity, severity, count: alerts.filter((item) => item.severity === severity).length,
@@ -750,6 +753,7 @@ function ThreatAnalyticsPage({ runs, alerts, investigations }) {
       <MetricCard label="OPEN INVESTIGATIONS" value={investigations.filter((item) => item.status !== "resolved").length} detail="Awaiting analyst resolution" tone="green" />
       <MetricCard label="COMPLETED RUNS" value={runs.filter((item) => item.status === "completed").length} detail="Recorded experiments" tone="violet" />
     </div>
+    {!alerts.length && <EmptyState title="No production alert activity yet" detail="No persisted alerts are available in this workspace. This is expected until an approved dataset completes a production detection run; repository CI benchmarks do not create workspace alerts." actionLabel="Review dataset research audit" onAction={() => onNavigate("Dataset Research Audit")} />}
     <div className="analytics-grid">
       <div className="analytics-card"><h3>Alert severity distribution</h3>{severityCounts.map((item) => <div className="bar-row" key={item.id}><span>{item.severity}</span><div className="bar-track"><i style={{ width: `${alerts.length ? item.count / alerts.length * 100 : 0}%` }} /></div><b>{item.count}</b></div>)}</div>
       <div className="analytics-card"><h3>Alert workflow status</h3>{statusCounts.map((item) => <div className="bar-row" key={item.id}><span>{item.status.replace("_", " ")}</span><div className="bar-track"><i style={{ width: `${alerts.length ? item.count / alerts.length * 100 : 0}%` }} /></div><b>{item.count}</b></div>)}</div>
@@ -758,7 +762,7 @@ function ThreatAnalyticsPage({ runs, alerts, investigations }) {
   </section>;
 }
 
-function ModelComparisonPage({ runs }) {
+function ModelComparisonPage({ runs, onNavigate }) {
   const completed = runs.filter((run) => run.status === "completed" && run.summary?.experiment?.experiment?.final_test_results);
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Model comparison</h3><p>Compare completed, recorded experiments only. Rows are not comparable when their datasets, splits or evaluation protocols differ.</p></div></div>
@@ -774,7 +778,17 @@ function ModelComparisonPage({ runs }) {
       { key: "f1", label: "Macro F1", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.f1_macro) },
       { key: "fpr", label: "Benign FPR", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.benign_false_positive_rate) },
       { key: "throughput", label: "Test rows/sec", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.prediction_rows_per_second) },
-    ]} rows={completed} emptyTitle="No completed models to compare" emptyDetail="Complete a benchmark experiment to populate this comparison. No model scores are pre-filled." />
+    ]} rows={completed} emptyTitle="No production models to compare yet" emptyDetail="No completed runs are stored in this production workspace. Repository CI benchmarks are shown separately below and must not be treated as a controlled head-to-head comparison." actionLabel="Open detection runs" onAction={() => onNavigate("Detection runs")} />
+    <div className="section-title-row"><div><h3>Cross-dataset benchmark context</h3><p>Published CI summaries for two different datasets and protocols. These figures are not a head-to-head model ranking.</p></div><span className="section-note">EXPLORATORY ONLY</span></div>
+    <DataTable columns={[
+      { key: "name", label: "Dataset / scope" },
+      { key: "seedCount", label: "Seeds" },
+      { key: "meanMacroF1", label: "Mean test macro-F1", render: (r) => r.meanMacroF1.toFixed(6) },
+      { key: "fprPercent", label: "Mean thresholded benign FPR", render: (r) => `${r.fprPercent.toFixed(4)}%` },
+      { key: "models", label: "Selected model(s)" },
+    ]} rows={researchBenchmarks.map((item) => ({ ...item, id: item.id, models: item.selectedModels }))} />
+    <div className="benchmark-grid">{researchBenchmarks.map((benchmark) => <BenchmarkCard key={benchmark.id} benchmark={benchmark} compact />)}</div>
+    <p className="upload-hint">The datasets, feature sets, partition designs and class distributions differ. Compare results within each dataset across identical splits; do not rank these two rows as if they were trained and tested under one shared protocol.</p>
   </section>;
 }
 
@@ -851,6 +865,21 @@ function SystemHealthPage({ health, apiStatus, overview, runs }) {
     <div className="health-grid">{checks.map((check) => <article className="health-card" key={check.label}><small>{check.label}</small><strong>{check.value}</strong><p>{check.detail}</p></article>)}</div>
     {health?.message && <p className="upload-hint">{health.message}</p>}
   </section>;
+}
+
+function BenchmarkCard({ benchmark, compact = false }) {
+  return <article className="benchmark-card">
+    <div className="benchmark-card-heading"><div><small>EXPLORATORY CI · NOT PRODUCTION</small><h3>{benchmark.name}</h3><p>{benchmark.scope}</p></div><span className="state-pill">{benchmark.seedCount} fixed seeds</span></div>
+    <div className="benchmark-metrics">
+      <div><small>Mean held-out macro-F1</small><strong>{benchmark.meanMacroF1.toFixed(6)}</strong><span>Range {benchmark.macroF1Range[0].toFixed(6)}–{benchmark.macroF1Range[1].toFixed(6)}</span></div>
+      <div><small>Mean thresholded benign FPR</small><strong>{benchmark.fprPercent.toFixed(4)}%</strong><span>{benchmark.falseAlerts.toLocaleString()} / {benchmark.benignRecords.toLocaleString()} benign records</span></div>
+    </div>
+    {!compact && <>
+      <div className="benchmark-seeds"><strong>Per-seed test evidence</strong>{benchmark.perSeed.map((seed) => <div key={seed.seed}><span>Seed {seed.seed}</span><b>Macro-F1 {seed.macroF1.toFixed(6)}</b><span>Benign FPR {seed.fprPercent.toFixed(4)}%</span></div>)}</div>
+      <p className="benchmark-caveat">{benchmark.caveat}</p>
+      <a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Read full run record ↗</a>
+    </>}
+  </article>;
 }
 
 function formatMetric(value) {
