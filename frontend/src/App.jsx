@@ -583,6 +583,10 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
   const audit = dataset?.validation_report?.research_audit;
   const findings = audit?.findings || [];
   const numeric = audit?.numeric_missing_and_infinite || [];
+  const [numericQuery, setNumericQuery] = useState("");
+  const [showAllNumeric, setShowAllNumeric] = useState(false);
+  const flaggedNumeric = numeric.filter((item) => Number(item.missing_values || 0) > 0 || Number(item.infinite_values || 0) > 0);
+  const visibleNumeric = (showAllNumeric ? numeric : flaggedNumeric).filter((item) => item.column.toLowerCase().includes(numericQuery.trim().toLowerCase()));
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Dataset research audit</h3><p>Evidence-based checks on the stored CSV. This audit does not approve a dataset, remove features or train a model.</p></div></div>
     {!datasets.length ? <EmptyState title="No datasets available" detail="Upload a labelled CSV in the Datasets workspace before running a research audit." /> : <>
@@ -608,7 +612,7 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
           { key: "finding", label: "Observed evidence" },
           { key: "severity", label: "Review level" },
           { key: "recommendation", label: "Next step" },
-        ]} rows={findings.map((item, index) => ({ ...item, id: String(index), severity: item.severity || "review" }))} emptyTitle="No flagged patterns were found by these checks" emptyDetail="This is not proof that the dataset is leakage-free. Review provenance, capture design and split strategy separately." />
+        ]} rows={findings.map((item, index) => ({ ...item, id: String(index), column: item.column === "__feature_rows__" ? "Repeated feature vectors" : item.column === "__rows__" ? "Exact duplicate rows" : item.column, severity: item.severity || "review" }))} emptyTitle="No flagged patterns were found by these checks" emptyDetail="This is not proof that the dataset is leakage-free. Review provenance, capture design and split strategy separately." />
         {audit.duplicate_feature_comparison && <div className="analytics-card">
           <h3>Fwd Header Length comparison</h3>
           <div className="status-list">
@@ -625,19 +629,32 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
             { key: "labels", label: "Label counts", render: (item) => Object.entries(item.label_counts || {}).map(([label, count]) => label + ": " + count.toLocaleString()).join(" · ") },
           ]} rows={(audit.destination_port_analysis.most_frequent_ports_by_label || []).map((item, index) => ({ ...item, id: String(index) }))} emptyTitle="No destination-port values" />
         </div>}
-        <div className="section-title-row"><div><h3>Numeric missing and infinite values</h3><p>Counts are from the CSV rows examined; target labels are not treated as features.</p></div></div>
-        <DataTable columns={[
+        <div className="section-title-row"><div><h3>Numeric data quality</h3><p>{numeric.length} numeric columns checked · {flaggedNumeric.length} columns contain missing or infinite values.</p></div><span className="section-note">CSV INSPECTION</span></div>
+        <div className="audit-table-controls"><label>Find a numeric column<input value={numericQuery} onChange={(event) => setNumericQuery(event.target.value)} placeholder="Search column names…" /></label><button className="secondary-button" type="button" onClick={() => setShowAllNumeric((value) => !value)}>{showAllNumeric ? "Show flagged only" : `Show all ${numeric.length} columns`}</button></div>
+        {visibleNumeric.length ? <DataTable columns={[
           { key: "column", label: "Numeric column" },
           { key: "missing_values", label: "Missing values" },
           { key: "infinite_values", label: "Infinite values" },
-        ]} rows={numeric.map((item, index) => ({ ...item, id: String(index) }))} emptyTitle="No numeric columns identified" />
+        ]} rows={visibleNumeric.map((item, index) => ({ ...item, id: String(index) }))} /> : <EmptyState title={numericQuery ? "No matching columns" : "No numeric quality issues detected"} detail={numericQuery ? "Try another column name." : "All inspected numeric columns had zero missing and zero infinite values."} />}
+        <div className="analytics-card">
+          <h3>Dataset source and integrity</h3>
+          <div className="status-list">
+            <div><span>Registered source</span><b>{dataset.source || "Not recorded"}</b></div>
+            <div><span>Original file</span><b>{dataset.file_name || "Not recorded"}</b></div>
+            <div><span>Target column</span><b>{dataset.target_column || "Not recorded"}</b></div>
+            <div><span>SHA-256</span><b className="hash-value">{dataset.sha256 || "Not available"}</b></div>
+            <div><span>Registration date</span><b>{dataset.created_at ? new Date(dataset.created_at).toLocaleString() : "Not recorded"}</b></div>
+          </div>
+          <p className="upload-hint">This production audit did not alter the registered source file. Exploratory CI benchmark runs are separate records and do not approve or train this production dataset.</p>
+          <a className="admin-link" href="https://www.unb.ca/cic/datasets/ids-2017.html" target="_blank" rel="noreferrer">Official CICIDS2017 publisher page ↗</a>
+        </div>
         <div className="analytics-card">
           <h3>Audit limitations and approval gate</h3>
           <ul>{(audit.limitations || []).map((item, index) => <li key={index}>{item}</li>)}</ul>
           <div className="status-list">
             <div><span>Audit completed</span><b>{audit.completed_at ? new Date(audit.completed_at).toLocaleString() : "Recorded"}</b></div>
             <div><span>Dataset approval</span><b>{dataset.status === "approved" ? "Previously approved" : "Not approved"}</b></div>
-            <div><span>Feature exclusions applied</span><b>No automatic exclusions</b></div>
+            <div><span>Source changes from this audit</span><b>None — original file preserved</b></div>
           </div>
         </div>
       </>}
