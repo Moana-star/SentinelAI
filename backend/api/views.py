@@ -1,4 +1,5 @@
 from pathlib import Path
+import logging
 
 from vercel.blob import sync as blob_storage
 
@@ -150,13 +151,21 @@ def inspect_registered_dataset(dataset):
             "sha256", "row_count", "feature_count", "target_column",
             "validation_report", "status", "updated_at",
         ])
-    except DatasetUploadError as exc:
+    except Exception as exc:
+        # Keep registration durable even if storage is temporarily unavailable.
+        # Surface a truthful inspection failure instead of returning a 500 and
+        # hiding the dataset from the registry.
+        logger.exception("Automatic CSV inspection failed for dataset %s", dataset.pk)
+        try:
+            file_size = dataset.source_file.size
+        except Exception:
+            file_size = None
         dataset.validation_report = {
             "validation_state": "failed",
             "storage": "private_vercel_blob",
-            "file_size_bytes": dataset.source_file.size,
-            "error": str(exc),
-            "message": "The file is stored privately but did not pass structural CSV inspection.",
+            "file_size_bytes": file_size,
+            "error": str(exc)[:1000],
+            "message": "The CSV is registered, but automatic inspection could not complete. Check private storage access and retry.",
         }
         dataset.status = DatasetRecord.Status.PENDING
         dataset.save(update_fields=["validation_report", "status", "updated_at"])
