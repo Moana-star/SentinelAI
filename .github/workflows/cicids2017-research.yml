@@ -83,7 +83,8 @@ jobs:
             exit 1
           fi
           if [ -z "$DATASET_TERMS" ]; then
-            DATASET_TERMS="UNB CICIDS2017 terms: public for researchers; redistribution, republication and mirroring permitted when the dataset and associated research paper are cited."
+            echo "A reviewer must provide the verified, applicable dataset terms before an experiment can run."
+            exit 1
           fi
           python -m json.tool research/experiment_logs/feature-decisions.json >/dev/null
           DOWNLOAD_DATE="$(date -u +%F)"
