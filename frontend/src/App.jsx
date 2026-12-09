@@ -1,5 +1,6 @@
 import { upload } from "@vercel/blob/client";
 import { useCallback, useEffect, useState } from "react";
+import { researchBenchmarks } from "./researchBenchmarks.js";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api").replace(/\/$/, "");
 const navigation = [
@@ -9,15 +10,31 @@ const navigation = [
   { section: "SECURITY OPERATIONS", label: "Threat alerts", icon: "⚑" },
   { section: "SECURITY OPERATIONS", label: "Investigations", icon: "⌕" },
   { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
-  { section: "AI RESEARCH LAB", label: "Model evaluation", icon: "▥" },
-  { section: "AI RESEARCH LAB", label: "Model comparison", icon: "⇄" },
-  { section: "AI RESEARCH LAB", label: "Explainability", icon: "✳" },
-  { section: "AI RESEARCH LAB", label: "Dataset Research Audit", icon: "⌗" },
-  { section: "AI RESEARCH LAB", label: "Research reports", icon: "▧" },
-  { section: "ADMINISTRATION", label: "Audit trail", icon: "≋" },
-  { section: "ADMINISTRATION", label: "Notifications", icon: "♧" },
-  { section: "ADMINISTRATION", label: "System health", icon: "⌁" },
+  { section: "RESEARCH & EVALUATION", label: "Dataset Research Audit", icon: "⌗" },
+  { section: "RESEARCH & EVALUATION", label: "Model evaluation", icon: "▥" },
+  { section: "RESEARCH & EVALUATION", label: "Model comparison", icon: "⇄" },
+  { section: "RESEARCH & EVALUATION", label: "Explainability", icon: "✳" },
+  { section: "RESEARCH & EVALUATION", label: "Research reports", icon: "▧" },
+  { section: "GOVERNANCE", label: "Audit trail", icon: "≋" },
+  { section: "GOVERNANCE", label: "System health", icon: "⌁" },
 ];
+
+const pageDescriptions = {
+  Overview: "A live summary of registered datasets, experiments and analyst workload.",
+  Datasets: "Register private network-flow datasets and track validation, provenance and approval.",
+  "Detection runs": "Queue and monitor reproducible experiments using administrator-approved datasets.",
+  "Threat alerts": "Review model-generated signals and record their triage status.",
+  Investigations: "Document analyst decisions, evidence and outcomes for individual alerts.",
+  "Threat analytics": "Explore trends calculated from persisted workspace alerts and investigations.",
+  "Dataset Research Audit": "Inspect dataset quality, duplicate patterns and potential scenario-related risks.",
+  "Model evaluation": "Review held-out test metrics from recorded production runs and clearly labelled CI benchmarks.",
+  "Model comparison": "Compare documented experiments while keeping dataset and split differences visible.",
+  Explainability: "Inspect bounded SHAP explanations for recorded experiments and alerts.",
+  "Research reports": "Export recorded workspace evidence and access reproducible benchmark reports.",
+  "Audit trail": "Review append-only records of workspace actions and approval decisions.",
+  "System health": "Check API and database availability and inspect the latest recorded worker activity.",
+  "User management": "Manage workspace accounts and role assignments using protected administration.",
+};
 
 function readCookie(name) {
   const prefix = `${name}=`;
@@ -187,12 +204,12 @@ function MetricCard({ label, value, detail, tone = "violet" }) {
   </article>;
 }
 
-function EmptyState({ title, detail }) {
-  return <div className="table-empty"><div className="empty-graphic">⌁</div><strong>{title}</strong><span>{detail}</span></div>;
+function EmptyState({ title, detail, actionLabel, onAction }) {
+  return <div className="table-empty"><div className="empty-graphic">⌁</div><strong>{title}</strong><span>{detail}</span>{actionLabel && onAction && <button className="empty-action" type="button" onClick={onAction}>{actionLabel} <span>→</span></button>}</div>;
 }
 
-function DataTable({ columns, rows, emptyTitle = "Nothing here yet", emptyDetail = "Records will appear when the workflow has data." }) {
-  if (!rows?.length) return <EmptyState title={emptyTitle} detail={emptyDetail} />;
+function DataTable({ columns, rows, emptyTitle = "Nothing here yet", emptyDetail = "Records will appear when the workflow has data.", actionLabel, onAction }) {
+  if (!rows?.length) return <EmptyState title={emptyTitle} detail={emptyDetail} actionLabel={actionLabel} onAction={onAction} />;
   return <div className="table-wrap"><table><thead><tr>{columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead><tbody>
     {rows.map((row) => <tr key={row.id}>{columns.map((column) => <td key={column.key}>{column.render ? column.render(row) : (row[column.key] ?? "—")}</td>)}</tr>)}
   </tbody></table></div>;
@@ -254,7 +271,7 @@ function App() {
         const [runData, alertData] = await Promise.all([apiRequest("/runs/"), apiRequest("/alerts/")]);
         setRuns(runData.results || runData);
         setAlerts(alertData.results || alertData);
-      } else if (["Threat analytics", "Model comparison", "Research reports", "Notifications", "System health"].includes(active)) {
+      } else if (["Threat analytics", "Model comparison", "Research reports", "System health"].includes(active)) {
         const requests = [
           apiRequest("/runs/"),
           apiRequest("/alerts/"),
@@ -262,12 +279,14 @@ function App() {
           apiRequest("/audit-events/"),
         ];
         if (active === "System health") requests.push(apiRequest("/health/"));
-        const [runData, alertData, investigationData, auditData, healthData] = await Promise.all(requests);
+        if (active === "Research reports") requests.push(apiRequest("/datasets/"));
+        const [runData, alertData, investigationData, auditData, healthData, datasetData] = await Promise.all(requests);
         setRuns(runData.results || runData);
         setAlerts(alertData.results || alertData);
         setInvestigations(investigationData.results || investigationData);
         setAuditEvents(auditData.results || auditData);
         if (healthData) setSystemHealth(healthData);
+        if (datasetData) setDatasets(datasetData.results || datasetData);
       }
       setApiStatus("online");
     } catch (err) {
@@ -418,6 +437,8 @@ function App() {
     : user.roles?.includes("Security Analyst") ? "Security analyst"
     : isResearchEvaluator ? "Research evaluator" : "Workspace user";
   const pageTitle = active === "Overview" ? "Security overview" : active;
+  const pageSection = visibleNavigation.find((item) => item.label === active)?.section || "GOVERNANCE";
+  const navigateTo = (label) => { setActive(label); setError(""); setNotice(""); };
 
   return (
     <div className="app-shell">
@@ -457,12 +478,12 @@ function App() {
         </header>
 
         <section className="page-content">
-          <div className="eyebrow"><span className="eyebrow-line" /> SECURITY OPERATIONS / RESEARCH</div>
-          <div className="page-heading"><div><h1>{pageTitle}</h1><p>Explainable network threat detection, built around evidence and analyst review.</p></div><span className="build-tag">RESEARCH PROTOTYPE</span></div>
+          <div className="eyebrow"><span className="eyebrow-line" /> WORKSPACE / {pageSection}</div>
+          <div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageDescriptions[active] || "Evidence-led network security workspace."}</p></div><span className="build-tag">RESEARCH PROTOTYPE</span></div>
           {error && <div className="notice error-notice" role="alert">{error}</div>}
           {notice && <div className="notice success-notice" role="status">{notice}</div>}
 
-          {active === "Overview" && <OverviewPage overview={overview} apiStatus={apiStatus} />}
+          {active === "Overview" && <OverviewPage overview={overview} apiStatus={apiStatus} onNavigate={navigateTo} />}
           {active === "Datasets" && <section className="content-panel">
             <div className="panel-heading"><div><h3>Dataset registry</h3><p>Upload a labelled CSV for private storage, structural inspection and provenance recording. An administrator must approve the feature/leakage review before it can be used in a run.</p></div></div>
             {!isResearchEvaluator && <form className="workflow-form" onSubmit={submitDataset}>
@@ -542,11 +563,10 @@ function App() {
             onSelect={setResearchDatasetId}
           />}
           {active === "Explainability" && <ExplainabilityPage runs={runs} alerts={alerts} />}
-          {active === "Model evaluation" && <ModelEvaluationPage runs={runs} />}
-          {active === "Threat analytics" && <ThreatAnalyticsPage runs={runs} alerts={alerts} investigations={investigations} />}
-          {active === "Model comparison" && <ModelComparisonPage runs={runs} />}
-          {active === "Research reports" && <ResearchReportsPage runs={runs} alerts={alerts} auditEvents={auditEvents} />}
-          {active === "Notifications" && <NotificationsPage runs={runs} auditEvents={auditEvents} />}
+          {active === "Model evaluation" && <ModelEvaluationPage runs={runs} onNavigate={navigateTo} />}
+          {active === "Threat analytics" && <ThreatAnalyticsPage runs={runs} alerts={alerts} investigations={investigations} onNavigate={navigateTo} />}
+          {active === "Model comparison" && <ModelComparisonPage runs={runs} onNavigate={navigateTo} />}
+          {active === "Research reports" && <ResearchReportsPage runs={runs} alerts={alerts} auditEvents={auditEvents} datasets={datasets} onNavigate={navigateTo} />}
           {active === "System health" && <SystemHealthPage health={systemHealth} apiStatus={apiStatus} overview={overview} runs={runs} />}
           {active === "User management" && isAdministrator && <UserManagementPage />}
           <footer className="page-footer"><span>SentinelAI · Research prototype</span><span>NO UNVERIFIED DETECTION METRICS ARE DISPLAYED</span></footer>
