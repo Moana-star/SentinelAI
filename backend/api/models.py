@@ -224,7 +224,7 @@ class NetworkSensor(TimestampedModel):
 
     class Meta:
         ordering = ["name"]
-        indexes = [models.Index(fields=["owner", "active"])]
+        indexes = [models.Index(fields=["owner", "active"], name="api_network_owner_a3e4c1_idx")]
 
     def __str__(self):
         return f"{self.name} ({'active' if self.active else 'disabled'})"
@@ -251,8 +251,8 @@ class LiveTelemetryEvent(models.Model):
             models.UniqueConstraint(fields=["sensor", "event_id"], name="unique_live_event_per_sensor")
         ]
         indexes = [
-            models.Index(fields=["sensor", "observed_at"]),
-            models.Index(fields=["destination_ip", "observed_at"]),
+            models.Index(fields=["sensor", "observed_at"], name="api_live_sensor_4d8b7a_idx"),
+            models.Index(fields=["destination_ip", "observed_at"], name="api_live_destip_2a7c91_idx"),
         ]
 
     def __str__(self):
