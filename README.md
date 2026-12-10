@@ -165,7 +165,7 @@ Bug reports, reproducible test cases, documentation improvements, and carefully 
 
 ## License
 
-No open-source licence has been selected for this repository. Until the owner adds a licence, the source code remains subject to the default copyright terms; do not assume permission to reuse, redistribute, or commercially exploit it. Dataset terms are separate from the software's terms.
+This repository is proprietary and does not grant an open-source licence. See [LICENSE](LICENSE) for the project’s viewing and evaluation terms. Third-party libraries, frameworks, and datasets remain subject to their own licences and terms.
 
 ---
 
