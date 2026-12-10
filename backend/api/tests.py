@@ -1,6 +1,7 @@
 from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.core.management import call_command
@@ -355,6 +356,34 @@ class CaseManagementTests(APITestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertTrue(CaseEvent.objects.filter(case=case, actor=self.other).exists())
 
+    def test_evidence_without_scanner_stays_quarantined(self):
+        case = SecurityCase.objects.create(title="Unscanned evidence", created_by=self.owner)
+        self.client.force_authenticate(self.owner)
+        upload = SimpleUploadedFile("evidence.pdf", b"%PDF-1.4 pending scan", content_type="application/pdf")
+        with patch("api.views.scan_evidence_file", return_value=("pending", "", "No ClamAV scanner is configured.")):
+            response = self.client.post("/api/case-evidence/", {
+                "case": str(case.pk), "file": upload,
+            }, format="multipart")
+        self.assertEqual(response.status_code, 201, response.data)
+        evidence = EvidenceAttachment.objects.get(pk=response.data["id"])
+        self.assertEqual(evidence.scan_status, EvidenceAttachment.ScanStatus.PENDING)
+        download = self.client.get(response.data["download_url"])
+        self.assertEqual(download.status_code, 423)
+        self.assertEqual(download.data["scan_status"], EvidenceAttachment.ScanStatus.PENDING)
+
+    def test_malware_detected_evidence_cannot_be_downloaded(self):
+        case = SecurityCase.objects.create(title="Malware evidence", created_by=self.owner)
+        self.client.force_authenticate(self.owner)
+        upload = SimpleUploadedFile("evidence.pdf", b"%PDF-1.4 infected fixture", content_type="application/pdf")
+        with patch("api.views.scan_evidence_file", return_value=("infected", "ClamAV-test", "Eicar-Test-Signature FOUND")):
+            response = self.client.post("/api/case-evidence/", {
+                "case": str(case.pk), "file": upload,
+            }, format="multipart")
+        self.assertEqual(response.status_code, 201, response.data)
+        evidence = EvidenceAttachment.objects.get(pk=response.data["id"])
+        self.assertEqual(evidence.scan_status, EvidenceAttachment.ScanStatus.INFECTED)
+        self.assertEqual(self.client.get(response.data["download_url"]).status_code, 423)
+
     def test_evidence_is_private_downloaded_through_authorised_endpoint(self):
         case = SecurityCase.objects.create(title="Evidence case", created_by=self.owner)
         self.client.force_authenticate(self.owner)
@@ -362,13 +391,16 @@ class CaseManagementTests(APITestCase):
             "evidence.pdf", b"%PDF-1.4 private evidence fixture",
             content_type="application/pdf",
         )
-        response = self.client.post("/api/case-evidence/", {
-            "case": str(case.pk), "file": upload, "description": "Approved test fixture",
-        }, format="multipart")
+        with patch("api.views.scan_evidence_file", return_value=("clean", "ClamAV-test", "ClamAV scan passed.")):
+            response = self.client.post("/api/case-evidence/", {
+                "case": str(case.pk), "file": upload, "description": "Approved test fixture",
+            }, format="multipart")
         self.assertEqual(response.status_code, 201, response.data)
         evidence = EvidenceAttachment.objects.get(pk=response.data["id"])
         self.assertEqual(evidence.file_name, "evidence.pdf")
         self.assertEqual(len(evidence.sha256), 64)
+        self.assertEqual(evidence.scan_status, EvidenceAttachment.ScanStatus.CLEAN)
+        self.assertEqual(response.data["scan_status"], EvidenceAttachment.ScanStatus.CLEAN)
         self.assertNotIn("file", response.data)
         self.assertEqual(response.data["download_url"], f"/api/case-evidence/{evidence.pk}/download/")
 
