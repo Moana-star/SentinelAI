@@ -388,6 +388,7 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
             ),
             validation_report=report,
             notes=str(request.data.get("notes", "")),
+            project=project,
             created_by=request.user,
         )
         record_audit(
@@ -443,6 +444,9 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
         target_column = str(request.data.get("target_column", "")).strip()
         if not target_column:
             return Response({"detail": "A target column name is required for later CSV validation."}, status=400)
+        project, project_error = _resolve_project_scope(request)
+        if project_error:
+            return project_error
 
         dataset = DatasetRecord(
             name=dataset_name[:160],
