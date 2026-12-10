@@ -878,6 +878,7 @@ function CrossDatasetEvaluationPage({ datasets, evaluations, onSubmit, busy }) {
   const [licence, setLicence] = useState("");
   const [downloadDate, setDownloadDate] = useState("");
   const [featureDecisions, setFeatureDecisions] = useState("{}");
+  const [formError, setFormError] = useState("");
   const selectedSource = approved.find((item) => String(item.id) === String(sourceId));
   const selectedTarget = approved.find((item) => String(item.id) === String(targetId));
   const sourceLabels = Object.keys(selectedSource?.validation_report?.class_distribution || {}).sort();
@@ -891,11 +892,13 @@ function CrossDatasetEvaluationPage({ datasets, evaluations, onSubmit, busy }) {
 
   function submit(event) {
     event.preventDefault();
+    setFormError("");
     let decisions;
     try { decisions = JSON.parse(featureDecisions); }
-    catch { throw new Error("Feature decisions must be valid JSON."); }
+    catch { setFormError("Feature decisions must be valid JSON."); return; }
     if (!decisions || typeof decisions !== "object" || Array.isArray(decisions)) {
-      throw new Error("Feature decisions must be a JSON object keyed by exact source CSV column names.");
+      setFormError("Feature decisions must be a JSON object keyed by exact source CSV column names.");
+      return;
     }
     onSubmit({
       source_dataset: sourceId,
@@ -931,6 +934,7 @@ function CrossDatasetEvaluationPage({ datasets, evaluations, onSubmit, busy }) {
       <label>Applicable licence / terms<input value={licence} onChange={(event) => setLicence(event.target.value)} required maxLength={500} /></label>
       <label>Actual source download date<input type="date" value={downloadDate} onChange={(event) => setDownloadDate(event.target.value)} required /></label>
       <label>Feature decisions JSON<textarea rows={5} value={featureDecisions} onChange={(event) => setFeatureDecisions(event.target.value)} spellCheck="false" /></label>
+      {formError && <div className="notice error-notice" role="alert">{formError}</div>}
       <button className="primary-button" type="submit" disabled={busy || !canQueue}>Queue external evaluation <span>→</span></button>
       {!approved.length && <p className="upload-hint">No approved datasets with stored CSV files are available yet. Complete dataset review first.</p>}
       {approved.length > 0 && sourceId && targetId && !canQueue && <p className="upload-hint">The selected datasets must have matching schema, target column and label set. Complete all provenance fields before queueing.</p>}
