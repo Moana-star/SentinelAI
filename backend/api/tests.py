@@ -1,7 +1,10 @@
+from datetime import timedelta
+
 from django.test import TestCase
 from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
 
 
 class HealthCheckTests(TestCase):
@@ -15,7 +18,7 @@ class HealthCheckTests(TestCase):
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APIClient, APITestCase
-from .models import Alert, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase, UserNotification
+from .models import Alert, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase, Subscription, UserNotification
 
 
 class InvestigationTimelineTests(APITestCase):
@@ -113,6 +116,13 @@ class CrossDatasetEvaluationApiTests(APITestCase):
         analyst, _ = Group.objects.get_or_create(name="Security Analyst")
         self.owner.groups.add(analyst)
         self.other.groups.add(analyst)
+        Subscription.objects.create(
+            user=self.owner,
+            plan_code="researcher_monthly",
+            status=Subscription.Status.ACTIVE,
+            starts_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(days=30),
+        )
         self.source = self.make_dataset(self.owner, "Source", "source.csv")
         self.target = self.make_dataset(self.owner, "Target", "target.csv")
 
@@ -190,6 +200,33 @@ class CrossDatasetEvaluationApiTests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertIn("different datasets", str(response.data))
+
+
+    def test_free_user_cannot_queue_paid_cross_dataset_evaluation(self):
+        free_source = self.make_dataset(self.other, "Free source", "free-source.csv")
+        free_target = self.make_dataset(self.other, "Free target", "free-target.csv")
+        self.client.force_authenticate(self.other)
+        response = self.client.post("/api/cross-dataset-evaluations/", {
+            "source_dataset": str(free_source.pk),
+            "target_dataset": str(free_target.pk),
+            "model_version": "sentinelai-baseline-v1",
+            "configuration": self.config(),
+        }, format="json")
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("active Researcher subscription", str(response.data))
+
+    def test_expired_researcher_subscription_cannot_queue_evaluation(self):
+        subscription = Subscription.objects.get(user=self.owner)
+        subscription.expires_at = timezone.now() - timedelta(seconds=1)
+        subscription.save(update_fields=["expires_at"])
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/cross-dataset-evaluations/", {
+            "source_dataset": str(self.source.pk),
+            "target_dataset": str(self.target.pk),
+            "model_version": "sentinelai-baseline-v1",
+            "configuration": self.config(),
+        }, format="json")
+        self.assertEqual(response.status_code, 403)
 
     def test_target_column_must_match_exactly(self):
         mismatched = self.make_dataset(
