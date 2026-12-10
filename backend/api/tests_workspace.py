@@ -1,0 +1,65 @@
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from rest_framework.test import APITestCase
+
+from .workspace_models import InstitutionWorkspace, WorkspaceMembership, ResearchProject, ThreatIntelligenceRecord
+from .threat_intel import validate_indicator
+
+
+class WorkspaceAndProjectTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = User.objects.create_user(username="workspace-owner", password="test-password-123")
+        self.member = User.objects.create_user(username="workspace-member", password="test-password-123")
+        self.outsider = User.objects.create_user(username="workspace-outsider", password="test-password-123")
+        role, _ = Group.objects.get_or_create(name="Security Analyst")
+        for user in (self.owner, self.member, self.outsider):
+            user.groups.add(role)
+
+    def test_workspace_owner_is_added_as_owner_and_outsider_cannot_read(self):
+        self.client.force_authenticate(self.owner)
+        created = self.client.post("/api/workspaces/", {"name": "University Lab", "slug": "university-lab"}, format="json")
+        self.assertEqual(created.status_code, 201)
+        workspace = InstitutionWorkspace.objects.get(pk=created.data["id"])
+        self.assertTrue(WorkspaceMembership.objects.filter(workspace=workspace, user=self.owner, role="owner").exists())
+        self.client.force_authenticate(self.outsider)
+        listing = self.client.get("/api/workspaces/")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(len(listing.data.get("results", listing.data)), 0)
+
+    def test_workspace_member_can_read_but_viewer_cannot_create_project(self):
+        workspace = InstitutionWorkspace.objects.create(name="Research Lab", slug="research-lab", owner=self.owner)
+        WorkspaceMembership.objects.create(workspace=workspace, user=self.owner, role="owner")
+        WorkspaceMembership.objects.create(workspace=workspace, user=self.member, role="viewer")
+        self.client.force_authenticate(self.member)
+        visible = self.client.get("/api/workspaces/")
+        self.assertEqual(visible.status_code, 200)
+        created = self.client.post("/api/projects/", {"workspace": str(workspace.pk), "title": "External validation", "slug": "external-validation"}, format="json")
+        self.assertEqual(created.status_code, 400)
+
+    def test_project_records_are_owner_scoped(self):
+        project = ResearchProject.objects.create(owner=self.owner, title="Private project", slug="private-project")
+        self.client.force_authenticate(self.outsider)
+        response = self.client.get("/api/projects/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data.get("results", response.data)), 0)
+
+
+class ThreatIndicatorValidationTests(APITestCase):
+    def test_only_global_ipv4_is_accepted(self):
+        self.assertEqual(validate_indicator("ipv4", "8.8.8.8"), "8.8.8.8")
+        with self.assertRaises(ValueError):
+            validate_indicator("ipv4", "127.0.0.1")
+
+    def test_domain_and_hash_are_normalised_and_validated(self):
+        self.assertEqual(validate_indicator("domain", "Example.COM"), "example.com")
+        self.assertEqual(validate_indicator("file_hash", "a" * 64), "a" * 64)
+        with self.assertRaises(ValueError):
+            validate_indicator("file_hash", "not-a-hash")
+
+    def test_unconfigured_provider_does_not_create_fake_intelligence(self):
+        from unittest.mock import patch
+        from .threat_intel import ThreatIntelUnavailable, enrich_with_virustotal
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(ThreatIntelUnavailable):
+                enrich_with_virustotal("ipv4", "8.8.8.8")
