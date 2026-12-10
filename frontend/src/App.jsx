@@ -260,7 +260,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [datasetForm, setDatasetForm] = useState({ name: "", source: "CICIDS2017", target_column: "Label", notes: "" });
+  const [datasetForm, setDatasetForm] = useState({ name: "", source: "CICIDS2017", target_column: "Label", notes: "", project: "" });
   const [datasetFile, setDatasetFile] = useState(null);
   const [runForm, setRunForm] = useState({ dataset: "", model_version: "sentinelai-baseline-v1", benign_label: "BENIGN", dataset_version: "", source_url: "", licence: "", download_date: "", feature_decisions: "{}" });
   const [investigationForm, setInvestigationForm] = useState({ alert: "", notes: "" });
@@ -292,6 +292,8 @@ function App() {
           records = data.results || data;
         }
         setDatasets(records);
+        const projectData = await apiRequest("/projects/");
+        setResearchProjects(projectData.results || projectData);
       } else if (active === "Dataset Research Audit") {
         const data = await apiRequest("/datasets/");
         const records = data.results || data;
@@ -418,9 +420,10 @@ function App() {
           source: datasetForm.source,
           target_column: datasetForm.target_column,
           notes: datasetForm.notes,
+          project: datasetForm.project || null,
         }),
       });
-      setDatasetForm({ name: "", source: "CICIDS2017", target_column: "Label", notes: "" });
+      setDatasetForm({ name: "", source: "CICIDS2017", target_column: "Label", notes: "", project: "" });
       setDatasetFile(null);
       setNotice(registered.validation_report?.validation_state === "complete"
         ? `CSV uploaded and inspected successfully: ${registered.row_count?.toLocaleString() || 0} rows and ${registered.feature_count?.toLocaleString() || 0} features. Research approval remains pending human review.`
