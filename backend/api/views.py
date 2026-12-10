@@ -117,10 +117,6 @@ def session_status(request):
     })
 
 
-@api_view(["POST"])
-@permission_classes([permissions.AllowAny])
-@throttle_classes([AnonRateThrottle])
-@csrf_protect
 def _security_fingerprint(value):
     import hmac
     raw = str(value or "unknown").encode("utf-8", "replace")
