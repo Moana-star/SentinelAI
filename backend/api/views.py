@@ -917,6 +917,53 @@ def resend_email_verification(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([AnonRateThrottle])
+@csrf_protect
+def request_password_reset(request):
+    """Send a time-limited, single-use password reset link without revealing account existence."""
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.tokens import default_token_generator
+    from django.core.mail import send_mail
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    email = str(request.data.get("email", "")).strip().lower()
+    generic = {"detail": "If an active account uses that email, a password reset link will be sent."}
+    if not email or len(email) > 254:
+        return Response(generic, status=200)
+    User = get_user_model()
+    users = User.objects.filter(email__iexact=email, is_active=True).exclude(password="")
+    try:
+        for user in users:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            reset_url = (
+                f"{settings.FRONTEND_BASE_URL}/?password-reset=1"
+                f"&uid={uid}&token={token}"
+            )
+            send_mail(
+                "Reset your SentinelAI password",
+                (
+                    f"Hello {user.get_username()},\n\n"
+                    "We received a request to reset your SentinelAI password. "
+                    "Use the secure link below to choose a new password. "
+                    "The link expires and can only be used once.\n\n"
+                    f"{reset_url}\n\n"
+                    "If you did not request this change, you can ignore this email."
+                ),
+                settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False,
+            )
+    except Exception:
+        logger.exception("SentinelAI password reset email delivery failed")
+        return Response(
+            {"detail": "Password reset email delivery is temporarily unavailable. Please try again later."},
+            status=503,
+        )
+    return Response(generic, status=200)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
 @throttle_classes([__import__("rest_framework.throttling", fromlist=["AnonRateThrottle"]).AnonRateThrottle])
 @csrf_protect
 def confirm_password_reset(request):
