@@ -359,7 +359,9 @@ class SecurityCaseSerializer(serializers.ModelSerializer):
         ))
         alerts = attrs.get("alerts")
         project = attrs.get("project", self.instance.project if self.instance else None)
-        if project and user and not _can_access_project(user, project, write=True):
+        if project and user and not _can_access_project(user, project, write=True) and not (
+            self.instance and self.instance.assigned_to_id == user.pk
+        ):
             raise serializers.ValidationError({"project": "You do not have permission to add cases to this research project."})
         if alerts is not None and user and user.is_authenticated and not is_admin:
             if project and any(alert.detection_run.dataset.project_id != project.pk for alert in alerts):
