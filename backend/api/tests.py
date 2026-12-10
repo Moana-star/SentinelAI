@@ -52,7 +52,7 @@ class InvestigationTimelineTests(APITestCase):
         self.client.force_authenticate(self.other)
         listing = self.client.get("/api/investigation-events/")
         self.assertEqual(listing.status_code, 200)
-        self.assertEqual(listing.data["count"], 0)
+        self.assertEqual(len(listing.data.get("results", listing.data)), 0)
         create = self.client.post("/api/investigation-events/", {
             "investigation": str(self.investigation.pk), "message": "Unauthorised note",
         }, format="json")
