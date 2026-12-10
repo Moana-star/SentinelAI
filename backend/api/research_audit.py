@@ -6,8 +6,7 @@ import hashlib
 import json
 import math
 import random
-
-import numpy as np
+from statistics import StatisticsError, correlation
 import sqlite3
 import tempfile
 from collections import Counter
@@ -182,28 +181,31 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
         ],
     }
     if len(numeric_column_indices) >= 2 and len(sampled_numeric_rows) >= 20:
-        sample_matrix = np.asarray(sampled_numeric_rows, dtype=float)
         for left_position, left_index in enumerate(numeric_column_indices):
             left_sample_position = sample_positions[left_index]
             for right_index in numeric_column_indices[left_position + 1:]:
                 right_sample_position = sample_positions[right_index]
-                left_values = sample_matrix[:, left_sample_position]
-                right_values = sample_matrix[:, right_sample_position]
-                valid = np.isfinite(left_values) & np.isfinite(right_values)
-                if int(valid.sum()) < 20:
+                valid_pairs = [
+                    (row[left_sample_position], row[right_sample_position])
+                    for row in sampled_numeric_rows
+                    if math.isfinite(row[left_sample_position])
+                    and math.isfinite(row[right_sample_position])
+                ]
+                if len(valid_pairs) < 20:
                     continue
-                left_valid = left_values[valid]
-                right_valid = right_values[valid]
-                if np.std(left_valid) == 0 or np.std(right_valid) == 0:
+                left_valid = [pair[0] for pair in valid_pairs]
+                right_valid = [pair[1] for pair in valid_pairs]
+                try:
+                    coefficient = float(correlation(left_valid, right_valid))
+                except StatisticsError:
                     continue
-                coefficient = float(np.corrcoef(left_valid, right_valid)[0, 1])
                 if math.isfinite(coefficient) and abs(coefficient) >= 0.995:
                     pair = {
                         "left_column": headers[left_index],
                         "right_column": headers[right_index],
                         "pearson_correlation": round(coefficient, 6),
                         "absolute_correlation": round(abs(coefficient), 6),
-                        "sample_rows_compared": int(valid.sum()),
+                        "sample_rows_compared": len(valid_pairs),
                         "severity": "review",
                         "recommendation": "Inspect feature derivation and retain an explicit keep/exclude rationale; no column was removed automatically.",
                     }
@@ -214,7 +216,7 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
                         "related_column": headers[left_index],
                         "finding": "Numeric features are highly correlated in the deterministic audit sample.",
                         "pearson_correlation": round(coefficient, 6),
-                        "sample_rows_compared": int(valid.sum()),
+                        "sample_rows_compared": len(valid_pairs),
                         "recommendation": pair["recommendation"],
                     })
     numeric_redundancy["high_correlation_pair_count"] = len(numeric_redundancy["high_correlation_pairs"])
