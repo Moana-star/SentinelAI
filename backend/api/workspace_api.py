@@ -10,7 +10,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from .models import AuditEvent
 from .notifications import notify_user
-from .permissions import HasResearcherEntitlement, IsResearchRole
+from .permissions import HasResearcherEntitlement, IsResearchRole, RESEARCH_GROUPS
 from .threat_intel import (
     ThreatIntelProviderError, ThreatIntelUnavailable,
     enrich_with_virustotal, validate_indicator,
@@ -129,6 +129,8 @@ class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
         member = users.filter(pk=user_lookup).first() if user_lookup.isdigit() else users.filter(username__iexact=user_lookup).first()
         if not member:
             return Response({"detail": "Active user was not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not (member.is_staff or member.is_superuser or member.groups.filter(name__in=RESEARCH_GROUPS).exists()):
+            return Response({"detail": "The account must first be granted an authorised SentinelAI role."}, status=status.HTTP_400_BAD_REQUEST)
         membership, created = WorkspaceMembership.objects.update_or_create(
             workspace=workspace, user=member, defaults={"role": role}
         )
@@ -186,6 +188,8 @@ class ResearchProjectViewSet(viewsets.ModelViewSet):
         member = users.filter(pk=user_lookup).first() if user_lookup.isdigit() else users.filter(username__iexact=user_lookup).first()
         if not member:
             return Response({"detail": "Active user was not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not (member.is_staff or member.is_superuser or member.groups.filter(name__in=RESEARCH_GROUPS).exists()):
+            return Response({"detail": "The account must first be granted an authorised SentinelAI role."}, status=status.HTTP_400_BAD_REQUEST)
         membership, created = ProjectMembership.objects.update_or_create(project=project, user=member, defaults={"role": role})
         AuditEvent.objects.create(actor=request.user, action=AuditEvent.Action.UPDATE, entity_type="ProjectMembership", entity_id=str(membership.pk), summary=f"Changed project membership for {member.get_username()}", metadata={"project_id": str(project.pk), "role": role})
         return Response({"id": str(membership.pk), "user": member.pk, "username": member.get_username(), "role": membership.role}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
@@ -228,8 +232,11 @@ class ThreatIntelligenceViewSet(viewsets.ReadOnlyModelViewSet):
         workspace = None
         if workspace_id:
             workspace = InstitutionWorkspace.objects.filter(pk=workspace_id).first()
-            if not workspace or (not _admin(request.user) and not WorkspaceMembership.objects.filter(workspace=workspace, user=request.user).exists()):
-                return Response({"detail": "Workspace was not found."}, status=status.HTTP_404_NOT_FOUND)
+            if not workspace or (not _admin(request.user) and not WorkspaceMembership.objects.filter(
+                workspace=workspace, user=request.user,
+                role__in=["owner", "admin", "analyst", "researcher"],
+            ).exists()):
+                return Response({"detail": "Workspace was not found or your role cannot enrich indicators there."}, status=status.HTTP_404_NOT_FOUND)
         try:
             result = enrich_with_virustotal(indicator_type, indicator)
         except ThreatIntelUnavailable as exc:
