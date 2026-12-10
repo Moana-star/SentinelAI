@@ -156,3 +156,15 @@ A capability is complete only when:
 ## Current release boundary
 
 This branch now includes a strict source/target cross-dataset evaluation workflow, measured leakage reporting already present in the ML runner, multi-alert case management, case timelines and owner-scoped private evidence upload/download. These features have passed or are awaiting CI verification at the current branch head; they have not yet passed a fresh deployed-preview or two-account production-storage acceptance test. Institutional tenancy, provider-backed threat intelligence, categorical/nonlinear leakage diagnostics, full subscription plan/feature/usage entitlement matrix, formal evidence retention, email verification and richer account-security monitoring remain outstanding. A paid Researcher gate is implemented for cross-dataset evaluation only. Basic in-app notifications are implemented; email delivery and broader event coverage are not. Basic session listing/revocation is implemented but still requires deployed multi-account verification.
+
+
+## Project-linked collaboration and case workflow hardening
+
+- Dataset records and security cases can now be linked to a research project. Dataset registration (both direct upload and private Blob finalization) validates project membership before associating the data.
+- Project owners, managers, analysts and researchers can attach datasets and cases. Project/workspace members can discover linked datasets, runs, alerts, investigations, cases, timelines and evidence within their project; write operations require the appropriate project role.
+- Cross-dataset evaluation and model runs validate that the requester owns the datasets or has write access through their research project.
+- Case status, outcome, resolution, assignment, notes and evidence additions are recorded in the append-only case timeline. Assigned analysts can access their cases and append notes/evidence.
+- Workspace/project and threat-intelligence reads are separated from paid mutations. Researcher entitlement is checked server-side for creation and modification actions; cross-dataset evaluation creation remains entitlement-gated.
+- Browser sessions now default to a 12-hour lifetime and expire on browser close; password-reset tokens default to a 30-minute lifetime. These values can be overridden by server environment settings.
+
+These additions are covered by new project isolation, role, case assignment and timeline tests. They remain subject to the latest CI run and a deployed two-account acceptance test.
