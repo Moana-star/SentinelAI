@@ -214,6 +214,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": os.getenv("API_ANON_RATE", "60/min"),
         "user": os.getenv("API_USER_RATE", "300/min"),
+        "threat_intelligence": os.getenv("API_THREAT_INTELLIGENCE_RATE", "10/min"),
     },
 }
 
