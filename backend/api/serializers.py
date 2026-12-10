@@ -176,6 +176,21 @@ class DetectionRunSerializer(serializers.ModelSerializer):
 
 
 class AlertSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        alert = self.instance
+        if user and user.is_authenticated and alert and not (
+            user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists()
+        ):
+            dataset = alert.detection_run.dataset
+            if dataset.project_id:
+                if not _can_access_project(user, dataset.project, write=True):
+                    raise serializers.ValidationError("Only project managers, analysts or researchers can update alerts in this project.")
+            elif alert.detection_run.created_by_id != user.pk:
+                raise serializers.ValidationError("You cannot update an alert from another user's dataset.")
+        return attrs
+
     class Meta:
         model = Alert
         fields = "__all__"
