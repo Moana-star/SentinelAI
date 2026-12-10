@@ -1,7 +1,7 @@
 from datetime import date
 from rest_framework import serializers
 
-from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
+from .models import Alert, AuditEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
 
 
 class DatasetRecordSerializer(serializers.ModelSerializer):
@@ -192,3 +192,59 @@ class InvestigationEventSerializer(serializers.ModelSerializer):
         model = InvestigationEvent
         fields = ("id", "investigation", "actor", "actor_username", "event_type", "message", "metadata", "created_at")
         read_only_fields = ("id", "actor", "actor_username", "event_type", "metadata", "created_at")
+
+
+class CrossDatasetEvaluationSerializer(serializers.ModelSerializer):
+    created_by = serializers.ReadOnlyField(source="created_by.username")
+    source_dataset_name = serializers.ReadOnlyField(source="source_dataset.name")
+    target_dataset_name = serializers.ReadOnlyField(source="target_dataset.name")
+    artifact_file = serializers.CharField(source="artifact_file.name", read_only=True)
+
+    def validate_model_version(self, value):
+        if value != "sentinelai-baseline-v1":
+            raise serializers.ValidationError("Only sentinelai-baseline-v1 is supported for cross-dataset evaluation.")
+        return value
+
+    def validate_configuration(self, value):
+        return DetectionRunSerializer().validate_configuration(value)
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        source = attrs.get("source_dataset", getattr(self.instance, "source_dataset", None))
+        target = attrs.get("target_dataset", getattr(self.instance, "target_dataset", None))
+        if source is None or target is None:
+            raise serializers.ValidationError("Both source_dataset and target_dataset are required.")
+        if source.pk == target.pk:
+            raise serializers.ValidationError("Choose two different datasets for an external evaluation.")
+        if source.status != DatasetRecord.Status.APPROVED or target.status != DatasetRecord.Status.APPROVED:
+            raise serializers.ValidationError("Both datasets must have separate human research approval.")
+        if not source.source_file or not target.source_file:
+            raise serializers.ValidationError("Both approved datasets must have stored source CSV files.")
+        if source.target_column != target.target_column:
+            raise serializers.ValidationError(
+                "The first cross-dataset release requires the same exact target-column name on both datasets."
+            )
+        is_admin = bool(user and user.is_authenticated and (
+            user.is_staff or user.is_superuser
+            or user.groups.filter(name="Administrator").exists()
+        ))
+        if user and user.is_authenticated and not is_admin:
+            if source.created_by_id != user.pk or target.created_by_id != user.pk:
+                raise serializers.ValidationError(
+                    "You can evaluate only datasets registered in your own workspace."
+                )
+        return attrs
+
+    class Meta:
+        model = CrossDatasetEvaluation
+        fields = (
+            "id", "source_dataset", "source_dataset_name",
+            "target_dataset", "target_dataset_name", "model_version",
+            "configuration", "summary", "artifact_file", "status",
+            "created_by", "started_at", "completed_at", "created_at", "updated_at",
+        )
+        read_only_fields = (
+            "id", "summary", "artifact_file", "status", "created_by",
+            "started_at", "completed_at", "created_at", "updated_at",
+        )
