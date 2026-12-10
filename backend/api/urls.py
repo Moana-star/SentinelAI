@@ -4,6 +4,9 @@ from rest_framework.routers import DefaultRouter
 from .mpesa import billing_summary, initiate_mpesa_payment, mpesa_callback, payment_status
 from .views import (
     AlertViewSet,
+    CaseEventViewSet,
+    EvidenceAttachmentViewSet,
+    SecurityCaseViewSet,
     CrossDatasetEvaluationViewSet,
     AuditEventViewSet,
     DatasetRecordViewSet,
@@ -28,6 +31,9 @@ router.register("cross-dataset-evaluations", CrossDatasetEvaluationViewSet, base
 router.register("alerts", AlertViewSet, basename="alert")
 router.register("investigations", InvestigationViewSet, basename="investigation")
 router.register("investigation-events", InvestigationEventViewSet, basename="investigation-event")
+router.register("cases", SecurityCaseViewSet, basename="security-case")
+router.register("case-events", CaseEventViewSet, basename="case-event")
+router.register("case-evidence", EvidenceAttachmentViewSet, basename="case-evidence")
 router.register("audit-events", AuditEventViewSet, basename="audit-event")
 
 urlpatterns = [
