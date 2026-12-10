@@ -884,7 +884,7 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect, onReinspect,
   const infiniteNumeric = numeric.reduce((sum, item) => sum + Number(item.infinite_values || 0), 0);
   const publisherUrl = dataset?.source === "UNSW-NB15" ? "https://research.unsw.edu.au/projects/unsw-nb15-dataset" : dataset?.source === "CICIDS2017" ? "https://www.unb.ca/cic/datasets/ids-2017.html" : "";
   return <section className="content-panel">
-    <div className="panel-heading"><div><h3>Dataset research audit</h3><p>Evidence-based checks on the stored CSV. This audit does not approve a dataset, remove features or train a model.</p></div><button className="secondary-button" type="button" disabled={busy || !dataset?.id} onClick={() => onReinspect(dataset)}>Refresh full CSV audit</button></div>
+    <div className="panel-heading"><div><h3>Dataset research audit</h3><p>Evidence-based checks on the stored CSV. This audit does not approve a dataset, remove features or train a model.</p></div><button className="secondary-button" type="button" disabled={busy || !dataset?.id || !onReinspect} onClick={() => onReinspect?.(dataset)}>Refresh full CSV audit</button></div>
     {!datasets.length ? <EmptyState title="No datasets available" detail="Upload a labelled CSV in the Datasets workspace before running a research audit." /> : <>
       <div className="workflow-form compact-form">
         <label className="wide-field">Select dataset
