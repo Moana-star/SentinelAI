@@ -121,6 +121,20 @@ def session_status(request):
 @permission_classes([permissions.AllowAny])
 @throttle_classes([AnonRateThrottle])
 @csrf_protect
+def _security_fingerprint(value):
+    import hmac
+    raw = str(value or "unknown").encode("utf-8", "replace")
+    return hmac.new(settings.SECRET_KEY.encode("utf-8"), raw, hashlib.sha256).hexdigest()
+
+
+class LoginRateThrottle(AnonRateThrottle):
+    scope = "login"
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([LoginRateThrottle])
+@csrf_protect
 def session_login(request):
     username = str(request.data.get("username", "")).strip()
     password = request.data.get("password", "")
@@ -129,8 +143,21 @@ def session_login(request):
             {"detail": "Username and password are required."},
             status=status.HTTP_400_BAD_REQUEST,
         )
+    ip_fingerprint = _security_fingerprint(request.META.get("REMOTE_ADDR", "unknown"))
+    account_fingerprint = _security_fingerprint(username.casefold())
+    user_agent_fingerprint = _security_fingerprint(request.META.get("HTTP_USER_AGENT", "unknown"))
     user = authenticate(request, username=username, password=password)
     if user is None:
+        AuditEvent.objects.create(
+            actor=None, action=AuditEvent.Action.UPDATE,
+            entity_type="Authentication", entity_id=account_fingerprint[:64],
+            summary="Failed sign-in attempt",
+            metadata={
+                "account_fingerprint": account_fingerprint,
+                "ip_fingerprint": ip_fingerprint,
+                "user_agent_fingerprint": user_agent_fingerprint,
+            },
+        )
         return Response(
             {"detail": "Invalid username or password."},
             status=status.HTTP_401_UNAUTHORIZED,
@@ -140,18 +167,49 @@ def session_login(request):
         or user.is_superuser
         or user.groups.filter(name__in=RESEARCH_GROUPS).exists()
     ):
+        AuditEvent.objects.create(
+            actor=user, action=AuditEvent.Action.UPDATE,
+            entity_type="Authentication", entity_id=str(user.pk),
+            summary="Sign-in denied: missing SentinelAI role",
+            metadata={"ip_fingerprint": ip_fingerprint},
+        )
         return Response(
             {"detail": "Your account does not have a SentinelAI workspace role."},
             status=status.HTTP_403_FORBIDDEN,
         )
+    previous = AuditEvent.objects.filter(
+        actor=user, entity_type="Authentication", summary="Successful sign-in"
+    ).order_by("-created_at").first()
     login(request, user)
+    AuditEvent.objects.create(
+        actor=user, action=AuditEvent.Action.UPDATE,
+        entity_type="Authentication", entity_id=str(user.pk),
+        summary="Successful sign-in",
+        metadata={
+            "ip_fingerprint": ip_fingerprint,
+            "user_agent_fingerprint": user_agent_fingerprint,
+        },
+    )
+    if previous and previous.metadata.get("ip_fingerprint") not in (None, ip_fingerprint):
+        AuditEvent.objects.create(
+            actor=user, action=AuditEvent.Action.UPDATE,
+            entity_type="AccountSecurity", entity_id=str(user.pk),
+            summary="Sign-in from a new network location",
+            metadata={"previous_ip_fingerprint": previous.metadata.get("ip_fingerprint"),
+                      "current_ip_fingerprint": ip_fingerprint},
+        )
+        notify_user(
+            user, category=UserNotification.Category.SECURITY,
+            title="New sign-in location detected",
+            message="Your SentinelAI account was accessed from a network location not seen in the previous successful sign-in. Review your active sessions if this was not you.",
+            action_url="/account-security",
+        )
     return Response({
         "authenticated": True,
         "username": user.get_username(),
         "is_staff": user.is_staff,
         "roles": list(user.groups.values_list("name", flat=True)),
     })
-
 
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
@@ -713,11 +771,15 @@ def overview(request):
 @throttle_classes([AnonRateThrottle])
 @csrf_protect
 def register_account(request):
-    """Create a least-privilege Research Evaluator account; never grant staff access."""
+    """Create a least-privilege account; optionally require verified email before sign-in."""
     from django.contrib.auth import get_user_model
     from django.contrib.auth.models import Group
     from django.contrib.auth.password_validation import validate_password
+    from django.contrib.auth.tokens import default_token_generator
     from django.core.exceptions import ValidationError
+    from django.core.mail import send_mail
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
 
     User = get_user_model()
     username = str(request.data.get("username", "")).strip()
@@ -737,18 +799,50 @@ def register_account(request):
         validate_password(password, user=candidate)
     except ValidationError as exc:
         return Response({"password": list(exc.messages)}, status=400)
+    require_verification = settings.REQUIRE_EMAIL_VERIFICATION
     try:
-        user = User.objects.create_user(username=username, email=email, password=password)
+        user = User.objects.create_user(
+            username=username, email=email, password=password,
+            is_active=not require_verification,
+        )
         evaluator_group, _ = Group.objects.get_or_create(name="Research Evaluator")
         user.groups.add(evaluator_group)
+        if require_verification:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            verification_url = (
+                f"{settings.FRONTEND_BASE_URL}/?email-verification=1"
+                f"&uid={uid}&token={token}"
+            )
+            send_mail(
+                "Verify your SentinelAI email address",
+                (
+                    f"Hello {user.get_username()},\n\n"
+                    "Verify your email address to activate your SentinelAI account. "
+                    "This link is time-limited and can only be used once.\n\n"
+                    f"{verification_url}\n\n"
+                    "If you did not create this account, you can ignore this email."
+                ),
+                settings.DEFAULT_FROM_EMAIL,
+                [user.email],
+                fail_silently=False,
+            )
     except Exception:
-        # Do not leave a partially-created account if role assignment fails.
         if "user" in locals():
             user.delete()
-        return Response({"detail": "Account creation is temporarily unavailable. Please try again."}, status=503)
+        logger.exception("SentinelAI account creation or verification delivery failed")
+        return Response(
+            {"detail": "Account creation or verification delivery is temporarily unavailable. Please try again later."},
+            status=503,
+        )
     return Response({
         "created": True,
-        "detail": "Your SentinelAI account has been created. Sign in to continue.",
+        "verification_required": require_verification,
+        "detail": (
+            "Check your email and verify your address before signing in."
+            if require_verification else
+            "Your SentinelAI account has been created. Sign in to continue."
+        ),
         "username": user.get_username(),
         "roles": ["Research Evaluator"],
     }, status=status.HTTP_201_CREATED)
@@ -756,54 +850,73 @@ def register_account(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
-@throttle_classes([__import__("rest_framework.throttling", fromlist=["AnonRateThrottle"]).AnonRateThrottle])
+@throttle_classes([AnonRateThrottle])
 @csrf_protect
-def request_password_reset(request):
-    """Send a time-limited, single-use password reset link without revealing account existence."""
-    import logging
+def verify_email(request):
+    """Activate an account using its time-limited, single-use email token."""
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.encoding import force_str
+    from django.utils.http import urlsafe_base64_decode
+
+    uid = str(request.data.get("uid", "")).strip()
+    token = str(request.data.get("token", "")).strip()
+    if not uid or not token:
+        return Response({"detail": "The verification link is incomplete."}, status=400)
+    try:
+        user_id = force_str(urlsafe_base64_decode(uid))
+        user = get_user_model().objects.get(pk=user_id)
+    except (ValueError, TypeError, OverflowError, get_user_model().DoesNotExist):
+        return Response({"detail": "This verification link is invalid or has expired."}, status=400)
+    if user.is_active:
+        return Response({"verified": True, "detail": "This email address is already verified."})
+    if not default_token_generator.check_token(user, token):
+        return Response({"detail": "This verification link is invalid or has expired."}, status=400)
+    user.is_active = True
+    user.save(update_fields=["is_active"])
+    AuditEvent.objects.create(
+        actor=user, action=AuditEvent.Action.UPDATE,
+        entity_type="AccountSecurity", entity_id=str(user.pk),
+        summary="Email address verified",
+    )
+    return Response({"verified": True, "detail": "Email verified. You can now sign in."})
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([AnonRateThrottle])
+@csrf_protect
+def resend_email_verification(request):
+    """Resend verification without revealing whether an account exists."""
     from django.contrib.auth import get_user_model
     from django.contrib.auth.tokens import default_token_generator
     from django.core.mail import send_mail
     from django.utils.encoding import force_bytes
     from django.utils.http import urlsafe_base64_encode
 
-    logger = logging.getLogger(__name__)
     email = str(request.data.get("email", "")).strip().lower()
-    generic = {"detail": "If an active account uses that email, a password reset link will be sent."}
+    generic = {"detail": "If an unverified account uses that email, a verification link will be sent."}
     if not email or len(email) > 254:
-        return Response(generic, status=200)
-
-    User = get_user_model()
-    users = User.objects.filter(email__iexact=email, is_active=True).exclude(password="")
+        return Response(generic)
+    user = get_user_model().objects.filter(email__iexact=email, is_active=False).first()
+    if not user:
+        return Response(generic)
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    verification_url = (
+        f"{settings.FRONTEND_BASE_URL}/?email-verification=1"
+        f"&uid={uid}&token={token}"
+    )
     try:
-        for user in users:
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-            token = default_token_generator.make_token(user)
-            reset_url = (
-                f"{settings.FRONTEND_BASE_URL}/?password-reset=1"
-                f"&uid={uid}&token={token}"
-            )
-            send_mail(
-                "Reset your SentinelAI password",
-                (
-                    f"Hello {user.get_username()},\n\n"
-                    "We received a request to reset your SentinelAI password. "
-                    "Use the secure link below to choose a new password. "
-                    "The link expires and can only be used once.\n\n"
-                    f"{reset_url}\n\n"
-                    "If you did not request this change, you can ignore this email."
-                ),
-                settings.DEFAULT_FROM_EMAIL,
-                [user.email],
-                fail_silently=False,
-            )
-    except Exception:
-        logger.exception("SentinelAI password reset email delivery failed")
-        return Response(
-            {"detail": "Password reset email delivery is temporarily unavailable. Please try again later."},
-            status=503,
+        send_mail(
+            "Verify your SentinelAI email address",
+            f"Verify your account using this time-limited link:\n\n{verification_url}",
+            settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False,
         )
-    return Response(generic, status=200)
+    except Exception:
+        logger.exception("SentinelAI verification email delivery failed")
+        return Response({"detail": "Email delivery is temporarily unavailable. Please try again later."}, status=503)
+    return Response(generic)
 
 
 @api_view(["POST"])
