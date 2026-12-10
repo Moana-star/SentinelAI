@@ -34,6 +34,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="crossdatasetevaluation",
-            index=models.Index(fields=["status", "created_at"], name="api_cross_eval_status_created_idx"),
+            index=models.Index(fields=["status", "created_at"], name="api_cross_eval_status_idx"),
         ),
     ]
