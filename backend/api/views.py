@@ -748,7 +748,7 @@ class SecurityCaseViewSet(viewsets.ModelViewSet):
             case=instance, actor=self.request.user,
             event_type=CaseEvent.EventType.CREATED,
             message=f"Case opened: {instance.title}",
-            metadata={"case_reference": instance.case_reference},
+            metadata={"case_reference": str(instance.case_reference)},
         )
         record_audit(
             self.request, action=AuditEvent.Action.CREATE, instance=instance,
