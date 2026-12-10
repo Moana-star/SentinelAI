@@ -8,13 +8,11 @@ Environment:
 Usage:
   python tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json
 """
+import argparse
 import json
 import os
-import sys
 import time
-import urllib.error
 import urllib.request
-from datetime import datetime, timezone
 
 API = os.environ.get("SENTINELAI_API_URL", "").rstrip("/") + "/api/sensors/ingest/"
 TOKEN = os.environ.get("SENTINELAI_SENSOR_TOKEN", "")
@@ -62,12 +60,25 @@ def convert(record):
     }
 
 
-def main(path):
+def main(path, follow=False):
     if not API.startswith("https://") or not TOKEN:
         raise SystemExit("Set HTTPS SENTINELAI_API_URL and SENTINELAI_SENSOR_TOKEN.")
     batch = []
+    last_flush = time.monotonic()
     with open(path, "r", encoding="utf-8") as source:
-        for line in source:
+        if follow:
+            source.seek(0, os.SEEK_END)
+        while True:
+            line = source.readline()
+            if not line:
+                if not follow:
+                    break
+                if batch and time.monotonic() - last_flush >= 2:
+                    send(batch)
+                    batch = []
+                    last_flush = time.monotonic()
+                time.sleep(0.5)
+                continue
             try:
                 event = convert(json.loads(line))
             except (json.JSONDecodeError, TypeError):
@@ -78,11 +89,14 @@ def main(path):
             if len(batch) >= BATCH_SIZE:
                 send(batch)
                 batch = []
+                last_flush = time.monotonic()
     if batch:
         send(batch)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: python tools/sentinelai_suricata_forwarder.py /path/to/eve.json")
-    main(sys.argv[1])
+    parser = argparse.ArgumentParser(description="Forward Suricata flow events to SentinelAI.")
+    parser.add_argument("eve_json", help="Path to Suricata EVE JSON log.")
+    parser.add_argument("--follow", action="store_true", help="Follow new log entries continuously.")
+    arguments = parser.parse_args()
+    main(arguments.eve_json, follow=arguments.follow)
