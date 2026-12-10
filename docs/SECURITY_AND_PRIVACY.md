@@ -2,7 +2,7 @@
 
 ## Scope and security boundary
 
-SentinelAI is an offline, dataset-driven research platform for labelled network-flow records and human-reviewed investigations. It is not a live packet-capture sensor, firewall, SOC monitoring service or automated blocking system.
+SentinelAI supports offline analysis of labelled network-flow datasets and authenticated ingestion of flow telemetry from explicitly registered sensors. The Django service does not capture packets itself. Live telemetry is persisted for downstream processing; until a validated streaming inference worker is deployed and tested, it must not be described as live threat detection. SentinelAI is not a firewall or automated blocking system.
 
 ## Implemented controls in the repository
 
@@ -16,6 +16,9 @@ SentinelAI is an offline, dataset-driven research platform for labelled network-
 - Dataset provenance, schema-review findings and an explicit administrator research-approval gate.
 - Public registration grants only the Research Evaluator role. Write operations require analyst or administrator permissions.
 - Owner-scoped dataset, run, alert, investigation and overview queries; administrator access is separately controlled.
+- Registered network sensors authenticate with per-sensor random bearer tokens; only SHA-256 token hashes are stored.
+- Live telemetry batches are bounded, IP/port/timestamp validated and deduplicated per sensor/event ID; sensor access can be disabled by an administrator.
+- Raw telemetry records are immutable in Django admin; add/change/delete actions are disabled.
 - Investigation creation validates that the selected alert belongs to the requesting user unless the user has administrator access.
 - Dataset approval/rejection is administrator-only. Approval requires structural validation and human feature/leakage review notes.
 - Important application changes create audit events; the audit API is read-only.
@@ -66,3 +69,8 @@ Never expose Gmail App Passwords, database URLs, Django signing keys or Blob tok
 - Do not upload personal, confidential or institutional network data without documented permission.
 - Treat uploaded files as untrusted data; never execute them.
 - Define retention, access and deletion rules before admitting sensitive research data.
+
+
+## Live sensor deployment boundary
+
+The Suricata forwarder and sensor registration workflow are documented in `docs/LIVE_NETWORK_TELEMETRY.md`. Do not deploy sensors on networks without explicit authorisation. Telemetry storage is not equivalent to detection; do not present ingested events as threats or alerts. Define retention and deletion controls before collecting real network data.
