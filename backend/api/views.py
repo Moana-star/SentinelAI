@@ -364,6 +364,9 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
                 {"detail": f"File exceeds the {settings.MAX_DATASET_UPLOAD_BYTES}-byte upload limit."},
                 status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             )
+        project, project_error = _resolve_project_scope(request)
+        if project_error:
+            return project_error
 
         target_column = str(request.data.get("target_column", "")).strip()
         try:
@@ -462,6 +465,7 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
                 "message": "Upload verified. CSV structure, checksum, labels and feature schema have not yet been inspected.",
             },
             notes=str(request.data.get("notes", "")),
+            project=project,
             created_by=request.user,
         )
         dataset.source_file.name = pathname
