@@ -81,14 +81,17 @@ The following items are not represented as complete by this release and require 
    - Clearly separate third-party intelligence from SentinelAI model output.
    - Do not scrape or query private systems without explicit authorisation.
 
-6. **Investigation timeline and evidence**
-   - Add append-only investigation events for notes, status changes, assignment changes and evidence references.
-   - Store attachments only in private object storage with owner/role checks, size/type validation and retention controls.
-   - Record actor and timestamp for every event.
+6. **Investigation timeline and evidence — partially implemented**
+   - The existing investigation timeline records creation, notes, status changes and assignment changes.
+   - Separate case evidence is now stored through the private Django storage backend, with owner-scoped upload/download, file size/type/signature checks, SHA-256, audit events and append-only evidence records.
+   - Remaining: evidence attachments directly on legacy single-alert investigations, a formal retention/deletion policy, malware scanning and deployed private-storage recovery/download tests.
 
-7. **Case management**
-   - Add case reference, priority, assignment, status, outcome and resolution notes.
-   - Support multiple alerts per case only after the data model and access rules are explicitly migrated and tested.
+7. **Case management — first release implemented on the feature branch**
+   - Adds a case reference, title, description, priority, status, outcome, assignment, resolution notes and a many-to-many relationship to alerts.
+   - Adds append-only case timeline events for creation, notes, status/assignment changes and evidence additions.
+   - Adds owner-scoped APIs and a Cases workspace for creating cases, linking alerts, changing status, adding notes and uploading/downloading private evidence.
+   - Evidence is not served through public media URLs. The API does not expose evidence update/delete methods.
+   - Remaining: full outcome/resolution workflow controls in the UI, assignment administration UX, malware scanning, retention administration and two-account deployed storage verification.
 
 8. **Advanced explainability**
    - Compare local SHAP explanations with global feature importance using the same model and documented evaluation sample.
