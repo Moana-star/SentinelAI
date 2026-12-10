@@ -361,7 +361,7 @@ class EvidenceAttachment(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
         related_name="sentinel_case_evidence",
     )
-    file = models.FileField(upload_to="sentinelai/evidence/%Y/%m/", max_length=512)
+    file = models.FileField(upload_to="sentinelai/evidence/%Y/%m/", max_length=512, blank=True)
     file_name = models.CharField(max_length=255)
     content_type = models.CharField(max_length=100)
     file_size = models.PositiveBigIntegerField()
@@ -377,6 +377,9 @@ class EvidenceAttachment(models.Model):
     scan_engine = models.CharField(max_length=80, blank=True)
     scan_detail = models.CharField(max_length=255, blank=True)
     scanned_at = models.DateTimeField(null=True, blank=True)
+    retention_until = models.DateField(null=True, blank=True)
+    legal_hold = models.BooleanField(default=False)
+    purged_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
