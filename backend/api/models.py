@@ -38,7 +38,7 @@ class DatasetRecord(TimestampedModel):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["status", "created_at"], name="api_cross_eval_status_idx")]
+        indexes = [models.Index(fields=["status", "created_at"], name="api_dataset_status_319183_idx")]
 
     def __str__(self):
         return self.name
@@ -272,7 +272,7 @@ class CrossDatasetEvaluation(TimestampedModel):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["status", "created_at"])]
+        indexes = [models.Index(fields=["status", "created_at"], name="api_cross_eval_status_idx")]
 
     def __str__(self):
         return f"{self.source_dataset} → {self.target_dataset} · {self.status}"
