@@ -92,7 +92,8 @@ function LoginScreen({ onLogin }) {
   const resetUid = resetParams.get("uid") || "";
   const resetToken = resetParams.get("token") || "";
   const verificationRequested = resetParams.get("email-verification") === "1";
-  const [mode, setMode] = useState(verificationRequested ? "verify" : (resetUid && resetToken ? "reset" : "login"));
+  const passwordResetRequested = resetParams.get("password-reset") === "1";
+  const [mode, setMode] = useState(verificationRequested ? "verify" : (passwordResetRequested && resetUid && resetToken ? "reset" : "login"));
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
