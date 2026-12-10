@@ -168,7 +168,7 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "SentinelAI <no-reply@senti
 REQUIRE_EMAIL_VERIFICATION = env_bool("REQUIRE_EMAIL_VERIFICATION", False)
 FRONTEND_BASE_URL = os.getenv(
     "FRONTEND_BASE_URL",
-    f"https://{os.getenv('VERCEL_PROJECT_PRODUCTION_URL', 'sentinelai-ruddy-pi.vercel.app')}",
+    f"https://{os.getenv('VERCEL_PROJECT_PRODUCTION_URL', 'sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app')}",
 ).rstrip("/")
 
 LANGUAGE_CODE = "en-us"
