@@ -53,6 +53,16 @@ def test_baseline_experiment_selects_on_validation_and_reports_test():
     assert threshold["validation_metrics"]["benign_false_positive_rate"] <= 0.01
     assert threshold["selected_threshold"] >= 0.0
     assert "binary_alert_metrics" in result["summary"]["final_test_results"]
+    transfer = result["summary"]["final_test_results"]["threshold_transfer_assessment"]
+    assert transfer["status"] in {"target_met", "target_not_met", "external_test_unavailable"}
+    if transfer["external_test_fpr"] is not None:
+        assert transfer["external_test_fpr_cap_met"] == (
+            transfer["external_test_fpr"] <= transfer["validation_fpr_cap"]
+        )
+        assert transfer["external_test_fpr_delta"] == pytest.approx(
+            transfer["external_test_fpr"] - transfer["validation_fpr"]
+        )
+    assert transfer["interpretation"]
     json.dumps(result["summary"])
 
 

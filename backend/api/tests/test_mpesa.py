@@ -125,7 +125,45 @@ class MpesaBillingTests(TestCase):
         subscription = Subscription.objects.get(user=self.user)
         self.assertEqual(subscription.plan_code, "researcher_monthly")
         self.assertEqual(subscription.status, Subscription.Status.ACTIVE)
+        original_expiry = subscription.expires_at
+
+        duplicate = self.client.post(
+            "/api/payments/mpesa/callback/test-token/",
+            data=json.dumps(callback),
+            content_type="application/json",
+        )
+        self.assertEqual(duplicate.status_code, 200)
+        subscription.refresh_from_db()
+        self.assertEqual(subscription.expires_at, original_expiry)
         mock_query.assert_called_once()
+
+    def test_payment_status_is_scoped_to_authenticated_owner(self):
+        own_payment = MpesaPayment.objects.create(
+            user=self.user,
+            plan_code="researcher_monthly",
+            amount=500,
+            phone_number="254712345678",
+            status=MpesaPayment.Status.PENDING,
+        )
+        other_user = get_user_model().objects.create_user(
+            username="another_billing_user",
+            email="another-billing@example.org",
+            password=self.password,
+        )
+        other_payment = MpesaPayment.objects.create(
+            user=other_user,
+            plan_code="researcher_monthly",
+            amount=500,
+            phone_number="254712345678",
+            status=MpesaPayment.Status.PENDING,
+        )
+
+        own_response = self.client.get(f"/api/payments/{own_payment.pk}/")
+        other_response = self.client.get(f"/api/payments/{other_payment.pk}/")
+
+        self.assertEqual(own_response.status_code, 200)
+        self.assertEqual(own_response.json()["status"], MpesaPayment.Status.PENDING)
+        self.assertEqual(other_response.status_code, 404)
 
     @patch("api.mpesa._config")
     def test_callback_rejects_invalid_callback_token(self, mock_config):

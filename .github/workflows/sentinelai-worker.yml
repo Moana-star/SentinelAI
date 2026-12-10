@@ -8,6 +8,7 @@ on:
       - ".github/workflows/sentinelai-worker.yml"
       - "backend/api/management/commands/audit_validated_datasets.py"
       - "backend/api/research_audit.py"
+      - "backend/api/management/commands/process_cross_dataset_evaluations.py"
   # Bounded queue processing; this is not a persistent daemon.
   schedule:
     - cron: "*/15 * * * *"
@@ -107,3 +108,16 @@ jobs:
           USE_VERCEL_BLOB: "True"
           DJANGO_ALLOWED_HOSTS: "sentinelai-ruddy-pi.vercel.app"
         run: python manage.py process_detection_runs --max-runs 1
+
+      - name: Process one queued cross-dataset evaluation
+        if: steps.configuration.outputs.configured == 'true'
+        working-directory: backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings
+          DJANGO_DEBUG: "False"
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          DATABASE_URL: ${{ secrets.SENTINELAI_DATABASE_URL }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          USE_VERCEL_BLOB: "True"
+          DJANGO_ALLOWED_HOSTS: "sentinelai-ruddy-pi.vercel.app"
+        run: python manage.py process_cross_dataset_evaluations --max-evaluations 1

@@ -83,6 +83,21 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+  scanner-gateway-tests:
+    name: Malware scanner gateway tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install scanner gateway dependencies
+        run: python -m pip install -r scanner_gateway/requirements.txt
+      - name: Run scanner gateway security and protocol tests
+        run: python -m unittest discover -s scanner_gateway -p "test_*.py" -v
+
   security-audit:
     name: Backend dependency and static security audit
     runs-on: ubuntu-latest
@@ -102,8 +117,10 @@ jobs:
         run: pip-audit -r backend/requirements.txt
       - name: Audit ML and research dependency vulnerabilities
         run: pip-audit -r ml/requirements.txt
-      - name: Scan Django backend for high-severity security findings
-        run: bandit -r backend/api backend/config -ll -ii
+      - name: Audit malware-scanner gateway dependency vulnerabilities
+        run: pip-audit -r scanner_gateway/requirements.txt
+      - name: Scan application and scanner gateway for high-severity security findings
+        run: bandit -r backend/api backend/config scanner_gateway -ll -ii
 
   ml-tests:
     name: ML data validation tests

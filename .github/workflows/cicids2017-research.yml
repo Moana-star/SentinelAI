@@ -66,8 +66,10 @@ jobs:
             research/datasets/acquired/Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv \
             --target Label \
             --output research/experiment_logs/cicids2017-ddos-inspection.json
+      # Dataset inspection may run automatically; training requires a deliberate manual dispatch
+      # with reviewer-supplied feature decisions and verified dataset terms.
       - name: Run experiment only after explicit feature and terms review
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'experiment') || ((github.event_name == 'push' || github.event_name == 'pull_request') && hashFiles('research/experiment_logs/cicids2017-ddos-feature-decisions.json') != '') }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'experiment' }}
         env:
           FEATURE_DECISIONS_JSON: ${{ inputs.feature_decisions_json }}
           DATASET_TERMS: ${{ inputs.dataset_terms }}

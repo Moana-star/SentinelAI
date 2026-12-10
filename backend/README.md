@@ -39,6 +39,7 @@ In a second PowerShell terminal, activate the backend virtual environment and ru
 cd backend
 .\.venv\Scripts\Activate.ps1
 python manage.py process_detection_runs --max-runs 1
+python manage.py process_cross_dataset_evaluations --max-evaluations 1
 ```
 
 The command claims queued work, verifies that the dataset is still research-approved and that its stored SHA-256 matches the approved record, runs the reproducible ML experiment, writes the fitted model to private Django file storage, generates bounded SHAP explanations, and stores alerts only for model-flagged records in the held-out test partition.
@@ -126,14 +127,33 @@ This is an illustrative payload only. Replace the sample columns, benign label, 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/api/overview/` | Persisted dashboard counts |
+| GET | `/api/auth/sessions/` | List the authenticated user’s active sessions |
+| DELETE | `/api/auth/sessions/{session_id}/` | Revoke one of the authenticated user’s sessions |
+| GET, PATCH | `/api/notifications/` | List owner-scoped in-app notifications and update read state |
 | GET | `/api/datasets/` | List registered datasets |
 | GET, PATCH | `/api/datasets/{id}/` | Read/update non-provenance metadata |
 | POST | `/api/datasets/upload/` | Privately store and stream-inspect a labelled CSV |
 | GET, POST | `/api/runs/` | List/queue configured research runs |
+| GET, POST | `/api/cross-dataset-evaluations/` | List/queue source-trained, external-dataset evaluations |
+| GET, POST, PATCH | `/api/cases/` | Create and manage multi-alert cases |
+| GET, POST | `/api/case-events/` | Read case timeline and append analyst notes |
+| GET, POST | `/api/case-evidence/` | List and privately upload case evidence |
+| GET | `/api/case-evidence/{id}/download/` | Authorised private evidence download |
 | GET, PATCH | `/api/alerts/` | Review and update model-generated alert records |
 | GET, POST, PATCH | `/api/investigations/` | Create and update investigations |
+| GET, POST | `/api/investigation-events/` | Read scoped timeline events and append analyst notes; events cannot be edited or deleted |
 | GET | `/api/audit-events/` | Read audit history |
 | GET | `/api/health/` | Public service health check |
+
+In-app notifications are persisted per user and currently cover case creation/status/evidence, cross-dataset job queue/completion/failure, session revocation and verified subscription activation. The API allows users to list only their own notifications and change read state; notification content cannot be created or edited by clients. Email delivery is not enabled.
+
+Session management returns only SHA-256 digests of session keys, never the raw Django session key. Session listing and revocation are restricted to the authenticated user; revoking another user’s session returns not found. The current session can be ended through logout.
+
+Case evidence accepts PDF, PNG, JPEG, CSV, TXT and JSON files up to `MAX_EVIDENCE_ATTACHMENT_BYTES` (10 MiB by default). Files use the configured private Django storage backend, are never exposed through a public media URL, and are downloaded only through an owner-scoped authenticated endpoint. The API validates extension, declared content type, selected file signatures/text encoding, size and SHA-256. Evidence and case timeline records are append-only through the API; retention/deletion administration still requires a separately documented policy.
+
+Queueing a cross-dataset evaluation requires an active, unexpired `researcher_monthly` subscription; administrators may bypass this gate. Safe GET access to existing results remains available to authorised research roles. This is the first enforced paid entitlement, not a complete plan matrix.
+
+Cross-dataset evaluations use the separate `process_cross_dataset_evaluations` worker command. The first API release is intentionally strict: both source and target datasets must be approved and owned by the same workspace; target-column name, exact CSV column names and order, and reviewed class-label set must match. It does not perform feature or label mapping. The source dataset alone is used for fitting and threshold selection; the target dataset is reserved for external evaluation. The command verifies both private-file SHA-256 values and stores the trained model privately. Queue processing is separate from HTTP requests.
 
 Only datasets with an administrator-approved research review can be queued. Basic CSV validation is not research approval. The original CSV is preserved and private. The model artifact is also stored privately; never expose joblib artifacts through a public static/media URL and only load artifacts from trusted storage.
 

@@ -165,6 +165,7 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "SentinelAI <no-reply@sentinelai.app>")
+REQUIRE_EMAIL_VERIFICATION = env_bool("REQUIRE_EMAIL_VERIFICATION", False)
 FRONTEND_BASE_URL = os.getenv(
     "FRONTEND_BASE_URL",
     f"https://{os.getenv('VERCEL_PROJECT_PRODUCTION_URL', 'sentinelai-ruddy-pi.vercel.app')}",
@@ -213,7 +214,9 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": os.getenv("API_ANON_RATE", "60/min"),
+        "login": os.getenv("API_LOGIN_RATE", "5/min"),
         "user": os.getenv("API_USER_RATE", "300/min"),
+        "threat_intelligence": os.getenv("API_THREAT_INTELLIGENCE_RATE", "10/min"),
     },
 }
 
@@ -222,6 +225,12 @@ REST_FRAMEWORK = {
 default_upload_bytes = 4 * 1024 * 1024 if os.getenv("VERCEL") else 50 * 1024 * 1024
 MAX_DATASET_UPLOAD_BYTES = int(os.getenv("MAX_DATASET_UPLOAD_BYTES", str(default_upload_bytes)))
 MAX_DATASET_FILE_BYTES = int(os.getenv("MAX_DATASET_FILE_BYTES", str(2 * 1024 * 1024 * 1024)))
+MAX_EVIDENCE_ATTACHMENT_BYTES = int(os.getenv("MAX_EVIDENCE_ATTACHMENT_BYTES", str(10 * 1024 * 1024)))
+EVIDENCE_CLAMAV_HOST = os.getenv("EVIDENCE_CLAMAV_HOST", "").strip()
+EVIDENCE_SCANNER_URL = os.getenv("EVIDENCE_SCANNER_URL", "").strip()
+EVIDENCE_SCANNER_TOKEN = os.getenv("EVIDENCE_SCANNER_TOKEN", "").strip()
+EVIDENCE_CLAMAV_PORT = int(os.getenv("EVIDENCE_CLAMAV_PORT", "3310"))
+EVIDENCE_CLAMAV_TIMEOUT_SECONDS = float(os.getenv("EVIDENCE_CLAMAV_TIMEOUT_SECONDS", "8"))
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(
     os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", str(default_upload_bytes))
 )
@@ -258,6 +267,9 @@ else:
 # Set DJANGO_SECURE_SSL_REDIRECT=True only behind the correctly configured HTTPS proxy.
 SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", False)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_AGE = int(os.getenv("SESSION_COOKIE_AGE_SECONDS", "43200"))
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT_SECONDS", "1800"))
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_HTTPONLY = True

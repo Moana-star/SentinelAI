@@ -24,7 +24,8 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
-from .models import AuditEvent, MpesaPayment, Subscription
+from .models import AuditEvent, MpesaPayment, Subscription, UserNotification
+from .notifications import notify_user
 from .permissions import IsResearchRole
 
 logger = logging.getLogger(__name__)
@@ -265,6 +266,13 @@ def _activate_subscription(payment):
         entity_id=str(subscription.pk),
         summary=f"Activated {PLANS[payment.plan_code]['name']} subscription",
         metadata={"payment_id": str(payment.pk), "amount": payment.amount, "receipt": payment.mpesa_receipt_number},
+    )
+    notify_user(
+        payment.user,
+        category=UserNotification.Category.BILLING,
+        title="Researcher subscription activated",
+        message=f"Your Researcher plan is active until {subscription.expires_at.isoformat()}.",
+        action_url="/billing",
     )
 
 

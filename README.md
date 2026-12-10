@@ -82,6 +82,14 @@ SentinelAI supports username/password sign-in, public account registration, and 
 
 Password reset uses Django's time-limited, single-use reset tokens. Configure the following secrets in the production hosting environment before enabling email recovery: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`, and `FRONTEND_BASE_URL`. Never commit SMTP credentials. The reset-request endpoint returns a generic response to avoid revealing whether an email address is registered.
 
+Optional email verification is controlled by `REQUIRE_EMAIL_VERIFICATION=true`. When enabled, new accounts remain inactive until the user follows a time-limited verification link. The API also provides a generic resend-verification endpoint. Enable this setting only after SMTP delivery has been verified in the target environment.
+
+Institution workspace invitations are email-bound, single-use and expire after seven days. Workspace owners and administrators can list, create and revoke invitations; the invited user must sign in with the matching active account email to accept. Invitation lifecycle actions are written to the audit trail.
+
+Failed sign-in attempts are recorded using keyed fingerprints rather than raw usernames or IP addresses. Login requests are throttled, successful sign-ins are audited, and a changed network fingerprint creates a security notification. These signals are monitoring aids, not proof of account compromise.
+
+See [Vercel deployment and acceptance runbook](docs/VERCEL_ACCEPTANCE_RUNBOOK.md) for preview environment variables, the authenticated ClamAV gateway, evidence purge testing, SMTP, VirusTotal, Daraja sandbox and two-account release acceptance.
+
 ## Safety and authorised use
 
 Use public benchmark datasets or traffic collected in a controlled environment with explicit authorisation. Do not capture, inspect, or test networks without permission. The initial project does not automatically block traffic or execute defensive actions on external systems.
