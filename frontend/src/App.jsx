@@ -11,6 +11,7 @@ const navigation = [
   { section: "SECURITY OPERATIONS", label: "Investigations", icon: "⌕" },
   { section: "SECURITY OPERATIONS", label: "Cases", icon: "▣" },
   { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
+  { section: "SECURITY OPERATIONS", label: "Threat intelligence", icon: "⌁" },
   { section: "RESEARCH & EVALUATION", label: "Dataset Research Audit", icon: "⌗" },
   { section: "RESEARCH & EVALUATION", label: "Model evaluation", icon: "▥" },
   { section: "RESEARCH & EVALUATION", label: "Cross-dataset evaluation", icon: "⇆" },
@@ -18,6 +19,7 @@ const navigation = [
   { section: "RESEARCH & EVALUATION", label: "Model comparison", icon: "⇄" },
   { section: "RESEARCH & EVALUATION", label: "Explainability", icon: "✳" },
   { section: "RESEARCH & EVALUATION", label: "Research reports", icon: "▧" },
+  { section: "RESEARCH & EVALUATION", label: "Research projects", icon: "▣" },
   { section: "GOVERNANCE", label: "Audit trail", icon: "≋" },
   { section: "GOVERNANCE", label: "System health", icon: "⌁" },
   { section: "ACCOUNT", label: "Billing", icon: "KSh" },
@@ -33,6 +35,8 @@ const pageDescriptions = {
   Investigations: "Document analyst decisions, evidence and outcomes for individual alerts.",
   Cases: "Manage multi-alert cases, assignments, analyst notes and privately stored evidence.",
   "Threat analytics": "Explore trends calculated from persisted workspace alerts and investigations.",
+  "Threat intelligence": "Run opt-in, provider-attributed indicator lookups and review stored enrichment records.",
+  "Research projects": "Organise research work under personal projects or institution workspaces with explicit membership roles.",
   "Dataset Research Audit": "Inspect dataset quality, duplicate patterns and potential scenario-related risks.",
   "Model evaluation": "Review held-out test metrics from recorded production runs and clearly labelled CI benchmarks.",
   "Cross-dataset evaluation": "Train on one approved dataset and evaluate on a separate approved external dataset using a strict, documented protocol.",
@@ -250,6 +254,9 @@ function App() {
   const [billingData, setBillingData] = useState(null);
   const [userSessions, setUserSessions] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [institutionWorkspaces, setInstitutionWorkspaces] = useState([]);
+  const [researchProjects, setResearchProjects] = useState([]);
+  const [threatIntelRecords, setThreatIntelRecords] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -315,6 +322,15 @@ function App() {
         setAlerts(alertData.results || alertData);
         setInvestigationEvents(eventData.results || eventData);
         setSelectedInvestigationId((current) => records.some((item) => String(item.id) === String(current)) ? current : String(records[0]?.id || ""));
+      } else if (active === "Research projects") {
+        const [workspaceData, projectData] = await Promise.all([
+          apiRequest("/workspaces/"), apiRequest("/projects/"),
+        ]);
+        setInstitutionWorkspaces(workspaceData.results || workspaceData);
+        setResearchProjects(projectData.results || projectData);
+      } else if (active === "Threat intelligence") {
+        const data = await apiRequest("/threat-intelligence/");
+        setThreatIntelRecords(data.results || data);
       } else if (active === "Audit trail") {
         const data = await apiRequest("/audit-events/");
         setAuditEvents(data.results || data);
@@ -767,6 +783,8 @@ function App() {
           {active === "Explainability" && <ExplainabilityPage runs={runs} alerts={alerts} />}
           {active === "Model evaluation" && <ModelEvaluationPage runs={runs} onNavigate={navigateTo} />}
           {active === "Cross-dataset evaluation" && <CrossDatasetEvaluationPage datasets={datasets} evaluations={crossDatasetEvaluations} onSubmit={submitCrossDatasetEvaluation} busy={busy} />}
+          {active === "Research projects" && <ResearchProjectsPage workspaces={institutionWorkspaces} projects={researchProjects} onRefresh={loadWorkspace} busy={busy} />}
+          {active === "Threat intelligence" && <ThreatIntelligencePage records={threatIntelRecords} workspaces={institutionWorkspaces} onRefresh={loadWorkspace} busy={busy} />}
           {active === "Threat analytics" && <ThreatAnalyticsPage runs={runs} alerts={alerts} investigations={investigations} onNavigate={navigateTo} />}
           {active === "False-alert analysis" && <FalseAlertAnalysisPage runs={runs} onNavigate={navigateTo} />}
           {active === "Model comparison" && <ModelComparisonPage runs={runs} onNavigate={navigateTo} />}
@@ -1471,3 +1489,77 @@ function OverviewPage({ overview, apiStatus, onNavigate }) {
 }
 
 export default App;
+
+function ResearchProjectsPage({ workspaces, projects, onRefresh, busy }) {
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [workspaceSlug, setWorkspaceSlug] = useState("");
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectSlug, setProjectSlug] = useState("");
+  const [projectWorkspace, setProjectWorkspace] = useState("");
+  const [message, setMessage] = useState("");
+  async function createWorkspace(event) {
+    event.preventDefault(); setMessage("");
+    try {
+      await apiRequest("/workspaces/", { method: "POST", body: JSON.stringify({ name: workspaceName, slug: workspaceSlug }) });
+      setWorkspaceName(""); setWorkspaceSlug(""); setMessage("Institution workspace created."); await onRefresh();
+    } catch (error) { setMessage(error.message); }
+  }
+  async function createProject(event) {
+    event.preventDefault(); setMessage("");
+    try {
+      await apiRequest("/projects/", { method: "POST", body: JSON.stringify({ title: projectTitle, slug: projectSlug, workspace: projectWorkspace || null }) });
+      setProjectTitle(""); setProjectSlug(""); setMessage("Research project created."); await onRefresh();
+    } catch (error) { setMessage(error.message); }
+  }
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Research projects and institution workspaces</h3><p>Creating these research capabilities requires an active Researcher entitlement.</p></div></div>
+    <div className="billing-plan-grid">
+      <form className="billing-plan" onSubmit={createWorkspace}>
+        <h3>Create institution workspace</h3>
+        <label>Workspace name<input required value={workspaceName} onChange={e=>setWorkspaceName(e.target.value)} /></label>
+        <label>Workspace slug<input required value={workspaceSlug} onChange={e=>setWorkspaceSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,"-"))} /></label>
+        <button className="primary-button" disabled={busy || !workspaceName.trim() || !workspaceSlug.trim()}>Create workspace</button>
+      </form>
+      <form className="billing-plan" onSubmit={createProject}>
+        <h3>Create research project</h3>
+        <label>Project title<input required value={projectTitle} onChange={e=>setProjectTitle(e.target.value)} /></label>
+        <label>Project slug<input required value={projectSlug} onChange={e=>setProjectSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,"-"))} /></label>
+        <label>Institution workspace<select value={projectWorkspace} onChange={e=>setProjectWorkspace(e.target.value)}><option value="">Personal project</option>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+        <button className="primary-button" disabled={busy || !projectTitle.trim() || !projectSlug.trim()}>Create project</button>
+      </form>
+    </div>
+    {message && <p className="upload-hint" role="status">{message}</p>}
+    <div className="section-title-row"><h3>Institution workspaces</h3></div>
+    <DataTable columns={[{key:"name",label:"Workspace"},{key:"slug",label:"Identifier"},{key:"owner_username",label:"Owner"},{key:"memberships",label:"Members",render:item=>item.memberships?.length ?? 0}]} rows={workspaces} emptyTitle="No institution workspaces" emptyDetail="Create a workspace to organise collaborative research." />
+    <div className="section-title-row"><h3>Research projects</h3></div>
+    <DataTable columns={[{key:"title",label:"Project"},{key:"slug",label:"Identifier"},{key:"status",label:"Status"},{key:"workspace",label:"Workspace",render:item=>workspaces.find(w=>String(w.id)===String(item.workspace))?.name || "Personal"},{key:"owner_username",label:"Owner"}]} rows={projects} emptyTitle="No research projects" emptyDetail="Create a personal or institution-linked research project." />
+    <p className="upload-hint">Project and membership records are implemented. Existing datasets, runs and cases are not automatically reassigned into projects; that requires an audited access-control migration.</p>
+  </section>;
+}
+
+function ThreatIntelligencePage({ records, workspaces, onRefresh, busy }) {
+  const [indicatorType, setIndicatorType] = useState("ipv4");
+  const [indicator, setIndicator] = useState("");
+  const [workspace, setWorkspace] = useState("");
+  const [message, setMessage] = useState("");
+  async function enrich(event) {
+    event.preventDefault(); setMessage("");
+    try {
+      await apiRequest("/threat-intelligence/enrich/", { method: "POST", body: JSON.stringify({ indicator_type: indicatorType, indicator, workspace: workspace || null }) });
+      setIndicator(""); setMessage("Provider result stored with source and retrieval metadata."); await onRefresh();
+    } catch (error) { setMessage(error.message); }
+  }
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Threat intelligence enrichment</h3><p>Explicitly query an external provider. Provider output remains separate from SentinelAI model predictions.</p></div></div>
+    <form className="billing-plan" onSubmit={enrich}>
+      <label>Indicator type<select value={indicatorType} onChange={e=>setIndicatorType(e.target.value)}><option value="ipv4">Public IPv4 address</option><option value="domain">Domain</option><option value="url">HTTP(S) URL</option><option value="file_hash">File hash</option></select></label>
+      <label>Indicator<input required value={indicator} onChange={e=>setIndicator(e.target.value)} placeholder="e.g. 8.8.8.8" /></label>
+      <label>Workspace<select value={workspace} onChange={e=>setWorkspace(e.target.value)}><option value="">Personal record</option>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+      <button className="primary-button" disabled={busy || !indicator.trim()}>Enrich indicator</button>
+    </form>
+    {message && <p className="upload-hint" role="status">{message}</p>}
+    <div className="section-title-row"><h3>Stored provider results</h3></div>
+    <DataTable columns={[{key:"indicator",label:"Indicator"},{key:"indicator_type",label:"Type"},{key:"provider",label:"Provider"},{key:"verdict",label:"Provider verdict"},{key:"confidence",label:"Provider ratio",render:item=>item.confidence == null ? "Not rated" : item.confidence+"%"},{key:"retrieved_at",label:"Retrieved",render:item=>new Date(item.retrieved_at).toLocaleString()},{key:"source_url",label:"Source",render:item=>item.source_url ? <a href={item.source_url} target="_blank" rel="noreferrer">Provider record ↗</a> : "—"}]} rows={records} emptyTitle="No threat-intelligence records" emptyDetail="Submit an indicator only when an external lookup is appropriate and authorised." />
+    <p className="upload-hint">VirusTotal requires VIRUSTOTAL_API_KEY in the server environment. Without it, the API returns a configuration error and stores no fabricated result. Provider verdicts are time-bound third-party intelligence, not confirmed incidents or SentinelAI detections. Only public IPv4 addresses are accepted; private, loopback and link-local addresses are rejected.</p>
+  </section>;
+}
