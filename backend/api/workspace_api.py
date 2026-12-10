@@ -135,6 +135,7 @@ class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
 
 
 class ResearchProjectViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsResearchRole, HasResearcherEntitlement]
     serializer_class = ResearchProjectSerializer
     permission_classes = [IsResearchRole]
     queryset = ResearchProject.objects.select_related("workspace", "owner").all()
@@ -181,6 +182,7 @@ def models_q_project_access(user):
 
 
 class ThreatIntelligenceViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsResearchRole, HasResearcherEntitlement]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "threat_intelligence"
     serializer_class = ThreatIntelligenceRecordSerializer
