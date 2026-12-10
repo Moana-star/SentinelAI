@@ -159,6 +159,7 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
                 "infinite_values": infinite[index],
             })
 
+    findings = []
     numeric_column_indices = [
         index for index in sample_indices
         if numeric_candidates[index] and numeric_seen[index]
@@ -241,7 +242,6 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
             ),
         }
 
-    findings = []
     duplicate_feature_comparison = None
     if duplicate_feature_rows:
         findings.append({
