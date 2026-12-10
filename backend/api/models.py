@@ -211,3 +211,49 @@ class Subscription(TimestampedModel):
 
     def __str__(self):
         return f"{self.user} · {self.plan_code} · {self.status}"
+
+
+class NetworkSensor(TimestampedModel):
+    """An explicitly registered sensor authorised to submit flow telemetry."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="sentinel_network_sensors")
+    name = models.CharField(max_length=120)
+    token_sha256 = models.CharField(max_length=64, unique=True)
+    active = models.BooleanField(default=True)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [models.Index(fields=["owner", "active"])]
+
+    def __str__(self):
+        return f"{self.name} ({'active' if self.active else 'disabled'})"
+
+
+class LiveTelemetryEvent(models.Model):
+    """Normalised network-flow event received from an authorised sensor."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sensor = models.ForeignKey(NetworkSensor, on_delete=models.CASCADE, related_name="events")
+    event_id = models.CharField(max_length=128)
+    observed_at = models.DateTimeField()
+    event_type = models.CharField(max_length=40, default="network_flow")
+    source_ip = models.GenericIPAddressField(null=True, blank=True)
+    destination_ip = models.GenericIPAddressField(null=True, blank=True)
+    source_port = models.PositiveIntegerField(null=True, blank=True)
+    destination_port = models.PositiveIntegerField(null=True, blank=True)
+    protocol = models.CharField(max_length=24, blank=True)
+    payload = models.JSONField(default=dict)
+    received_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-observed_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["sensor", "event_id"], name="unique_live_event_per_sensor")
+        ]
+        indexes = [
+            models.Index(fields=["sensor", "observed_at"]),
+            models.Index(fields=["destination_ip", "observed_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.event_type} · {self.sensor.name} · {self.observed_at}"
