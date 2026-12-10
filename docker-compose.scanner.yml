@@ -1,0 +1,31 @@
+services:
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    expose:
+      - "3310"
+    volumes:
+      - clamav-db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 3"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
+  scanner-gateway:
+    build: ./scanner_gateway
+    restart: unless-stopped
+    depends_on:
+      clamav:
+        condition: service_healthy
+    environment:
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      MAX_SCAN_BYTES: "10485760"
+      SCANNER_API_TOKEN: ${SCANNER_API_TOKEN:?Set a long random SCANNER_API_TOKEN in the deployment environment}
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  clamav-db:
