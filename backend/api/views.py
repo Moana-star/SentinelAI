@@ -9,8 +9,10 @@ from django.http import FileResponse
 from django.db import connections
 from django.db.utils import OperationalError
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.sessions.models import Session
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -134,6 +136,64 @@ def session_login(request):
 def session_logout(request):
     logout(request)
     return Response({"authenticated": False})
+
+
+def _active_sessions_for_user(user, current_session_key=None):
+    active = []
+    sessions = Session.objects.filter(expire_date__gt=timezone.now()).iterator()
+    for session in sessions:
+        try:
+            data = session.get_decoded()
+        except Exception:
+            continue
+        if str(data.get("_auth_user_id", "")) != str(user.pk):
+            continue
+        identifier = hashlib.sha256(session.session_key.encode("utf-8")).hexdigest()
+        active.append({
+            "id": identifier,
+            "is_current": session.session_key == current_session_key,
+            "expires_at": session.expire_date,
+        })
+    return active
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def list_user_sessions(request):
+    return Response({
+        "sessions": _active_sessions_for_user(
+            request.user, getattr(request.session, "session_key", None)
+        )
+    })
+
+
+@api_view(["DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+def revoke_user_session(request, session_id):
+    if len(session_id) != 64:
+        return Response({"detail": "Session was not found."}, status=status.HTTP_404_NOT_FOUND)
+    for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+        identifier = hashlib.sha256(session.session_key.encode("utf-8")).hexdigest()
+        if not hashlib.compare_digest(identifier, session_id):
+            continue
+        try:
+            data = session.get_decoded()
+        except Exception:
+            continue
+        if str(data.get("_auth_user_id", "")) != str(request.user.pk):
+            continue
+        session.delete()
+        AuditEvent.objects.create(
+            actor=request.user,
+            action=AuditEvent.Action.UPDATE,
+            entity_type="UserSession",
+            entity_id=identifier,
+            summary="Revoked an authenticated session",
+        )
+        if session.session_key == getattr(request.session, "session_key", None):
+            logout(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    return Response({"detail": "Session was not found."}, status=status.HTTP_404_NOT_FOUND)
 
 
 def inspect_registered_dataset(dataset):
