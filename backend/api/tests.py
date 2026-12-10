@@ -8,3 +8,66 @@ class HealthCheckTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
         self.assertEqual(response.json()["service"], "SentinelAI API")
+
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from rest_framework.test import APITestCase
+from .models import Alert, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
+
+
+class InvestigationTimelineTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = User.objects.create_user(username="timeline-owner", password="test-password-123")
+        self.other = User.objects.create_user(username="timeline-other", password="test-password-123")
+        analyst, _ = Group.objects.get_or_create(name="Security Analyst")
+        self.owner.groups.add(analyst)
+        self.other.groups.add(analyst)
+        dataset = DatasetRecord.objects.create(
+            name="Owner dataset", source="test", file_name="sample.csv",
+            created_by=self.owner, status=DatasetRecord.Status.APPROVED,
+        )
+        run = DetectionRun.objects.create(
+            dataset=dataset, model_version="sentinelai-baseline-v1", created_by=self.owner,
+        )
+        alert = Alert.objects.create(
+            detection_run=run, record_reference=1, predicted_label="TestAttack",
+            severity=Alert.Severity.LOW, confidence="0.500000",
+        )
+        self.investigation = Investigation.objects.create(alert=alert)
+
+    def test_owner_can_add_and_read_append_only_note(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/investigation-events/", {
+            "investigation": str(self.investigation.pk),
+            "message": "Reviewed the model evidence and requested a second review.",
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["event_type"], InvestigationEvent.EventType.NOTE)
+        self.assertEqual(response.data["actor_username"], self.owner.username)
+        self.assertEqual(InvestigationEvent.objects.filter(investigation=self.investigation).count(), 1)
+
+    def test_other_user_cannot_read_or_add_note_to_investigation(self):
+        self.client.force_authenticate(self.other)
+        listing = self.client.get("/api/investigation-events/")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.data["count"], 0)
+        create = self.client.post("/api/investigation-events/", {
+            "investigation": str(self.investigation.pk), "message": "Unauthorised note",
+        }, format="json")
+        self.assertEqual(create.status_code, 400)
+        self.assertEqual(InvestigationEvent.objects.count(), 0)
+
+    def test_timeline_events_cannot_be_edited_or_deleted(self):
+        event = InvestigationEvent.objects.create(
+            investigation=self.investigation, actor=self.owner,
+            event_type=InvestigationEvent.EventType.NOTE, message="Original note",
+        )
+        self.client.force_authenticate(self.owner)
+        update = self.client.patch(f"/api/investigation-events/{event.pk}/", {"message":"Changed"}, format="json")
+        delete = self.client.delete(f"/api/investigation-events/{event.pk}/")
+        self.assertEqual(update.status_code, 405)
+        self.assertEqual(delete.status_code, 405)
+        event.refresh_from_db()
+        self.assertEqual(event.message, "Original note")
