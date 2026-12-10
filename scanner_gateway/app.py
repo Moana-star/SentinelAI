@@ -11,12 +11,31 @@ app = FastAPI(title="SentinelAI Malware Scanner", docs_url=None, redoc_url=None)
 MAX_SCAN_BYTES = int(os.getenv("MAX_SCAN_BYTES", str(10 * 1024 * 1024)))
 CLAMAV_HOST = os.getenv("CLAMAV_HOST", "clamav")
 CLAMAV_PORT = int(os.getenv("CLAMAV_PORT", "3310"))
+CLAMAV_TIMEOUT_SECONDS = float(os.getenv("CLAMAV_TIMEOUT_SECONDS", "3"))
 SCANNER_API_TOKEN = os.getenv("SCANNER_API_TOKEN", "")
+
+
+def clamav_ready() -> bool:
+    """Check that the private ClamAV daemon responds to its protocol ping."""
+    try:
+        with socket.create_connection(
+            (CLAMAV_HOST, CLAMAV_PORT), timeout=CLAMAV_TIMEOUT_SECONDS
+        ) as connection:
+            connection.settimeout(CLAMAV_TIMEOUT_SECONDS)
+            connection.sendall(b"zPING\0")
+            response = connection.recv(64)
+        return response.strip(b"\0") == b"PONG"
+    except (OSError, TimeoutError):
+        return False
 
 
 @app.get("/healthz")
 async def healthz():
-    return {"status": "ok", "service": "SentinelAI scanner gateway"}
+    if not SCANNER_API_TOKEN:
+        raise HTTPException(status_code=503, detail="Scanner gateway is not configured.")
+    if not clamav_ready():
+        raise HTTPException(status_code=503, detail="ClamAV is not ready.")
+    return {"status": "ok", "service": "SentinelAI scanner gateway", "engine": "ClamAV"}
 
 
 def scan_bytes(payload: bytes):
@@ -64,6 +83,6 @@ async def scan(request: Request, authorization: str = Header(default="")):
     if not payload:
         raise HTTPException(status_code=400, detail="File is empty.")
     try:
-        return scan_bytes(payload)
+        return scan_bytes(bytes(payload))
     except (OSError, TimeoutError, RuntimeError) as exc:
         raise HTTPException(status_code=503, detail="ClamAV is unavailable or returned an invalid response.") from exc
