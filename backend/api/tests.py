@@ -441,7 +441,7 @@ class NumericFeatureRedundancyAuditTests(TestCase):
                 f"{value},{value * 3},{'BENIGN' if value % 2 == 0 else 'DoS'}"
                 for value in range(1, 121)
             )
-            path.write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+            path.write_text("\n".join(rows) + "\n", encoding="utf-8")
             result = audit_research_csv(path, target_column="label")
 
         redundancy = result["numeric_feature_redundancy"]
