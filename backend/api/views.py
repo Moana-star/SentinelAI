@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
-from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
+from .models import Alert, AuditEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
 from .permissions import (
     IsAdministrator,
     IsAnalystOrAdmin,
@@ -26,6 +26,7 @@ from .permissions import (
 )
 from .serializers import (
     AlertSerializer,
+    CrossDatasetEvaluationSerializer,
     AuditEventSerializer,
     DatasetRecordSerializer,
     DetectionRunSerializer,
@@ -685,3 +686,38 @@ def confirm_password_reset(request):
     user.set_password(password)
     user.save(update_fields=["password"])
     return Response({"reset": True, "detail": "Your password has been updated. You can now sign in."})
+
+
+class CrossDatasetEvaluationViewSet(viewsets.ModelViewSet):
+    """Queue and inspect evaluations trained on one dataset and tested on another."""
+
+    serializer_class = CrossDatasetEvaluationSerializer
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
+    queryset = CrossDatasetEvaluation.objects.select_related(
+        "source_dataset", "target_dataset", "created_by"
+    ).all()
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(created_by=user)
+
+    def perform_create(self, serializer):
+        instance = serializer.save(created_by=self.request.user)
+        record_audit(
+            self.request,
+            action=AuditEvent.Action.CREATE,
+            instance=instance,
+            summary=(
+                f"Queued cross-dataset evaluation: "
+                f"{instance.source_dataset.name} → {instance.target_dataset.name}"
+            ),
+            metadata={
+                "source_dataset_id": str(instance.source_dataset_id),
+                "target_dataset_id": str(instance.target_dataset_id),
+                "model_version": instance.model_version,
+                "protocol": "strict_same_schema_same_target_labels",
+            },
+        )
