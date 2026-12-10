@@ -12,6 +12,7 @@ const navigation = [
   { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
   { section: "RESEARCH & EVALUATION", label: "Dataset Research Audit", icon: "⌗" },
   { section: "RESEARCH & EVALUATION", label: "Model evaluation", icon: "▥" },
+  { section: "RESEARCH & EVALUATION", label: "Cross-dataset evaluation", icon: "⇆" },
   { section: "RESEARCH & EVALUATION", label: "False-alert analysis", icon: "!" },
   { section: "RESEARCH & EVALUATION", label: "Model comparison", icon: "⇄" },
   { section: "RESEARCH & EVALUATION", label: "Explainability", icon: "✳" },
@@ -30,6 +31,7 @@ const pageDescriptions = {
   "Threat analytics": "Explore trends calculated from persisted workspace alerts and investigations.",
   "Dataset Research Audit": "Inspect dataset quality, duplicate patterns and potential scenario-related risks.",
   "Model evaluation": "Review held-out test metrics from recorded production runs and clearly labelled CI benchmarks.",
+  "Cross-dataset evaluation": "Train on one approved dataset and evaluate on a separate approved external dataset using a strict, documented protocol.",
   "False-alert analysis": "Inspect recorded benign false positives, validation thresholds and external test behaviour without inventing missing metrics.",
   "Model comparison": "Compare documented experiments while keeping dataset and split differences visible.",
   Explainability: "Inspect bounded SHAP explanations for recorded experiments and alerts.",
@@ -228,6 +230,7 @@ function App() {
   const [datasets, setDatasets] = useState([]);
   const [researchDatasetId, setResearchDatasetId] = useState("");
   const [runs, setRuns] = useState([]);
+  const [crossDatasetEvaluations, setCrossDatasetEvaluations] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [investigations, setInvestigations] = useState([]);
   const [investigationEvents, setInvestigationEvents] = useState([]);
@@ -290,6 +293,12 @@ function App() {
       } else if (active === "Audit trail") {
         const data = await apiRequest("/audit-events/");
         setAuditEvents(data.results || data);
+      } else if (active === "Cross-dataset evaluation") {
+        const [datasetData, evaluationData] = await Promise.all([
+          apiRequest("/datasets/"), apiRequest("/cross-dataset-evaluations/"),
+        ]);
+        setDatasets(datasetData.results || datasetData);
+        setCrossDatasetEvaluations(evaluationData.results || evaluationData);
       } else if (active === "Explainability" || active === "Model evaluation") {
         const [runData, alertData] = await Promise.all([apiRequest("/runs/"), apiRequest("/alerts/")]);
         setRuns(runData.results || runData);
@@ -394,6 +403,19 @@ function App() {
       };
       await apiRequest("/runs/", { method: "POST", body: JSON.stringify({ dataset: runForm.dataset, model_version: runForm.model_version, configuration }) });
       setNotice("Research run queued. Start the separate Django worker to execute training, test-split inference and SHAP explanations.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function submitCrossDatasetEvaluation(payload) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/cross-dataset-evaluations/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      setNotice("Cross-dataset evaluation queued. The separate research worker must process it before metrics are available.");
       await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -650,6 +672,7 @@ function App() {
           />}
           {active === "Explainability" && <ExplainabilityPage runs={runs} alerts={alerts} />}
           {active === "Model evaluation" && <ModelEvaluationPage runs={runs} onNavigate={navigateTo} />}
+          {active === "Cross-dataset evaluation" && <CrossDatasetEvaluationPage datasets={datasets} evaluations={crossDatasetEvaluations} onSubmit={submitCrossDatasetEvaluation} busy={busy} />}
           {active === "Threat analytics" && <ThreatAnalyticsPage runs={runs} alerts={alerts} investigations={investigations} onNavigate={navigateTo} />}
           {active === "False-alert analysis" && <FalseAlertAnalysisPage runs={runs} onNavigate={navigateTo} />}
           {active === "Model comparison" && <ModelComparisonPage runs={runs} onNavigate={navigateTo} />}
@@ -841,6 +864,89 @@ function ExplainabilityPage({ runs, alerts }) {
       { key: "record_reference", label: "CSV data row" },
       { key: "top_features", label: "Top SHAP features", render: (r) => (r.explanation?.shap?.top_features || []).map((item) => item.feature).join(", ") || "—" },
     ]} rows={alerts.filter((alert) => alert.explanation?.shap)} emptyTitle="No per-alert explanations" emptyDetail="Explainable alerts will appear after a completed worker run." />
+  </section>;
+}
+
+
+function CrossDatasetEvaluationPage({ datasets, evaluations, onSubmit, busy }) {
+  const approved = datasets.filter((dataset) => dataset.status === "approved" && dataset.source_file);
+  const [sourceId, setSourceId] = useState("");
+  const [targetId, setTargetId] = useState("");
+  const [benignLabel, setBenignLabel] = useState("BENIGN");
+  const [datasetVersion, setDatasetVersion] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [licence, setLicence] = useState("");
+  const [downloadDate, setDownloadDate] = useState("");
+  const [featureDecisions, setFeatureDecisions] = useState("{}");
+  const selectedSource = approved.find((item) => String(item.id) === String(sourceId));
+  const selectedTarget = approved.find((item) => String(item.id) === String(targetId));
+  const sourceLabels = Object.keys(selectedSource?.validation_report?.class_distribution || {}).sort();
+  const targetLabels = Object.keys(selectedTarget?.validation_report?.class_distribution || {}).sort();
+  const sameLabels = sourceLabels.length > 0 && sourceLabels.join("\u0000") === targetLabels.join("\u0000");
+  const sameTarget = selectedSource && selectedTarget && selectedSource.target_column === selectedTarget.target_column;
+  const schemaCompatible = selectedSource && selectedTarget
+    && JSON.stringify(selectedSource.validation_report?.columns || []) === JSON.stringify(selectedTarget.validation_report?.columns || []);
+  const canQueue = sourceId && targetId && sourceId !== targetId && sameLabels && sameTarget && schemaCompatible
+    && datasetVersion.trim() && sourceUrl.trim() && licence.trim() && downloadDate.trim();
+
+  function submit(event) {
+    event.preventDefault();
+    let decisions;
+    try { decisions = JSON.parse(featureDecisions); }
+    catch { throw new Error("Feature decisions must be valid JSON."); }
+    if (!decisions || typeof decisions !== "object" || Array.isArray(decisions)) {
+      throw new Error("Feature decisions must be a JSON object keyed by exact source CSV column names.");
+    }
+    onSubmit({
+      source_dataset: sourceId,
+      target_dataset: targetId,
+      model_version: "sentinelai-baseline-v1",
+      configuration: {
+        benign_label: benignLabel.trim(),
+        feature_decisions: decisions,
+        provenance: {
+          dataset_version: datasetVersion.trim(),
+          source_url: sourceUrl.trim(),
+          licence: licence.trim(),
+          download_date: downloadDate.trim(),
+        },
+      },
+    });
+  }
+
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Cross-dataset evaluation</h3><p>Train using the source dataset, select the operating threshold on its validation partition, then evaluate once on the separate target dataset.</p></div></div>
+    <div className="billing-notice"><strong>Strict first-release protocol</strong><p>Both datasets must be approved and owned by this workspace. Feature names and order, target-column name and reviewed class-label set must match exactly. No feature or label mapping is performed. The target dataset is never used for fitting or threshold selection.</p></div>
+    <form className="auth-form" onSubmit={submit}>
+      <label>Source dataset (training)<select value={sourceId} onChange={(event) => setSourceId(event.target.value)} required><option value="">Select approved source dataset</option>{approved.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.source}</option>)}</select></label>
+      <label>Target dataset (external test)<select value={targetId} onChange={(event) => setTargetId(event.target.value)} required><option value="">Select a different approved target dataset</option>{approved.filter((item) => String(item.id) !== String(sourceId)).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.source}</option>)}</select></label>
+      {sourceId && targetId && <div className="status-list">
+        <div><span>Exact feature schema and order</span><b>{schemaCompatible ? "Compatible" : "Not compatible"}</b></div>
+        <div><span>Target-column name</span><b>{sameTarget ? "Compatible" : "Not compatible"}</b></div>
+        <div><span>Reviewed class-label set</span><b>{sameLabels ? "Compatible" : "Not compatible"}</b></div>
+      </div>}
+      <label>Benign class label<input value={benignLabel} onChange={(event) => setBenignLabel(event.target.value)} required maxLength={100} /></label>
+      <label>Source dataset version<input value={datasetVersion} onChange={(event) => setDatasetVersion(event.target.value)} required maxLength={160} /></label>
+      <label>Source dataset URL<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} required /></label>
+      <label>Applicable licence / terms<input value={licence} onChange={(event) => setLicence(event.target.value)} required maxLength={500} /></label>
+      <label>Actual source download date<input type="date" value={downloadDate} onChange={(event) => setDownloadDate(event.target.value)} required /></label>
+      <label>Feature decisions JSON<textarea rows={5} value={featureDecisions} onChange={(event) => setFeatureDecisions(event.target.value)} spellCheck="false" /></label>
+      <button className="primary-button" type="submit" disabled={busy || !canQueue}>Queue external evaluation <span>→</span></button>
+      {!approved.length && <p className="upload-hint">No approved datasets with stored CSV files are available yet. Complete dataset review first.</p>}
+      {approved.length > 0 && sourceId && targetId && !canQueue && <p className="upload-hint">The selected datasets must have matching schema, target column and label set. Complete all provenance fields before queueing.</p>}
+    </form>
+    <div className="section-title-row"><div><h3>Evaluation history</h3><p>External test results are kept separate from source-dataset held-out results.</p></div></div>
+    <DataTable columns={[
+      {key:"source_dataset_name",label:"Training dataset"},
+      {key:"target_dataset_name",label:"External test dataset"},
+      {key:"status",label:"Status"},
+      {key:"accuracy",label:"External accuracy",render:(item)=>formatMetric(item.summary?.experiment?.experiment?.final_test_results?.accuracy)},
+      {key:"macro_f1",label:"External macro F1",render:(item)=>formatMetric(item.summary?.experiment?.experiment?.final_test_results?.f1_macro)},
+      {key:"benign_fpr",label:"External benign FPR",render:(item)=>formatMetric(item.summary?.experiment?.experiment?.final_test_results?.benign_false_positive_rate)},
+      {key:"created_at",label:"Queued",render:(item)=>item.created_at ? new Date(item.created_at).toLocaleString() : "—"},
+    ]} rows={evaluations} emptyTitle="No cross-dataset evaluations yet" emptyDetail="Queue an evaluation after two compatible datasets have received human research approval." />
+    {evaluations.filter((item) => item.status === "failed").map((item) => <div className="notice error-notice" key={item.id}>{item.summary?.error || "Cross-dataset evaluation failed. Review worker logs."}</div>)}
+    <p className="upload-hint">Results are specific to the recorded source/target pair and protocol. They are not pooled with other datasets or presented as independent replication. Temporal, capture and institution-level distribution shifts still require separate research review.</p>
   </section>;
 }
 
