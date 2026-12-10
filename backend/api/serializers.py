@@ -186,8 +186,10 @@ class InvestigationSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         if user and user.is_authenticated and not (
             user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists()
-        ) and alert.detection_run.created_by_id != user.pk:
-            raise serializers.ValidationError("You cannot open an investigation for another user's alert.")
+        ) and alert.detection_run.created_by_id != user.pk and not (
+            alert.detection_run.dataset.project_id and _can_access_project(user, alert.detection_run.dataset.project, write=True)
+        ):
+            raise serializers.ValidationError("You cannot open an investigation for an alert outside your workspace or research project.")
         return alert
 
     class Meta:
@@ -216,8 +218,10 @@ class InvestigationEventSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         if user and user.is_authenticated and not (
             user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists()
-        ) and investigation.alert.detection_run.created_by_id != user.pk:
-            raise serializers.ValidationError("You cannot add a timeline note to another user's investigation.")
+        ) and investigation.alert.detection_run.created_by_id != user.pk and not (
+            investigation.alert.detection_run.dataset.project_id and _can_access_project(user, investigation.alert.detection_run.dataset.project, write=True)
+        ) and investigation.assigned_to_id != user.pk:
+            raise serializers.ValidationError("You cannot add a timeline note to an investigation outside your workspace or research project.")
         return investigation
 
     def validate_message(self, value):
@@ -335,12 +339,10 @@ class SecurityCaseSerializer(serializers.ModelSerializer):
         if project and user and not _can_access_project(user, project, write=True):
             raise serializers.ValidationError({"project": "You do not have permission to add cases to this research project."})
         if alerts is not None and user and user.is_authenticated and not is_admin:
-            if alerts and any(
-                alert.detection_run.created_by_id != user.pk
-                and not (project and alert.detection_run.dataset.project_id == project.pk and _can_access_project(user, project, write=True))
-                for alert in alerts
-            ):
-                raise serializers.ValidationError("A case can include only alerts you own or can access through its research project.")
+            if project and any(alert.detection_run.dataset.project_id != project.pk for alert in alerts):
+                raise serializers.ValidationError("A project case can include only alerts generated from datasets in that same project.")
+            if not project and any(alert.detection_run.created_by_id != user.pk for alert in alerts):
+                raise serializers.ValidationError("A personal case can include only alerts from your own workspace.")
             assignee = attrs.get("assigned_to", self.instance.assigned_to if self.instance else None)
             if assignee and assignee.pk != user.pk:
                 raise serializers.ValidationError("You can assign a case only to yourself; administrators manage other assignments.")
@@ -369,7 +371,9 @@ class CaseEventSerializer(serializers.ModelSerializer):
         if user and user.is_authenticated and not (
             user.is_staff or user.is_superuser
             or user.groups.filter(name="Administrator").exists()
-        ) and case.created_by_id != user.pk and case.assigned_to_id != user.pk:
+        ) and case.created_by_id != user.pk and case.assigned_to_id != user.pk and not (
+            case.project_id and _can_access_project(user, case.project, write=True)
+        ):
             raise serializers.ValidationError("You cannot access another user's case timeline.")
         return case
 
@@ -400,7 +404,9 @@ class EvidenceAttachmentSerializer(serializers.ModelSerializer):
         if user and user.is_authenticated and not (
             user.is_staff or user.is_superuser
             or user.groups.filter(name="Administrator").exists()
-        ) and case.created_by_id != user.pk and case.assigned_to_id != user.pk:
+        ) and case.created_by_id != user.pk and case.assigned_to_id != user.pk and not (
+            case.project_id and _can_access_project(user, case.project, write=True)
+        ):
             raise serializers.ValidationError("You cannot attach evidence to another user's case.")
         return case
 
