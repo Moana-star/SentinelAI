@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
+from .evidence_scanning import scan_evidence_file
 from .notifications import notify_user
 from .workspace_models import ResearchProject, ProjectMembership, WorkspaceMembership
 from .models import Alert, AuditEvent, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase, UserNotification
@@ -1050,6 +1051,27 @@ class EvidenceAttachmentViewSet(viewsets.ModelViewSet):
             file_size=uploaded.size,
             sha256=digest.hexdigest(),
         )
+        try:
+            instance.file.open("rb")
+            scan_status, scan_engine, scan_detail = scan_evidence_file(instance.file)
+        except Exception:
+            scan_status, scan_engine, scan_detail = (
+                EvidenceAttachment.ScanStatus.ERROR, "", "Evidence scan could not be completed."
+            )
+        finally:
+            try:
+                instance.file.close()
+            except Exception:
+                pass
+        instance.scan_status = scan_status
+        instance.scan_engine = scan_engine
+        instance.scan_detail = scan_detail[:255]
+        instance.scanned_at = timezone.now() if scan_status in {
+            EvidenceAttachment.ScanStatus.CLEAN,
+            EvidenceAttachment.ScanStatus.INFECTED,
+            EvidenceAttachment.ScanStatus.ERROR,
+        } else None
+        instance.save(update_fields=["scan_status", "scan_engine", "scan_detail", "scanned_at"])
         if instance.case.created_by_id != self.request.user.pk:
             notify_user(
                 instance.case.created_by,
@@ -1078,6 +1100,14 @@ class EvidenceAttachmentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"], url_path="download")
     def download(self, request, pk=None):
         attachment = self.get_object()
+        if attachment.scan_status != EvidenceAttachment.ScanStatus.CLEAN:
+            return Response(
+                {
+                    "detail": "Evidence downloads are blocked until a configured malware scanner confirms the file is clean.",
+                    "scan_status": attachment.scan_status,
+                },
+                status=status.HTTP_423_LOCKED,
+            )
         try:
             stored_file = attachment.file.open("rb")
         except Exception:
