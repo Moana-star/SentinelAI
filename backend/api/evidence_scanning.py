@@ -5,9 +5,14 @@ import socket
 import struct
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from django.conf import settings
+
+
+class _RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, message, headers, new_url):
+        return None
 
 
 def _scan_via_https_gateway(file_obj):
@@ -33,7 +38,7 @@ def _scan_via_https_gateway(file_obj):
             },
             method="POST",
         )
-        with urlopen(request, timeout=settings.EVIDENCE_CLAMAV_TIMEOUT_SECONDS) as response:
+        with build_opener(_RejectRedirects()).open(request, timeout=settings.EVIDENCE_CLAMAV_TIMEOUT_SECONDS) as response:
             result = json.loads(response.read(16_384).decode("utf-8"))
         status = str(result.get("status", "")).lower()
         if status not in {"clean", "infected"}:
