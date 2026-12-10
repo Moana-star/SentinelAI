@@ -4,10 +4,10 @@ import logging
 from vercel.blob import sync as blob_storage
 
 from django.conf import settings
-from django.db import connections
+from django.db import connections, transaction
 from django.db.utils import OperationalError
 from django.contrib.auth import authenticate, login, logout
-from django.middleware.csrf import get_token
+from django.middleware.csrf import get_token\nfrom django.utils import timezone\nfrom django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
-from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
+from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, NetworkSensor, LiveTelemetryEvent
 from .permissions import (
     IsAdministrator,
     IsAnalystOrAdmin,
@@ -630,3 +630,81 @@ def confirm_password_reset(request):
     user.set_password(password)
     user.save(update_fields=["password"])
     return Response({"reset": True, "detail": "Your password has been updated. You can now sign in."})
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([AnonRateThrottle])
+def ingest_live_telemetry(request):
+    """Accept bounded, authenticated flow batches from registered network sensors."""
+    supplied = request.headers.get("X-Sentinel-Sensor-Token", "")
+    if not supplied or len(supplied) > 256:
+        return Response({"detail": "A valid sensor token is required."}, status=401)
+    token_hash = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
+    sensor = NetworkSensor.objects.filter(token_sha256=token_hash, active=True).first()
+    if sensor is None or not hmac.compare_digest(sensor.token_sha256, token_hash):
+        return Response({"detail": "A valid sensor token is required."}, status=401)
+
+    events = request.data.get("events") if isinstance(request.data, dict) else None
+    if not isinstance(events, list) or not events or len(events) > 200:
+        return Response({"detail": "Submit between 1 and 200 flow events per batch."}, status=400)
+
+    accepted = 0
+    duplicates = 0
+    errors = []
+    with transaction.atomic():
+        for index, item in enumerate(events):
+            if not isinstance(item, dict):
+                errors.append({"index": index, "detail": "Each event must be an object."})
+                continue
+            event_id = str(item.get("event_id", "")).strip()
+            observed = parse_datetime(str(item.get("observed_at", "")))
+            if not event_id or len(event_id) > 128 or observed is None:
+                errors.append({"index": index, "detail": "event_id and ISO-8601 observed_at are required."})
+                continue
+            try:
+                source_ip = item.get("source_ip") or None
+                destination_ip = item.get("destination_ip") or None
+                source_port = item.get("source_port")
+                destination_port = item.get("destination_port")
+                for port in (source_port, destination_port):
+                    if port is not None and (isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535):
+                        raise ValueError("Ports must be integers from 0 to 65535.")
+                if source_ip:
+                    import ipaddress
+                    ipaddress.ip_address(source_ip)
+                if destination_ip:
+                    import ipaddress
+                    ipaddress.ip_address(destination_ip)
+                payload = item.get("payload", {})
+                if not isinstance(payload, dict) or len(str(payload)) > 12000:
+                    raise ValueError("payload must be an object no larger than 12 KB.")
+                _, created = LiveTelemetryEvent.objects.get_or_create(
+                    sensor=sensor,
+                    event_id=event_id,
+                    defaults={
+                        "observed_at": observed,
+                        "event_type": str(item.get("event_type", "network_flow"))[:40],
+                        "source_ip": source_ip,
+                        "destination_ip": destination_ip,
+                        "source_port": source_port,
+                        "destination_port": destination_port,
+                        "protocol": str(item.get("protocol", ""))[:24],
+                        "payload": payload,
+                    },
+                )
+                accepted += int(created)
+                duplicates += int(not created)
+            except (ValueError, TypeError) as exc:
+                errors.append({"index": index, "detail": str(exc)})
+        sensor.last_seen_at = timezone.now()
+        sensor.save(update_fields=["last_seen_at", "updated_at"])
+    return Response({
+        "sensor_id": str(sensor.pk),
+        "accepted": accepted,
+        "duplicates": duplicates,
+        "rejected": len(errors),
+        "errors": errors[:20],
+        "processing": "ingested_pending_detection",
+        "note": "Ingestion stores authorised telemetry; it does not itself classify traffic or block connections.",
+    }, status=202 if accepted or duplicates else 400)
