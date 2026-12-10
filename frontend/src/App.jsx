@@ -1634,7 +1634,7 @@ function CasesPage({ cases, alerts, events, evidence, busy, readOnly, currentUse
       <p className="upload-hint">Linked alerts: {alerts.filter(a=>(activeCase.alerts||[]).includes(a.id)).map(a=>a.predicted_label).join(", ") || "None"}</p>
       <p className="upload-hint">Assigned analyst: {activeCase.assigned_to_username || "Unassigned"}</p>
       {!readOnly && <>
-        <button className="secondary-button" type="button" disabled={busy} onClick={()=>onPatch(activeCase,{assigned_to: activeCase.assigned_to ? null : currentUserId})}>{activeCase.assigned_to ? "Unassign case" : "Assign case to me"}</button>
+        {(!activeCase.assigned_to || String(activeCase.assigned_to) === String(currentUserId)) && <button className="secondary-button" type="button" disabled={busy} onClick={()=>onPatch(activeCase,{assigned_to: activeCase.assigned_to ? null : currentUserId})}>{activeCase.assigned_to ? "Unassign case" : "Assign case to me"}</button>}
         <form className="workflow-form compact-form" onSubmit={event=>{event.preventDefault();onPatch(activeCase,{resolution_notes:event.currentTarget.elements.resolution_notes.value});}}>
           <label className="wide-field">Resolution notes<textarea name="resolution_notes" rows="3" maxLength="5000" defaultValue={activeCase.resolution_notes || ""} placeholder="Document the resolution rationale and supporting evidence." /></label>
           <button className="secondary-button" disabled={busy}>Save resolution notes</button>
