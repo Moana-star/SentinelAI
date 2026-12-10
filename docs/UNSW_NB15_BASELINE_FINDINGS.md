@@ -36,6 +36,22 @@ The official test partition therefore **did not meet the 1% false-positive-rate 
 4. Report both attack recall and benign false-positive rate; do not present accuracy or macro-F1 alone as evidence of operational suitability.
 5. Keep the model in research/evaluation status until the false-alert burden and external validity have been independently reviewed.
 
+## Latest independent benchmark rerun
+
+A second independent GitHub Actions run completed on the same pinned official partitions:
+
+- **Workflow run:** `48543868613`
+- **Experiment run:** `bec7dd5e-734fe664-20261210T121803964843Z`
+- **Selected model:** XGBoost
+- **Untouched external test:** 82,332 rows (37,000 benign; 45,332 attack)
+- **Accuracy:** 87.50%; **macro F1:** 86.93%; **macro ROC-AUC:** 98.41%; **macro PR-AUC:** 98.82%.
+
+The operational threshold selected only on validation was 0.86877. On the external test it produced 96.12% attack precision, 90.40% attack recall and a 4.47% benign false-positive rate (1,655 false alerts among 37,000 benign rows; about 447 per 10,000). The requested 1% cap was **not met**; validation FPR was 1.00%, so the external-test increase was 3.47 percentage points.
+
+For clarity, the experiment also records ordinary argmax classification metrics separately from thresholded alert metrics. At the default argmax decision, the benign-class false-positive rate was 25.97% (9,608 / 37,000); this is not the operational threshold result in the table above. These metrics must not be conflated.
+
+The benchmark artifact is retained in GitHub Actions artifact `sentinelai-unsw-nb15-48543868613` (14-day retention). The model is a research baseline, not a production-ready detector. Do not tune against this already-used external test; obtain a new independent validation/holdout and investigate distribution shift, calibration and capture/session leakage first.
+
 ## Dataset limitations
 
 The artifact explicitly notes that feature-fingerprint grouping does not prove capture/session independence, that repeated feature vectors may represent legitimate repeated network behaviour, and that the benchmark reflects a laboratory collection environment rather than current live traffic. Timing measurements are run-specific and are not controlled deployment benchmarks.
