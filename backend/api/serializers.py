@@ -323,7 +323,7 @@ class CaseEventSerializer(serializers.ModelSerializer):
         if user and user.is_authenticated and not (
             user.is_staff or user.is_superuser
             or user.groups.filter(name="Administrator").exists()
-        ) and case.created_by_id != user.pk:
+        ) and case.created_by_id != user.pk and case.assigned_to_id != user.pk:
             raise serializers.ValidationError("You cannot access another user's case timeline.")
         return case
 
@@ -354,7 +354,7 @@ class EvidenceAttachmentSerializer(serializers.ModelSerializer):
         if user and user.is_authenticated and not (
             user.is_staff or user.is_superuser
             or user.groups.filter(name="Administrator").exists()
-        ) and case.created_by_id != user.pk:
+        ) and case.created_by_id != user.pk and case.assigned_to_id != user.pk:
             raise serializers.ValidationError("You cannot attach evidence to another user's case.")
         return case
 
