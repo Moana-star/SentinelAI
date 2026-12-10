@@ -6,6 +6,7 @@ from vercel.blob import sync as blob_storage
 
 from django.conf import settings
 from django.http import FileResponse
+from django.db.models import Q
 from django.db import connections
 from django.db.utils import OperationalError
 from django.contrib.auth import authenticate, login, logout
@@ -844,7 +845,7 @@ class SecurityCaseViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(created_by=user)
+        return self.queryset.filter(Q(created_by=user) | Q(assigned_to=user)).distinct()
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
@@ -961,7 +962,7 @@ class EvidenceAttachmentViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(case__created_by=user)
+        return self.queryset.filter(Q(case__created_by=user) | Q(case__assigned_to=user)).distinct()
 
     def perform_create(self, serializer):
         uploaded = self.request.FILES["file"]
