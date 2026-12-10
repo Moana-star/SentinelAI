@@ -302,6 +302,40 @@ class CaseManagementTests(APITestCase):
             case=case, event_type=CaseEvent.EventType.STATUS_CHANGED
         ).exists())
 
+    def test_case_patch_cannot_move_project_away_from_existing_alerts(self):
+        from .workspace_models import ResearchProject
+        first = ResearchProject.objects.create(
+            owner=self.owner, title="First project", slug="first-project"
+        )
+        second = ResearchProject.objects.create(
+            owner=self.owner, title="Second project", slug="second-project"
+        )
+        dataset = self.alert_one.detection_run.dataset
+        dataset.project = first
+        dataset.save(update_fields=["project"])
+        case = SecurityCase.objects.create(
+            title="Scoped case", created_by=self.owner, project=first
+        )
+        case.alerts.add(self.alert_one)
+        self.client.force_authenticate(self.owner)
+        response = self.client.patch(
+            f"/api/cases/{case.pk}/", {"project": str(second.pk)}, format="json"
+        )
+        self.assertEqual(response.status_code, 400, response.data)
+        case.refresh_from_db()
+        self.assertEqual(case.project_id, first.pk)
+        self.assertTrue(case.alerts.filter(pk=self.alert_one.pk).exists())
+
+    def test_case_owner_cannot_assign_case_to_another_user(self):
+        case = SecurityCase.objects.create(title="Assignment boundary", created_by=self.owner)
+        self.client.force_authenticate(self.owner)
+        response = self.client.patch(
+            f"/api/cases/{case.pk}/", {"assigned_to": self.other.pk}, format="json"
+        )
+        self.assertEqual(response.status_code, 400, response.data)
+        case.refresh_from_db()
+        self.assertIsNone(case.assigned_to_id)
+
     def test_case_owner_can_add_append_only_note(self):
         case = SecurityCase.objects.create(
             title="Timeline test", created_by=self.owner
