@@ -23,7 +23,7 @@ def _scan_via_https_gateway(file_obj):
     endpoint = settings.EVIDENCE_SCANNER_URL
     token = settings.EVIDENCE_SCANNER_TOKEN
     if not endpoint or not token:
-        return "pending", "", "No authenticated malware-scanning gateway is configured."
+        return "pending", "", "Authenticated malware-scanning gateway is not configured."
     parsed = urlparse(endpoint)
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         return "error", "", "The malware-scanning gateway must be a valid HTTPS URL."
