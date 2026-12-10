@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
@@ -165,6 +166,7 @@ class CrossDatasetEvaluationApiTests(APITestCase):
         evaluation = CrossDatasetEvaluation.objects.get(pk=response.data["id"])
         self.assertEqual(evaluation.status, CrossDatasetEvaluation.Status.QUEUED)
         self.assertEqual(evaluation.created_by, self.owner)
+        self.assertEqual(evaluation.configuration["target_provenance"]["dataset_version"], "target-test-v1")
 
     def test_user_cannot_evaluate_another_users_datasets(self):
         foreign_source = self.make_dataset(self.other, "Foreign source", "foreign-source.csv")
@@ -202,3 +204,10 @@ class CrossDatasetEvaluationApiTests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertIn("same exact target-column name", str(response.data))
+
+
+    def test_worker_command_is_registered_and_handles_empty_queue(self):
+        from io import StringIO
+        output = StringIO()
+        call_command("process_cross_dataset_evaluations", max_evaluations=1, stdout=output)
+        self.assertIn("No queued cross-dataset evaluations", output.getvalue())
