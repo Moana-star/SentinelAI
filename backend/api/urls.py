@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from .mpesa import billing_summary, initiate_mpesa_payment, mpesa_callback, payment_status
 from .views import (
     AlertViewSet,
+    CrossDatasetEvaluationViewSet,
     AuditEventViewSet,
     DatasetRecordViewSet,
     DetectionRunViewSet,
@@ -23,6 +24,7 @@ from .views import (
 router = DefaultRouter()
 router.register("datasets", DatasetRecordViewSet, basename="dataset")
 router.register("runs", DetectionRunViewSet, basename="detection-run")
+router.register("cross-dataset-evaluations", CrossDatasetEvaluationViewSet, basename="cross-dataset-evaluation")
 router.register("alerts", AlertViewSet, basename="alert")
 router.register("investigations", InvestigationViewSet, basename="investigation")
 router.register("investigation-events", InvestigationEventViewSet, basename="investigation-event")
