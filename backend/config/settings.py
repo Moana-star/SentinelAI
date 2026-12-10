@@ -165,6 +165,7 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "SentinelAI <no-reply@sentinelai.app>")
+REQUIRE_EMAIL_VERIFICATION = env_bool("REQUIRE_EMAIL_VERIFICATION", False)
 FRONTEND_BASE_URL = os.getenv(
     "FRONTEND_BASE_URL",
     f"https://{os.getenv('VERCEL_PROJECT_PRODUCTION_URL', 'sentinelai-ruddy-pi.vercel.app')}",
@@ -213,6 +214,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": os.getenv("API_ANON_RATE", "60/min"),
+        "login": os.getenv("API_LOGIN_RATE", "5/min"),
         "user": os.getenv("API_USER_RATE", "300/min"),
         "threat_intelligence": os.getenv("API_THREAT_INTELLIGENCE_RATE", "10/min"),
     },
