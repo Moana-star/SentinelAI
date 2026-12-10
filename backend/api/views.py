@@ -485,7 +485,7 @@ class DetectionRunViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(Q(created_by=user) | Q(assigned_to=user)).distinct()
+        return self.queryset.filter(created_by=user)
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
