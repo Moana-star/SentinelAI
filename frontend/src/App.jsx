@@ -1009,6 +1009,44 @@ function downloadCsv(filename, rows) {
 
 function ResearchReportsPage({ runs, alerts, auditEvents, datasets }) {
   const completed = runs.filter((run) => run.status === "completed");
+  const datasetById = new Map(datasets.map((dataset) => [String(dataset.id), dataset]));
+  const reproducibilityManifests = completed.map((run) => {
+    const dataset = datasetById.get(String(run.dataset));
+    const experiment = run.summary?.experiment?.experiment || {};
+    return {
+      manifest_schema: "sentinelai.reproducibility.v1",
+      export_notice: "Portable research snapshot generated from persisted workspace records; not a signed or immutable attestation.",
+      exported_at: new Date().toISOString(),
+      run: {
+        id: run.id,
+        status: run.status,
+        model_version: run.model_version,
+        created_at: run.created_at,
+        started_at: run.started_at,
+        completed_at: run.completed_at,
+        rows_processed: run.rows_processed,
+      },
+      dataset: dataset ? {
+        id: dataset.id,
+        name: dataset.name,
+        source: dataset.source,
+        file_name: dataset.file_name,
+        sha256: dataset.sha256,
+        row_count: dataset.row_count,
+        feature_count: dataset.feature_count,
+        target_column: dataset.target_column,
+        status_at_export: dataset.status,
+        validation_report: dataset.validation_report,
+      } : {
+        id: run.dataset,
+        note: "Dataset metadata was not returned by the API for this export; no values have been inferred.",
+      },
+      configuration: run.configuration || {},
+      experiment_summary: run.summary || {},
+      selected_model: experiment.selected_model || null,
+      final_test_results: experiment.final_test_results || null,
+    };
+  });
   const metricRows = completed.map((run) => {
     const metrics = run.summary?.experiment?.experiment?.final_test_results || {};
     return {
@@ -1033,6 +1071,7 @@ function ResearchReportsPage({ runs, alerts, auditEvents, datasets }) {
     <div className="panel-heading"><div><h3>Research reports and exports</h3><p>Export persisted workspace evidence and access the source reports behind the repository benchmark summaries.</p></div></div>
     <div className="report-actions">
       <button className="primary-button" type="button" disabled={!metricRows.length} onClick={() => downloadCsv("sentinelai-experiment-results.csv", metricRows)}>Export experiment metrics CSV</button>
+      <button className="secondary-button" type="button" disabled={!reproducibilityManifests.length} onClick={() => downloadJson("sentinelai-reproducibility-manifests.json", { schema: "sentinelai.reproducibility-export.v1", exported_at: new Date().toISOString(), manifest_count: reproducibilityManifests.length, manifests: reproducibilityManifests })}>Export reproducibility manifests JSON</button>
       <button className="secondary-button" type="button" disabled={!alerts.length} onClick={() => downloadCsv("sentinelai-alert-register.csv", alerts.map((item) => ({ id: item.id, predicted_label: item.predicted_label, severity: item.severity, score_uncalibrated: item.confidence, status: item.status, created_at: item.created_at })))}>Export alert register CSV</button>
       <button className="secondary-button" type="button" disabled={!auditEvents.length} onClick={() => downloadCsv("sentinelai-audit-history.csv", auditEvents.map((item) => ({ timestamp: item.created_at, actor: item.actor_username, action: item.action, entity_type: item.entity_type, entity_id: item.entity_id, summary: item.summary })))}>Export audit CSV</button>
       <button className="secondary-button" type="button" disabled={!datasetAuditRows.length} onClick={() => downloadCsv("sentinelai-dataset-audit-numeric.csv", datasetAuditRows)}>Export numeric audit CSV</button>
@@ -1044,7 +1083,7 @@ function ResearchReportsPage({ runs, alerts, auditEvents, datasets }) {
     <div className="status-list"><div><span>Completed experiments available</span><b>{completed.length}</b></div><div><span>Persisted alerts available</span><b>{alerts.length}</b></div><div><span>Audit events available</span><b>{auditEvents.length}</b></div></div>
     <div className="section-title-row"><div><h3>Source benchmark reports</h3><p>Original run records and limitations behind the exploratory metrics.</p></div></div>
     <div className="report-link-list">{researchBenchmarks.map((benchmark) => <article className="report-link-item" key={benchmark.id}><div><strong>{benchmark.name}</strong><p>{benchmark.scope} · {benchmark.runDate} · {benchmark.seedCount} seeds</p></div><div><a className="admin-link" href={benchmark.reportUrl} target="_blank" rel="noreferrer">Repeated-seed summary ↗</a><a className="admin-link" href={benchmark.detailedReportUrl} target="_blank" rel="noreferrer">Individual run record ↗</a><a className="admin-link" href={benchmark.workflowUrl} target="_blank" rel="noreferrer">GitHub workflow ↗</a></div></article>)}</div>
-    <p className="upload-hint">CSV exports are data extracts, not a substitute for the complete run manifest. Include provenance, split design, feature decisions and leakage limitations when reporting research findings. Production workspace exports and repository CI benchmark records remain separate.</p>
+    <p className="upload-hint">The JSON manifest export bundles the run configuration, recorded summary and available dataset provenance/checksum for reproducibility review. It is a portable snapshot, not a cryptographically signed or immutable attestation. CSV exports are data extracts. Include split design, feature decisions and leakage limitations when reporting findings; production workspace records and repository CI benchmarks remain separate.</p>
   </section>;
 }
 
