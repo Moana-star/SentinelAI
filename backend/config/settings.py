@@ -224,6 +224,9 @@ default_upload_bytes = 4 * 1024 * 1024 if os.getenv("VERCEL") else 50 * 1024 * 1
 MAX_DATASET_UPLOAD_BYTES = int(os.getenv("MAX_DATASET_UPLOAD_BYTES", str(default_upload_bytes)))
 MAX_DATASET_FILE_BYTES = int(os.getenv("MAX_DATASET_FILE_BYTES", str(2 * 1024 * 1024 * 1024)))
 MAX_EVIDENCE_ATTACHMENT_BYTES = int(os.getenv("MAX_EVIDENCE_ATTACHMENT_BYTES", str(10 * 1024 * 1024)))
+EVIDENCE_CLAMAV_HOST = os.getenv("EVIDENCE_CLAMAV_HOST", "").strip()
+EVIDENCE_CLAMAV_PORT = int(os.getenv("EVIDENCE_CLAMAV_PORT", "3310"))
+EVIDENCE_CLAMAV_TIMEOUT_SECONDS = float(os.getenv("EVIDENCE_CLAMAV_TIMEOUT_SECONDS", "8"))
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(
     os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", str(default_upload_bytes))
 )
