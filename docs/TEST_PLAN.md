@@ -60,7 +60,7 @@ GitHub Actions run #256 passed on the merge-updated branch, and run #258 passed 
 
 ## Live production smoke checks
 
-Public production URL: https://sentinelai-ruddy-pi.vercel.app
+Public production URL: https://https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app
 
 - Public login page loads without Vercel SSO or an application error.
 - `GET /api/health/` returns `status=ok` and `database=connected`.
