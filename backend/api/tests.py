@@ -326,6 +326,35 @@ class CaseManagementTests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(EvidenceAttachment.objects.count(), 0)
 
+    def test_outcome_and_resolution_changes_are_recorded_in_case_timeline(self):
+        case = SecurityCase.objects.create(title="Outcome review", created_by=self.owner)
+        self.client.force_authenticate(self.owner)
+        response = self.client.patch(
+            f"/api/cases/{case.pk}/",
+            {"outcome": SecurityCase.Outcome.FALSE_POSITIVE, "resolution_notes": "Validated as benign activity."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        case.refresh_from_db()
+        self.assertEqual(case.outcome, SecurityCase.Outcome.FALSE_POSITIVE)
+        self.assertEqual(case.resolution_notes, "Validated as benign activity.")
+        self.assertTrue(CaseEvent.objects.filter(case=case, event_type=CaseEvent.EventType.OUTCOME_CHANGED).exists())
+        self.assertTrue(CaseEvent.objects.filter(case=case, event_type=CaseEvent.EventType.RESOLUTION_UPDATED).exists())
+
+    def test_assigned_analyst_can_access_case_and_append_timeline_note(self):
+        case = SecurityCase.objects.create(
+            title="Assigned review", created_by=self.owner, assigned_to=self.other
+        )
+        self.client.force_authenticate(self.other)
+        listing = self.client.get("/api/cases/")
+        records = listing.data.get("results", listing.data) if isinstance(listing.data, dict) else listing.data
+        self.assertTrue(any(str(item["id"]) == str(case.pk) for item in records))
+        response = self.client.post("/api/case-events/", {
+            "case": str(case.pk), "message": "Assigned analyst reviewed the case.",
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertTrue(CaseEvent.objects.filter(case=case, actor=self.other).exists())
+
     def test_evidence_is_private_downloaded_through_authorised_endpoint(self):
         case = SecurityCase.objects.create(title="Evidence case", created_by=self.owner)
         self.client.force_authenticate(self.owner)
