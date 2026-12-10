@@ -38,6 +38,13 @@ class DatasetRecordSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("You need a project manager, analyst or researcher role to add datasets to this project.")
         return project
 
+    def validate(self, attrs):
+        request = self.context.get("request")
+        project = attrs.get("project", self.instance.project if self.instance else None)
+        if project and request and not _can_access_project(request.user, project, write=True):
+            raise serializers.ValidationError({"project": "Only project managers, analysts or researchers can modify project datasets."})
+        return attrs
+
     class Meta:
         model = DatasetRecord
         fields = "__all__"
@@ -191,6 +198,22 @@ class InvestigationSerializer(serializers.ModelSerializer):
         ):
             raise serializers.ValidationError("You cannot open an investigation for an alert outside your workspace or research project.")
         return alert
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        investigation_alert = attrs.get("alert", self.instance.alert if self.instance else None)
+        if user and user.is_authenticated and investigation_alert and not (
+            user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists()
+        ):
+            project = investigation_alert.detection_run.dataset.project
+            if investigation_alert.detection_run.created_by_id != user.pk and not (
+                project and _can_access_project(user, project, write=True)
+            ) and not (
+                self.instance and self.instance.assigned_to_id == user.pk
+            ):
+                raise serializers.ValidationError("You cannot modify an investigation outside your workspace or assigned cases.")
+        return attrs
 
     class Meta:
         model = Investigation
