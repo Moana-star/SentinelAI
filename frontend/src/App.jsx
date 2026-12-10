@@ -1567,7 +1567,27 @@ function ResearchProjectsPage({ workspaces, projects, onRefresh, busy }) {
   const [projectTitle, setProjectTitle] = useState("");
   const [projectSlug, setProjectSlug] = useState("");
   const [projectWorkspace, setProjectWorkspace] = useState("");
+  const [inviteWorkspace, setInviteWorkspace] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("viewer");
+  const [invitations, setInvitations] = useState([]);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.all(workspaces.map(async (workspace) => {
+      try {
+        const items = await apiRequest(`/workspaces/${workspace.id}/invitations/`);
+        return items.map((item) => ({ ...item, workspace_name: workspace.name }));
+      } catch {
+        return [];
+      }
+    })).then((groups) => {
+      if (active) setInvitations(groups.flat());
+    });
+    return () => { active = false; };
+  }, [workspaces]);
+
   async function createWorkspace(event) {
     event.preventDefault(); setMessage("");
     try {
@@ -1582,6 +1602,31 @@ function ResearchProjectsPage({ workspaces, projects, onRefresh, busy }) {
       setProjectTitle(""); setProjectSlug(""); setMessage("Research project created."); await onRefresh();
     } catch (error) { setMessage(error.message); }
   }
+  async function inviteMember(event) {
+    event.preventDefault(); setMessage("");
+    try {
+      await apiRequest(`/workspaces/${inviteWorkspace}/invitations/`, {
+        method: "POST", body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
+      });
+      setInviteEmail(""); setMessage("Invitation email sent. It expires in seven days.");
+      const groups = await Promise.all(workspaces.map(async (workspace) => {
+        try {
+          const items = await apiRequest(`/workspaces/${workspace.id}/invitations/`);
+          return items.map((item) => ({ ...item, workspace_name: workspace.name }));
+        } catch { return []; }
+      }));
+      setInvitations(groups.flat());
+    } catch (error) { setMessage(error.message); }
+  }
+  async function revokeInvitation(invitation) {
+    setMessage("");
+    try {
+      await apiRequest(`/workspace-invitations/${invitation.id}/revoke/`, { method: "POST", body: "{}" });
+      setInvitations((items) => items.filter((item) => item.id !== invitation.id));
+      setMessage("Invitation revoked.");
+    } catch (error) { setMessage(error.message); }
+  }
+
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Research projects and institution workspaces</h3><p>Creating these research capabilities requires an active Researcher entitlement.</p></div></div>
     <div className="billing-plan-grid">
@@ -1599,12 +1644,25 @@ function ResearchProjectsPage({ workspaces, projects, onRefresh, busy }) {
         <button className="primary-button" disabled={busy || !projectTitle.trim() || !projectSlug.trim()}>Create project</button>
       </form>
     </div>
+    <form className="workflow-form compact-form" onSubmit={inviteMember}>
+      <div className="wide-field"><h3>Invite a workspace member</h3><p>Invitations are bound to the recipient's email, expire after seven days and can be accepted once.</p></div>
+      <label>Workspace<select required value={inviteWorkspace} onChange={e=>setInviteWorkspace(e.target.value)}><option value="">Select a workspace you administer</option>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+      <label>Recipient email<input type="email" required maxLength="254" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="colleague@institution.edu" /></label>
+      <label>Workspace role<select value={inviteRole} onChange={e=>setInviteRole(e.target.value)}><option value="viewer">Read-only viewer</option><option value="researcher">Researcher</option><option value="analyst">Security analyst</option><option value="admin">Workspace administrator</option></select></label>
+      <button className="primary-button" disabled={busy || !inviteWorkspace || !inviteEmail.trim()}>Send invitation</button>
+    </form>
     {message && <p className="upload-hint" role="status">{message}</p>}
+    <div className="section-title-row"><h3>Pending invitations</h3></div>
+    <DataTable columns={[
+      {key:"email",label:"Recipient"},{key:"workspace_name",label:"Workspace"},{key:"role",label:"Role"},
+      {key:"expires_at",label:"Expires",render:item=>new Date(item.expires_at).toLocaleString()},
+      {key:"actions",label:"Action",render:item=><button className="small-action danger-action" type="button" onClick={()=>revokeInvitation(item)}>Revoke</button>},
+    ]} rows={invitations} emptyTitle="No pending invitations" emptyDetail="Workspace owners and administrators can invite colleagues by email." />
     <div className="section-title-row"><h3>Institution workspaces</h3></div>
     <DataTable columns={[{key:"name",label:"Workspace"},{key:"slug",label:"Identifier"},{key:"owner_username",label:"Owner"},{key:"memberships",label:"Members",render:item=>item.memberships?.length ?? 0}]} rows={workspaces} emptyTitle="No institution workspaces" emptyDetail="Create a workspace to organise collaborative research." />
     <div className="section-title-row"><h3>Research projects</h3></div>
     <DataTable columns={[{key:"title",label:"Project"},{key:"slug",label:"Identifier"},{key:"status",label:"Status"},{key:"workspace",label:"Workspace",render:item=>workspaces.find(w=>String(w.id)===String(item.workspace))?.name || "Personal"},{key:"owner_username",label:"Owner"}]} rows={projects} emptyTitle="No research projects" emptyDetail="Create a personal or institution-linked research project." />
-    <p className="upload-hint">Project and membership records are implemented. Existing datasets, runs and cases are not automatically reassigned into projects; that requires an audited access-control migration.</p>
+    <p className="upload-hint">Project, membership and email invitation records are owner-scoped and audited. Existing datasets, runs and cases are not automatically reassigned into projects; that requires an audited access-control migration.</p>
   </section>;
 }
 
