@@ -365,8 +365,18 @@ class EvidenceAttachment(models.Model):
     file_name = models.CharField(max_length=255)
     content_type = models.CharField(max_length=100)
     file_size = models.PositiveBigIntegerField()
+    class ScanStatus(models.TextChoices):
+        PENDING = "pending", "Awaiting malware scan"
+        CLEAN = "clean", "Scan passed"
+        INFECTED = "infected", "Malware detected"
+        ERROR = "error", "Scan unavailable or failed"
+
     sha256 = models.CharField(max_length=64)
     description = models.CharField(max_length=500, blank=True)
+    scan_status = models.CharField(max_length=12, choices=ScanStatus.choices, default=ScanStatus.PENDING)
+    scan_engine = models.CharField(max_length=80, blank=True)
+    scan_detail = models.CharField(max_length=255, blank=True)
+    scanned_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
