@@ -14,7 +14,7 @@ class HealthCheckTests(TestCase):
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 from .models import Alert, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase
 
 
@@ -311,3 +311,39 @@ class CaseManagementTests(APITestCase):
         self.client.force_authenticate(self.other)
         denied = self.client.get(f"/api/case-evidence/{evidence.pk}/download/")
         self.assertEqual(denied.status_code, 404)
+
+
+
+class UserSessionManagementTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = User.objects.create_user(username="session-owner", password="test-password-123")
+        self.other = User.objects.create_user(username="session-other", password="test-password-123")
+
+    def test_user_can_list_and_revoke_another_own_session(self):
+        self.assertTrue(self.client.login(username="session-owner", password="test-password-123"))
+        second_client = APIClient()
+        self.assertTrue(second_client.login(username="session-owner", password="test-password-123"))
+
+        response = self.client.get("/api/auth/sessions/")
+        self.assertEqual(response.status_code, 200)
+        sessions = response.data["sessions"]
+        self.assertEqual(len(sessions), 2)
+        self.assertTrue(any(item["is_current"] for item in sessions))
+        self.assertTrue(all(len(item["id"]) == 64 for item in sessions))
+        self.assertNotIn(self.client.session.session_key, [item["id"] for item in sessions])
+
+        other_session = next(item for item in sessions if not item["is_current"])
+        revoked = self.client.delete(f"/api/auth/sessions/{other_session['id']}/")
+        self.assertEqual(revoked.status_code, 204)
+        self.assertFalse(second_client.get("/api/auth/session/").data["authenticated"])
+        self.assertEqual(self.client.get("/api/auth/session/").data["authenticated"], True)
+
+    def test_user_cannot_revoke_another_accounts_session(self):
+        self.assertTrue(self.client.login(username="session-owner", password="test-password-123"))
+        other_client = APIClient()
+        self.assertTrue(other_client.login(username="session-other", password="test-password-123"))
+        owner_session = self.client.get("/api/auth/sessions/").data["sessions"][0]
+        denied = other_client.delete(f"/api/auth/sessions/{owner_session['id']}/")
+        self.assertEqual(denied.status_code, 404)
+        self.assertTrue(self.client.get("/api/auth/session/").data["authenticated"])
