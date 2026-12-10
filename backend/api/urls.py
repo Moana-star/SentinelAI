@@ -6,7 +6,11 @@ from .workspace_api import (
     InstitutionWorkspaceViewSet, ResearchProjectViewSet, ThreatIntelligenceViewSet,
 )
 
-from .workspace_invitations import (\n    workspace_invitations, accept_workspace_invitation, revoke_workspace_invitation,\n)\n\nfrom .views import (
+from .workspace_invitations import (
+    workspace_invitations, accept_workspace_invitation, revoke_workspace_invitation,
+)
+
+from .views import (
     AlertViewSet,
     CaseEventViewSet,
     EvidenceAttachmentViewSet,
