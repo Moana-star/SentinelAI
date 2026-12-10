@@ -526,7 +526,7 @@ function App() {
 
         <section className="page-content">
           <div className="eyebrow"><span className="eyebrow-line" /> WORKSPACE / {pageSection}</div>
-          <div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageDescriptions[active] || "Evidence-led network security workspace."}</p></div><span className="build-tag">RESEARCH PROTOTYPE</span></div>
+          <div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageDescriptions[active] || "Evidence-led network security workspace."}</p></div><span className="build-tag">OPERATIONAL PLATFORM</span></div>
           {error && <div className="notice error-notice" role="alert">{error}</div>}
           {notice && <div className="notice success-notice" role="status">{notice}</div>}
 
@@ -618,7 +618,7 @@ function App() {
           {active === "System health" && <SystemHealthPage health={systemHealth} apiStatus={apiStatus} overview={overview} runs={runs} />}
           {active === "Billing" && <BillingPage billing={billingData} onStartPayment={startMpesaPayment} onRefresh={loadWorkspace} busy={busy} />}
           {active === "User management" && isAdministrator && <UserManagementPage />}
-          <footer className="page-footer"><span>SentinelAI · Research prototype</span><span>NO UNVERIFIED DETECTION METRICS ARE DISPLAYED</span></footer>
+          <footer className="page-footer"><span>SentinelAI · Network security platform</span><span>NO UNVERIFIED DETECTION METRICS ARE DISPLAYED</span></footer>
         </section>
       </main>
     </div>
