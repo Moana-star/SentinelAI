@@ -211,3 +211,31 @@ class Subscription(TimestampedModel):
 
     def __str__(self):
         return f"{self.user} · {self.plan_code} · {self.status}"
+
+
+class InvestigationEvent(models.Model):
+    class EventType(models.TextChoices):
+        NOTE = "note", "Analyst note"
+        CREATED = "created", "Investigation opened"
+        STATUS_CHANGED = "status_changed", "Status changed"
+        ASSIGNMENT_CHANGED = "assignment_changed", "Assignment changed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    investigation = models.ForeignKey(
+        Investigation, on_delete=models.CASCADE, related_name="timeline_events"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="sentinel_investigation_events",
+    )
+    event_type = models.CharField(max_length=24, choices=EventType.choices, default=EventType.NOTE)
+    message = models.TextField(max_length=5000)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["investigation", "created_at"], name="api_inv_event_inv_created_idx")]
+
+    def __str__(self):
+        return f"{self.event_type}: investigation {self.investigation_id}"
