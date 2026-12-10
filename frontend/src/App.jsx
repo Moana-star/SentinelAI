@@ -9,6 +9,7 @@ const navigation = [
   { section: "SECURITY OPERATIONS", label: "Detection runs", icon: "⌁" },
   { section: "SECURITY OPERATIONS", label: "Threat alerts", icon: "⚑" },
   { section: "SECURITY OPERATIONS", label: "Investigations", icon: "⌕" },
+  { section: "SECURITY OPERATIONS", label: "Cases", icon: "▣" },
   { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
   { section: "RESEARCH & EVALUATION", label: "Dataset Research Audit", icon: "⌗" },
   { section: "RESEARCH & EVALUATION", label: "Model evaluation", icon: "▥" },
@@ -28,6 +29,7 @@ const pageDescriptions = {
   "Detection runs": "Queue and monitor reproducible experiments using administrator-approved datasets.",
   "Threat alerts": "Review model-generated signals and record their triage status.",
   Investigations: "Document analyst decisions, evidence and outcomes for individual alerts.",
+  Cases: "Manage multi-alert cases, assignments, analyst notes and privately stored evidence.",
   "Threat analytics": "Explore trends calculated from persisted workspace alerts and investigations.",
   "Dataset Research Audit": "Inspect dataset quality, duplicate patterns and potential scenario-related risks.",
   "Model evaluation": "Review held-out test metrics from recorded production runs and clearly labelled CI benchmarks.",
@@ -233,6 +235,9 @@ function App() {
   const [crossDatasetEvaluations, setCrossDatasetEvaluations] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [investigations, setInvestigations] = useState([]);
+  const [cases, setCases] = useState([]);
+  const [caseEvents, setCaseEvents] = useState([]);
+  const [caseEvidence, setCaseEvidence] = useState([]);
   const [investigationEvents, setInvestigationEvents] = useState([]);
   const [selectedInvestigationId, setSelectedInvestigationId] = useState("");
   const [investigationNote, setInvestigationNote] = useState("");
@@ -281,6 +286,14 @@ function App() {
       } else if (active === "Threat alerts") {
         const data = await apiRequest("/alerts/");
         setAlerts(data.results || data);
+      } else if (active === "Cases") {
+        const [caseData, alertData, eventData, evidenceData] = await Promise.all([
+          apiRequest("/cases/"), apiRequest("/alerts/"), apiRequest("/case-events/"), apiRequest("/case-evidence/"),
+        ]);
+        setCases(caseData.results || caseData);
+        setAlerts(alertData.results || alertData);
+        setCaseEvents(eventData.results || eventData);
+        setCaseEvidence(evidenceData.results || evidenceData);
       } else if (active === "Investigations") {
         const [data, alertData, eventData] = await Promise.all([
           apiRequest("/investigations/"), apiRequest("/alerts/"), apiRequest("/investigation-events/"),
@@ -464,6 +477,52 @@ function App() {
       await apiRequest("/investigations/", { method: "POST", body: JSON.stringify(investigationForm) });
       setInvestigationForm({ alert: "", notes: "" });
       setNotice("Investigation opened and recorded in the audit trail.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function createCase(payload) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/cases/", { method: "POST", body: JSON.stringify(payload) });
+      setNotice("Case opened. Its timeline and linked alerts are now recorded.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function updateCase(item, status) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest(`/cases/${item.id}/`, { method: "PATCH", body: JSON.stringify({ status }) });
+      setNotice("Case status updated and added to the timeline.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function addCaseNote(caseId, message) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/case-events/", {
+        method: "POST", body: JSON.stringify({ case: caseId, message }),
+      });
+      setNotice("Case note added to the append-only timeline.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function uploadCaseEvidence(caseId, file, description) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const form = new FormData();
+      form.append("case", caseId);
+      form.append("file", file);
+      form.append("description", description);
+      await apiRequest("/case-evidence/", { method: "POST", body: form });
+      setNotice("Evidence uploaded to private storage and recorded in the case timeline.");
       await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
