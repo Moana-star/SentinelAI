@@ -5,7 +5,7 @@ from datetime import timedelta
 from rest_framework.test import APITestCase
 
 from .workspace_models import InstitutionWorkspace, WorkspaceMembership, ResearchProject, ThreatIntelligenceRecord
-from .models import Subscription
+from .models import Subscription, DatasetRecord, DetectionRun, Alert, SecurityCase
 from .threat_intel import validate_indicator
 
 
@@ -84,6 +84,49 @@ class WorkspaceAndProjectTests(APITestCase):
         )
         self.assertEqual(response.status_code, 201)
         self.assertTrue(AuditEvent.objects.filter(entity_type="ProjectMembership", summary__icontains=self.member.username).exists())
+
+    def test_project_members_can_read_linked_datasets_but_viewers_cannot_modify(self):
+        project = ResearchProject.objects.create(owner=self.owner, title="Shared data", slug="shared-data")
+        WorkspaceMembership.objects.create(
+            workspace=InstitutionWorkspace.objects.create(name="Shared workspace", slug="shared-workspace", owner=self.owner),
+            user=self.member, role="viewer",
+        )
+        workspace = InstitutionWorkspace.objects.get(slug="shared-workspace")
+        project.workspace = workspace
+        project.save(update_fields=["workspace"])
+        dataset = DatasetRecord.objects.create(
+            name="Shared project dataset", source="test", file_name="shared.csv",
+            created_by=self.owner, project=project, status=DatasetRecord.Status.APPROVED,
+        )
+        self.client.force_authenticate(self.member)
+        listing = self.client.get("/api/datasets/")
+        records = listing.data.get("results", listing.data) if isinstance(listing.data, dict) else listing.data
+        self.assertTrue(any(str(item["id"]) == str(dataset.pk) for item in records))
+        update = self.client.patch(f"/api/datasets/{dataset.pk}/", {"notes": "unauthorised edit"}, format="json")
+        self.assertEqual(update.status_code, 400)
+
+    def test_project_member_can_access_project_linked_case_and_alert(self):
+        workspace = InstitutionWorkspace.objects.create(name="Case workspace", slug="case-workspace", owner=self.owner)
+        project = ResearchProject.objects.create(owner=self.owner, workspace=workspace, title="Case project", slug="case-project")
+        WorkspaceMembership.objects.create(workspace=workspace, user=self.member, role="analyst")
+        dataset = DatasetRecord.objects.create(
+            name="Project data", source="test", file_name="project.csv",
+            created_by=self.owner, project=project, status=DatasetRecord.Status.APPROVED,
+        )
+        run = DetectionRun.objects.create(dataset=dataset, model_version="sentinelai-baseline-v1", created_by=self.owner)
+        alert = Alert.objects.create(
+            detection_run=run, record_reference=77, predicted_label="Scan",
+            severity=Alert.Severity.MEDIUM, confidence="0.810000",
+        )
+        case = SecurityCase.objects.create(title="Shared project case", created_by=self.owner, project=project)
+        case.alerts.add(alert)
+        self.client.force_authenticate(self.member)
+        cases = self.client.get("/api/cases/")
+        records = cases.data.get("results", cases.data) if isinstance(cases.data, dict) else cases.data
+        self.assertTrue(any(str(item["id"]) == str(case.pk) for item in records))
+        alerts = self.client.get("/api/alerts/")
+        alert_records = alerts.data.get("results", alerts.data) if isinstance(alerts.data, dict) else alerts.data
+        self.assertTrue(any(str(item["id"]) == str(alert.pk) for item in alert_records))
 
     def test_project_records_are_owner_scoped(self):
         project = ResearchProject.objects.create(owner=self.owner, title="Private project", slug="private-project")
