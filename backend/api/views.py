@@ -290,6 +290,12 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
             summary=f"Research approval granted: {dataset.name}",
             metadata={"previous_status": previous_status, "status": dataset.status},
         )
+        notify_user(
+            dataset.created_by, category=UserNotification.Category.DATASET,
+            title="Dataset research review approved",
+            message=f"Dataset {dataset.name} has passed human research approval.",
+            action_url="/datasets",
+        )
         return Response(self.get_serializer(dataset).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsAdministrator], url_path="reject")
@@ -307,6 +313,12 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
             request, action=AuditEvent.Action.STATUS_CHANGE, instance=dataset,
             summary=f"Dataset rejected: {dataset.name}",
             metadata={"previous_status": previous_status, "status": dataset.status},
+        )
+        notify_user(
+            dataset.created_by, category=UserNotification.Category.DATASET,
+            title="Dataset research review decision",
+            message=f"Dataset {dataset.name} was not approved. Review the administrator's feedback.",
+            action_url="/datasets",
         )
         return Response(self.get_serializer(dataset).data)
 
@@ -554,6 +566,13 @@ class InvestigationViewSet(viewsets.ModelViewSet):
                 message=f"Status changed from {previous_status} to {instance.status}.",
                 metadata={"previous_status": previous_status, "status": instance.status},
             )
+            notify_user(
+                instance.alert.detection_run.created_by,
+                category=UserNotification.Category.CASE,
+                title="Investigation status changed",
+                message=f"Investigation {str(instance.pk)[:8]} is now {instance.status}.",
+                action_url="/investigations",
+            )
         if previous_assignee_id != instance.assigned_to_id:
             InvestigationEvent.objects.create(
                 investigation=instance, actor=self.request.user,
@@ -561,6 +580,14 @@ class InvestigationViewSet(viewsets.ModelViewSet):
                 message="Investigation assignment changed.",
                 metadata={"previous_assignee_id": previous_assignee_id, "assignee_id": instance.assigned_to_id},
             )
+            if instance.assigned_to_id and instance.assigned_to_id != self.request.user.pk:
+                notify_user(
+                    instance.assigned_to,
+                    category=UserNotification.Category.CASE,
+                    title="Investigation assigned to you",
+                    message=f"Investigation {str(instance.pk)[:8]} has been assigned to you.",
+                    action_url="/investigations",
+                )
         record_audit(
             self.request, action=action, instance=instance,
             summary=f"Updated investigation {instance.pk}",
