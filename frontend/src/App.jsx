@@ -877,6 +877,10 @@ function CrossDatasetEvaluationPage({ datasets, evaluations, onSubmit, busy }) {
   const [sourceUrl, setSourceUrl] = useState("");
   const [licence, setLicence] = useState("");
   const [downloadDate, setDownloadDate] = useState("");
+  const [targetDatasetVersion, setTargetDatasetVersion] = useState("");
+  const [targetSourceUrl, setTargetSourceUrl] = useState("");
+  const [targetLicence, setTargetLicence] = useState("");
+  const [targetDownloadDate, setTargetDownloadDate] = useState("");
   const [featureDecisions, setFeatureDecisions] = useState("{}");
   const [formError, setFormError] = useState("");
   const selectedSource = approved.find((item) => String(item.id) === String(sourceId));
@@ -888,7 +892,8 @@ function CrossDatasetEvaluationPage({ datasets, evaluations, onSubmit, busy }) {
   const schemaCompatible = selectedSource && selectedTarget
     && JSON.stringify(selectedSource.validation_report?.columns || []) === JSON.stringify(selectedTarget.validation_report?.columns || []);
   const canQueue = sourceId && targetId && sourceId !== targetId && sameLabels && sameTarget && schemaCompatible
-    && datasetVersion.trim() && sourceUrl.trim() && licence.trim() && downloadDate.trim();
+    && datasetVersion.trim() && sourceUrl.trim() && licence.trim() && downloadDate.trim()
+    && targetDatasetVersion.trim() && targetSourceUrl.trim() && targetLicence.trim() && targetDownloadDate.trim();
 
   function submit(event) {
     event.preventDefault();
@@ -913,6 +918,12 @@ function CrossDatasetEvaluationPage({ datasets, evaluations, onSubmit, busy }) {
           licence: licence.trim(),
           download_date: downloadDate.trim(),
         },
+        target_provenance: {
+          dataset_version: targetDatasetVersion.trim(),
+          source_url: targetSourceUrl.trim(),
+          licence: targetLicence.trim(),
+          download_date: targetDownloadDate.trim(),
+        },
       },
     });
   }
@@ -933,6 +944,11 @@ function CrossDatasetEvaluationPage({ datasets, evaluations, onSubmit, busy }) {
       <label>Source dataset URL<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} required /></label>
       <label>Applicable licence / terms<input value={licence} onChange={(event) => setLicence(event.target.value)} required maxLength={500} /></label>
       <label>Actual source download date<input type="date" value={downloadDate} onChange={(event) => setDownloadDate(event.target.value)} required /></label>
+      <div className="section-title-row"><div><h3>External test dataset provenance</h3><p>Record the target dataset source independently from the training dataset.</p></div></div>
+      <label>Target dataset version<input value={targetDatasetVersion} onChange={(event) => setTargetDatasetVersion(event.target.value)} required maxLength={160} /></label>
+      <label>Target dataset URL<input type="url" value={targetSourceUrl} onChange={(event) => setTargetSourceUrl(event.target.value)} required /></label>
+      <label>Target dataset licence / terms<input value={targetLicence} onChange={(event) => setTargetLicence(event.target.value)} required maxLength={500} /></label>
+      <label>Actual target download date<input type="date" value={targetDownloadDate} onChange={(event) => setTargetDownloadDate(event.target.value)} required /></label>
       <label>Feature decisions JSON<textarea rows={5} value={featureDecisions} onChange={(event) => setFeatureDecisions(event.target.value)} spellCheck="false" /></label>
       {formError && <div className="notice error-notice" role="alert">{formError}</div>}
       <button className="primary-button" type="submit" disabled={busy || !canQueue}>Queue external evaluation <span>→</span></button>
