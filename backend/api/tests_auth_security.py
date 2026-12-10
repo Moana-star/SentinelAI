@@ -2,7 +2,7 @@ from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.core import mail
+from django.core import cache, mail
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
@@ -44,6 +44,8 @@ class EmailVerificationTests(APITestCase):
 
 class SuspiciousLoginMonitoringTests(APITestCase):
     def setUp(self):
+        # DRF's anonymous login throttle uses the shared test cache; isolate this test class.
+        cache.cache.clear()
         self.user = get_user_model().objects.create_user(
             username="login-monitor", email="login-monitor@example.invalid",
             password="Long-Unique-Password-2026!",
