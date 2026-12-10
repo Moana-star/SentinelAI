@@ -451,6 +451,12 @@ class InvestigationViewSet(viewsets.ModelViewSet):
             event_type=InvestigationEvent.EventType.CREATED,
             message="Investigation opened.",
         )
+        if instance.notes.strip():
+            InvestigationEvent.objects.create(
+                investigation=instance, actor=self.request.user,
+                event_type=InvestigationEvent.EventType.NOTE,
+                message=instance.notes.strip()[:5000],
+            )
         record_audit(
             self.request, action=AuditEvent.Action.CREATE, instance=instance,
             summary=f"Opened investigation for alert {instance.alert_id}",
