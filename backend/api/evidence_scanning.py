@@ -64,7 +64,7 @@ def scan_evidence_file(file_obj):
             timeout=settings.EVIDENCE_CLAMAV_TIMEOUT_SECONDS,
         ) as connection:
             connection.settimeout(settings.EVIDENCE_CLAMAV_TIMEOUT_SECONDS)
-            connection.sendall(b"zINSTREAM\\0")
+            connection.sendall(b"zINSTREAM\0")
             while True:
                 chunk = file_obj.read(64 * 1024)
                 if not chunk:
@@ -73,12 +73,12 @@ def scan_evidence_file(file_obj):
                 connection.sendall(chunk)
             connection.sendall(struct.pack("!I", 0))
             response = bytearray()
-            while b"\\0" not in response and len(response) < 1024:
+            while b"\0" not in response and len(response) < 1024:
                 part = connection.recv(256)
                 if not part:
                     break
                 response.extend(part)
-        message = bytes(response).split(b"\\0", 1)[0].decode("utf-8", "replace")
+        message = bytes(response).split(b"\0", 1)[0].decode("utf-8", "replace")
         if message.endswith(" OK"):
             return "clean", engine, "ClamAV scan passed."
         if message.endswith(" FOUND"):
