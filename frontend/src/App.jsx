@@ -751,7 +751,7 @@ function App() {
             ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified production detection run produces them. Repository CI benchmarks do not populate this queue." actionLabel="Open detection runs" onAction={() => navigateTo("Detection runs")} />
           </section>}
 
-          {active === "Cases" && <CasesPage cases={cases} alerts={alerts} events={caseEvents} evidence={caseEvidence} busy={busy} readOnly={isResearchEvaluator} onCreate={createCase} onPatch={patchCase} onNote={addCaseNote} onUpload={uploadCaseEvidence} />}
+          {active === "Cases" && <CasesPage cases={cases} alerts={alerts} events={caseEvents} evidence={caseEvidence} busy={busy} readOnly={isResearchEvaluator} currentUserId={user.user_id} onCreate={createCase} onPatch={patchCase} onNote={addCaseNote} onUpload={uploadCaseEvidence} />}
           {active === "Investigations" && <section className="content-panel">
             <div className="panel-heading"><div><h3>Incident investigations</h3><p>Record analyst notes, status and review outcomes.</p></div></div>
             {!isResearchEvaluator && <form className="workflow-form compact-form" onSubmit={submitInvestigation}>
@@ -1578,7 +1578,7 @@ function ThreatIntelligencePage({ records, workspaces, onRefresh, busy }) {
   </section>;
 }
 
-function CasesPage({ cases, alerts, events, evidence, busy, readOnly, onCreate, onPatch, onNote, onUpload }) {
+function CasesPage({ cases, alerts, events, evidence, busy, readOnly, currentUserId, onCreate, onPatch, onNote, onUpload }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("medium");
@@ -1632,7 +1632,13 @@ function CasesPage({ cases, alerts, events, evidence, busy, readOnly, onCreate, 
         <label>Outcome<select value={activeCase.outcome} disabled={busy || readOnly} onChange={e=>onPatch(activeCase,{outcome:e.target.value})}><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="false_positive">False positive</option><option value="inconclusive">Inconclusive</option></select></label>
       </div>
       <p className="upload-hint">Linked alerts: {alerts.filter(a=>(activeCase.alerts||[]).includes(a.id)).map(a=>a.predicted_label).join(", ") || "None"}</p>
+      <p className="upload-hint">Assigned analyst: {activeCase.assigned_to_username || "Unassigned"}</p>
       {!readOnly && <>
+        <button className="secondary-button" type="button" disabled={busy} onClick={()=>onPatch(activeCase,{assigned_to: activeCase.assigned_to ? null : currentUserId})}>{activeCase.assigned_to ? "Unassign case" : "Assign case to me"}</button>
+        <form className="workflow-form compact-form" onSubmit={event=>{event.preventDefault();onPatch(activeCase,{resolution_notes:event.currentTarget.elements.resolution_notes.value});}}>
+          <label className="wide-field">Resolution notes<textarea name="resolution_notes" rows="3" maxLength="5000" defaultValue={activeCase.resolution_notes || ""} placeholder="Document the resolution rationale and supporting evidence." /></label>
+          <button className="secondary-button" disabled={busy}>Save resolution notes</button>
+        </form>
         <form className="workflow-form compact-form" onSubmit={addNote}>
           <label className="wide-field">Append case note<textarea rows="3" maxLength="5000" value={note} onChange={e=>setNote(e.target.value)} placeholder="Record an observation, action or decision…" /></label>
           <button className="secondary-button" disabled={busy || !note.trim()}>Add note</button>
