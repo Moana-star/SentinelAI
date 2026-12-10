@@ -277,3 +277,98 @@ class CrossDatasetEvaluation(TimestampedModel):
     def __str__(self):
         return f"{self.source_dataset} → {self.target_dataset} · {self.status}"
 
+class SecurityCase(TimestampedModel):
+    class Priority(models.TextChoices):
+        LOW = "low", "Low"
+        MEDIUM = "medium", "Medium"
+        HIGH = "high", "High"
+        CRITICAL = "critical", "Critical"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        INVESTIGATING = "investigating", "Investigating"
+        CONTAINED = "contained", "Contained"
+        RESOLVED = "resolved", "Resolved"
+        CLOSED = "closed", "Closed"
+
+    class Outcome(models.TextChoices):
+        PENDING = "pending", "Pending"
+        CONFIRMED = "confirmed", "Confirmed"
+        FALSE_POSITIVE = "false_positive", "False positive"
+        INCONCLUSIVE = "inconclusive", "Inconclusive"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    case_reference = models.CharField(max_length=36, unique=True, default=uuid.uuid4)
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    priority = models.CharField(max_length=12, choices=Priority.choices, default=Priority.MEDIUM)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN)
+    outcome = models.CharField(max_length=20, choices=Outcome.choices, default=Outcome.PENDING)
+    resolution_notes = models.TextField(blank=True)
+    alerts = models.ManyToManyField(Alert, related_name="security_cases", blank=True)
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="sentinel_assigned_cases",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="sentinel_created_cases",
+    )
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [models.Index(fields=["status", "priority"], name="api_case_status_priority_idx")]
+
+    def __str__(self):
+        return f"{self.case_reference} · {self.title}"
+
+
+class CaseEvent(models.Model):
+    class EventType(models.TextChoices):
+        CREATED = "created", "Case opened"
+        NOTE = "note", "Analyst note"
+        STATUS_CHANGED = "status_changed", "Status changed"
+        ASSIGNMENT_CHANGED = "assignment_changed", "Assignment changed"
+        EVIDENCE_ADDED = "evidence_added", "Evidence added"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    case = models.ForeignKey(SecurityCase, on_delete=models.CASCADE, related_name="timeline_events")
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="sentinel_case_events",
+    )
+    event_type = models.CharField(max_length=24, choices=EventType.choices, default=EventType.NOTE)
+    message = models.TextField(max_length=5000)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["case", "created_at"], name="api_case_event_created_idx")]
+
+    def __str__(self):
+        return f"{self.event_type}: case {self.case_id}"
+
+
+class EvidenceAttachment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    case = models.ForeignKey(SecurityCase, on_delete=models.CASCADE, related_name="evidence")
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="sentinel_case_evidence",
+    )
+    file = models.FileField(upload_to="sentinelai/evidence/%Y/%m/", max_length=512)
+    file_name = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100)
+    file_size = models.PositiveBigIntegerField()
+    sha256 = models.CharField(max_length=64)
+    description = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["case", "created_at"], name="api_evidence_case_created_idx")]
+
+    def __str__(self):
+        return f"{self.file_name} · {self.case.case_reference}"
+
