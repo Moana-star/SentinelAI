@@ -1663,7 +1663,7 @@ function CasesPage({ cases, alerts, events, evidence, projects, busy, readOnly, 
         {key:"scan_status",label:"Malware scan",render:r=><span className={`status-pill ${r.scan_status}`}>{(r.scan_status||"pending").replaceAll("_"," ")}</span>},
         {key:"scan_detail",label:"Scan details",render:r=><small>{r.scan_detail||"Awaiting configured scanner."}</small>},
         {key:"created_at",label:"Uploaded",render:r=>new Date(r.created_at).toLocaleString()},
-        {key:"download",label:"Private download",render:r=>r.scan_status==="clean"?<a href={r.download_url}>Download</a>:<span title="Downloads remain blocked until malware scanning passes">Quarantined</span>}
+        {key:"download",label:"Private download",render:r=>r.scan_status==="clean"&&!r.purged_at?<a href={r.download_url}>Download</a>:<span title={r.purged_at?"File purged under retention policy":"Downloads remain blocked until malware scanning passes"}>{r.purged_at?"Purged":"Quarantined"}</span>}
       ]} rows={caseEvidence} emptyTitle="No evidence attached" emptyDetail="Upload an authorised PDF, image or text evidence file." />
       <div className="section-title-row"><h3>Case timeline</h3></div>
       <div className="status-list">{caseEvents.map(item=><div key={item.id}><span><b>{item.event_type.replaceAll("_"," ")}</b><br/><small>{new Date(item.created_at).toLocaleString()} · {item.actor_username||"System"}</small><br/>{item.message}</span></div>)}</div>
