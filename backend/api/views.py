@@ -753,7 +753,7 @@ class SecurityCaseViewSet(viewsets.ModelViewSet):
         record_audit(
             self.request, action=AuditEvent.Action.CREATE, instance=instance,
             summary=f"Opened case {instance.case_reference}",
-            metadata={"alert_ids": list(instance.alerts.values_list("id", flat=True))},
+            metadata={"alert_ids": [str(value) for value in instance.alerts.values_list("id", flat=True)]},
         )
 
     def perform_update(self, serializer):
