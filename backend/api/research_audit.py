@@ -285,7 +285,7 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
         })
 
     return {
-        "audit_version": 2,
+        "audit_version": 3,
         "state": "completed",
         "rows_examined": rows,
         "target_column": target_column,
