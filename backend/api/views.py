@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
-from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
+from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
 from .permissions import (
     IsAdministrator,
     IsAnalystOrAdmin,
@@ -30,6 +30,7 @@ from .serializers import (
     DatasetRecordSerializer,
     DetectionRunSerializer,
     InvestigationSerializer,
+    InvestigationEventSerializer,
 )
 
 
@@ -445,22 +446,70 @@ class InvestigationViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         instance = serializer.save()
+        InvestigationEvent.objects.create(
+            investigation=instance, actor=self.request.user,
+            event_type=InvestigationEvent.EventType.CREATED,
+            message="Investigation opened.",
+        )
         record_audit(
             self.request, action=AuditEvent.Action.CREATE, instance=instance,
             summary=f"Opened investigation for alert {instance.alert_id}",
         )
 
     def perform_update(self, serializer):
-        previous_status = self.get_object().status
+        previous = self.get_object()
+        previous_status = previous.status
+        previous_assignee_id = previous.assigned_to_id
         instance = serializer.save()
         action = (
             AuditEvent.Action.STATUS_CHANGE
             if previous_status != instance.status else AuditEvent.Action.UPDATE
         )
+        if previous_status != instance.status:
+            InvestigationEvent.objects.create(
+                investigation=instance, actor=self.request.user,
+                event_type=InvestigationEvent.EventType.STATUS_CHANGED,
+                message=f"Status changed from {previous_status} to {instance.status}.",
+                metadata={"previous_status": previous_status, "status": instance.status},
+            )
+        if previous_assignee_id != instance.assigned_to_id:
+            InvestigationEvent.objects.create(
+                investigation=instance, actor=self.request.user,
+                event_type=InvestigationEvent.EventType.ASSIGNMENT_CHANGED,
+                message="Investigation assignment changed.",
+                metadata={"previous_assignee_id": previous_assignee_id, "assignee_id": instance.assigned_to_id},
+            )
         record_audit(
             self.request, action=action, instance=instance,
             summary=f"Updated investigation {instance.pk}",
             metadata={"previous_status": previous_status, "status": instance.status},
+        )
+
+
+class InvestigationEventViewSet(viewsets.ModelViewSet):
+    serializer_class = InvestigationEventSerializer
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
+    queryset = InvestigationEvent.objects.select_related(
+        "investigation", "investigation__alert", "investigation__alert__detection_run", "actor"
+    ).all()
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(investigation__alert__detection_run__created_by=user)
+
+    def perform_create(self, serializer):
+        event = serializer.save(
+            actor=self.request.user,
+            event_type=InvestigationEvent.EventType.NOTE,
+            message=serializer.validated_data["message"],
+        )
+        record_audit(
+            self.request, action=AuditEvent.Action.CREATE, instance=event,
+            summary=f"Added investigation timeline note {event.pk}",
+            metadata={"investigation_id": str(event.investigation_id)},
         )
 
 
