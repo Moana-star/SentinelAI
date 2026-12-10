@@ -28,7 +28,7 @@ class EmailVerificationTests(APITestCase):
         self.assertFalse(user.is_active)
         self.assertEqual(len(mail.outbox), 1)
 
-        query = parse_qs(urlparse(mail.outbox[0].body.splitlines()[3]).query)
+        query = parse_qs(urlparse(next(line for line in mail.outbox[0].body.splitlines() if line.startswith("https://"))).query)
         verified = self.client.post("/api/auth/email/verify/", {
             "uid": query["uid"][0], "token": query["token"][0],
         }, format="json")
