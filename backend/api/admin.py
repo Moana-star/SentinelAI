@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 
-from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
+from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation
 
 
 class NoDeleteAdminMixin:
@@ -80,6 +80,22 @@ class InvestigationAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
     list_display = ("alert", "status", "outcome", "assigned_to", "updated_at")
     list_filter = ("status", "outcome")
     search_fields = ("alert__predicted_label", "notes")
+
+
+@admin.register(EvidenceAttachment)
+class EvidenceAttachmentAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
+    list_display = ("file_name", "case", "scan_status", "retention_until", "legal_hold", "purged_at", "created_at")
+    list_filter = ("scan_status", "legal_hold", "created_at")
+    search_fields = ("file_name", "sha256", "case__case_reference")
+    readonly_fields = (
+        "id", "case", "uploaded_by", "file", "file_name", "content_type",
+        "file_size", "sha256", "description", "scan_status", "scan_engine",
+        "scan_detail", "scanned_at", "purged_at", "created_at",
+    )
+    fields = readonly_fields + ("retention_until", "legal_hold")
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(AuditEvent)
