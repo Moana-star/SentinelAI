@@ -8,6 +8,7 @@ from .views import (
     DatasetRecordViewSet,
     DetectionRunViewSet,
     InvestigationViewSet,
+    InvestigationEventViewSet,
     csrf_cookie,
     register_account,
     request_password_reset,
@@ -24,6 +25,7 @@ router.register("datasets", DatasetRecordViewSet, basename="dataset")
 router.register("runs", DetectionRunViewSet, basename="detection-run")
 router.register("alerts", AlertViewSet, basename="alert")
 router.register("investigations", InvestigationViewSet, basename="investigation")
+router.register("investigation-events", InvestigationEventViewSet, basename="investigation-event")
 router.register("audit-events", AuditEventViewSet, basename="audit-event")
 
 urlpatterns = [
