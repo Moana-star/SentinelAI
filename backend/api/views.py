@@ -646,7 +646,13 @@ class InvestigationEventViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(investigation__alert__detection_run__created_by=user)
+        return self.queryset.filter(
+            Q(investigation__alert__detection_run__created_by=user) |
+            Q(investigation__assigned_to=user) |
+            Q(investigation__alert__detection_run__dataset__project__owner=user) |
+            Q(investigation__alert__detection_run__dataset__project__memberships__user=user) |
+            Q(investigation__alert__detection_run__dataset__project__workspace__memberships__user=user)
+        ).distinct()
 
     def perform_create(self, serializer):
         event = serializer.save(
