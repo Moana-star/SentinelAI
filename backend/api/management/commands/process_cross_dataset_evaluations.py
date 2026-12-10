@@ -19,7 +19,8 @@ if str(ML_SOURCE) not in sys.path:
 
 from sentinelai_ml.runner import run_recorded_experiment
 
-from api.models import AuditEvent, CrossDatasetEvaluation, DatasetRecord
+from api.models import AuditEvent, CrossDatasetEvaluation, DatasetRecord, UserNotification
+from api.notifications import notify_user
 
 
 def _checksum(path: Path) -> str:
@@ -157,6 +158,13 @@ def _process(evaluation: CrossDatasetEvaluation) -> None:
         evaluation.save(update_fields=[
             "artifact_file", "summary", "status", "completed_at", "updated_at"
         ])
+        notify_user(
+            evaluation.created_by,
+            category=UserNotification.Category.RESEARCH,
+            title="Cross-dataset evaluation completed",
+            message=f"Evaluation {str(evaluation.pk)[:8]} completed. External test metrics are available in the evaluation workspace.",
+            action_url="/cross-dataset-evaluation",
+        )
         AuditEvent.objects.create(
             actor=evaluation.created_by,
             action=AuditEvent.Action.CREATE,
@@ -206,6 +214,13 @@ class Command(BaseCommand):
                 evaluation.save(update_fields=[
                     "artifact_file", "status", "completed_at", "summary", "updated_at"
                 ])
+                notify_user(
+                    evaluation.created_by,
+                    category=UserNotification.Category.RESEARCH,
+                    title="Cross-dataset evaluation failed",
+                    message=f"Evaluation {str(evaluation.pk)[:8]} failed. Review its worker error details.",
+                    action_url="/cross-dataset-evaluation",
+                )
                 failures += 1
                 self.stderr.write(self.style.ERROR(f"Evaluation {evaluation.pk} failed: {evaluation.summary['error']}"))
             else:
