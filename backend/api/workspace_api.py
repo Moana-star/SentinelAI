@@ -100,7 +100,7 @@ class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         if not _admin(self.request.user) and instance.owner_id != self.request.user.pk:
-            raise permissions.PermissionDenied("Only the workspace owner can delete this workspace.")
+            raise PermissionDenied("Only the workspace owner can delete this workspace.")
         if instance.projects.exists():
             raise serializers.ValidationError("Move or archive the workspace projects before deleting this workspace.")
         instance.delete()
@@ -111,7 +111,7 @@ class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
         if not _admin(request.user) and not WorkspaceMembership.objects.filter(
             workspace=workspace, user=request.user, role__in=["owner", "admin"]
         ).exists():
-            raise permissions.PermissionDenied("Only workspace owners or administrators can manage membership.")
+            raise PermissionDenied("Only workspace owners or administrators can manage membership.")
         user_id = request.data.get("user")
         role = request.data.get("role", WorkspaceMembership.Role.VIEWER)
         allowed_roles = {WorkspaceMembership.Role.ADMIN, WorkspaceMembership.Role.ANALYST,
@@ -157,14 +157,14 @@ class ResearchProjectViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         project = self.get_object()
         if not _admin(self.request.user) and project.owner_id != self.request.user.pk and not ProjectMembership.objects.filter(project=project, user=self.request.user, role=ProjectMembership.Role.MANAGER).exists():
-            raise permissions.PermissionDenied("Project managers or owners are required to edit project settings.")
+            raise PermissionDenied("Project managers or owners are required to edit project settings.")
         serializer.save()
 
     @action(detail=True, methods=["post"], url_path="members")
     def add_member(self, request, pk=None):
         project = self.get_object()
         if not _admin(request.user) and project.owner_id != request.user.pk and not ProjectMembership.objects.filter(project=project, user=request.user, role=ProjectMembership.Role.MANAGER).exists():
-            raise permissions.PermissionDenied("Only project managers can manage membership.")
+            raise PermissionDenied("Only project managers can manage membership.")
         user_id = request.data.get("user")
         role = request.data.get("role", ProjectMembership.Role.VIEWER)
         if role not in ProjectMembership.Role.values:
