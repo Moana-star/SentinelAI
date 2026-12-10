@@ -15,9 +15,9 @@ class Command(BaseCommand):
     help = "Verify ClamAV returns CLEAN for benign bytes and INFECTED for the EICAR test signature."
 
     def handle(self, *args, **options):
-        if not settings.EVIDENCE_CLAMAV_HOST:
+        if not (settings.EVIDENCE_SCANNER_URL or settings.EVIDENCE_CLAMAV_HOST):
             raise CommandError(
-                "EVIDENCE_CLAMAV_HOST is not configured. Evidence remains quarantined."
+                "No authenticated scanner gateway or private ClamAV host is configured. Evidence remains quarantined."
             )
 
         benign_payload = b"SentinelAI ClamAV integration acceptance test: benign payload."
