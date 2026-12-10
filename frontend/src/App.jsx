@@ -17,6 +17,7 @@ const navigation = [
   { section: "RESEARCH & EVALUATION", label: "Research reports", icon: "▧" },
   { section: "GOVERNANCE", label: "Audit trail", icon: "≋" },
   { section: "GOVERNANCE", label: "System health", icon: "⌁" },
+  { section: "ACCOUNT", label: "Billing", icon: "KSh" },
 ];
 
 const pageDescriptions = {
@@ -33,6 +34,7 @@ const pageDescriptions = {
   "Research reports": "Export recorded workspace evidence and access reproducible benchmark reports.",
   "Audit trail": "Review append-only records of workspace actions and approval decisions.",
   "System health": "Check API and database availability and inspect the latest recorded worker activity.",
+  Billing: "Manage your SentinelAI plan, M-Pesa payments and subscription history.",
   "User management": "Manage workspace accounts and role assignments using protected administration.",
 };
 
@@ -228,6 +230,7 @@ function App() {
   const [investigations, setInvestigations] = useState([]);
   const [auditEvents, setAuditEvents] = useState([]);
   const [systemHealth, setSystemHealth] = useState(null);
+  const [billingData, setBillingData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -240,7 +243,10 @@ function App() {
     if (!user) return;
     setError("");
     try {
-      if (active === "Overview") {
+      if (active === "Billing") {
+        const data = await apiRequest("/billing/");
+        setBillingData(data);
+      } else if (active === "Overview") {
         const data = await apiRequest("/overview/");
         setOverview(data);
       } else if (active === "Datasets") {
@@ -442,6 +448,19 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function startMpesaPayment(phoneNumber) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await apiRequest("/payments/mpesa/stk-push/", {
+        method: "POST",
+        body: JSON.stringify({ plan: "researcher_monthly", phone_number: phoneNumber }),
+      });
+      setNotice(result.message || "M-Pesa payment prompt sent. Complete the prompt on your phone.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
   async function signOut() {
     try {
       await apiRequest("/auth/logout/", { method: "POST", body: "{}" });
@@ -597,6 +616,7 @@ function App() {
           {active === "Model comparison" && <ModelComparisonPage runs={runs} onNavigate={navigateTo} />}
           {active === "Research reports" && <ResearchReportsPage runs={runs} alerts={alerts} auditEvents={auditEvents} datasets={datasets} onNavigate={navigateTo} />}
           {active === "System health" && <SystemHealthPage health={systemHealth} apiStatus={apiStatus} overview={overview} runs={runs} />}
+          {active === "Billing" && <BillingPage billing={billingData} onStartPayment={startMpesaPayment} onRefresh={loadWorkspace} busy={busy} />}
           {active === "User management" && isAdministrator && <UserManagementPage />}
           <footer className="page-footer"><span>SentinelAI · Research prototype</span><span>NO UNVERIFIED DETECTION METRICS ARE DISPLAYED</span></footer>
         </section>
@@ -606,6 +626,56 @@ function App() {
 }
 
 
+
+function BillingPage({ billing, onStartPayment, onRefresh, busy }) {
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const subscription = billing?.subscription || { plan: "free", status: "active" };
+  const payments = billing?.payments || [];
+  const paidPlan = subscription.plan === "researcher_monthly";
+  const expiresAt = subscription.expires_at ? new Date(subscription.expires_at).toLocaleString() : null;
+
+  return <section className="content-panel billing-page">
+    <div className="panel-heading">
+      <div><h3>Plans and billing</h3><p>Secure subscription payments through Safaricom M-Pesa Daraja. Sandbox mode is for testing only.</p></div>
+      <button className="secondary-button" type="button" onClick={onRefresh} disabled={busy}>Refresh status</button>
+    </div>
+    <div className="billing-current">
+      <div><small>CURRENT PLAN</small><strong>{paidPlan ? "Researcher" : "Community"}</strong><span>{paidPlan ? (expiresAt ? `Active until ${expiresAt}` : "Paid plan active") : "Free access · no payment required"}</span></div>
+      <span className={paidPlan ? "billing-status active" : "billing-status"}>{subscription.status || "active"}</span>
+    </div>
+    <div className="billing-plan-grid">
+      <article className="billing-plan">
+        <div className="billing-plan-top"><small>COMMUNITY</small><span>FREE</span></div>
+        <h3>Community</h3><strong className="billing-price">KSh 0</strong><p>For exploring SentinelAI and basic research workflows.</p>
+        <ul><li>Basic security workspace</li><li>Limited research access</li><li>No payment required</li></ul>
+        <span className="billing-current-label">{!paidPlan ? "Your current plan" : "Available plan"}</span>
+      </article>
+      <article className="billing-plan featured">
+        <div className="billing-plan-top"><small>RESEARCH ACCESS</small><span>30 DAYS</span></div>
+        <h3>Researcher</h3><strong className="billing-price">KSh 500 <small>/ 30 days</small></strong>
+        <p>For researchers who need extended access to SentinelAI research capabilities.</p>
+        <ul><li>Advanced dataset research audits</li><li>Model evaluation and comparison</li><li>Explainability and research reports</li><li>One-month access after verified payment</li></ul>
+        {paidPlan ? <span className="billing-current-label">Current paid plan</span> : <div className="billing-checkout">
+          <label htmlFor="billing-phone">M-Pesa phone number</label>
+          <input id="billing-phone" type="tel" autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="0712345678" />
+          <button className="primary-button full-button" type="button" disabled={busy || !phoneNumber.trim()} onClick={() => onStartPayment(phoneNumber)}>{busy ? "Sending request…" : "Pay with M-Pesa"} <span>→</span></button>
+          <small>You'll receive an STK Push. Enter your M-Pesa PIN on your phone to authorise the payment.</small>
+        </div>}
+      </article>
+    </div>
+    <div className="billing-notice"><strong>Payment verification</strong><p>SentinelAI activates a paid subscription only after Safaricom confirms the transaction and the backend verifies the STK payment. Do not share your M-Pesa PIN with anyone.</p><p>Subscriptions currently renew manually. Automatic recurring billing is not enabled.</p></div>
+    <div className="section-title-row"><div><h3>Payment history</h3><p>Your latest M-Pesa subscription transactions.</p></div></div>
+    <DataTable columns={[
+      { key: "created_at", label: "Date", render: (item) => item.created_at ? new Date(item.created_at).toLocaleString() : "—" },
+      { key: "plan", label: "Plan" },
+      { key: "amount", label: "Amount", render: (item) => `KSh ${Number(item.amount).toLocaleString()}` },
+      { key: "phone_number", label: "Phone" },
+      { key: "status", label: "Status" },
+      { key: "receipt", label: "M-Pesa receipt", render: (item) => item.receipt || "Pending" },
+    ]} rows={payments.map((item) => ({ ...item, id: item.id }))} emptyTitle="No payments yet" emptyDetail="Your M-Pesa subscription payments will appear here after you initiate checkout." />
+    <p className="upload-hint">The KSh 500 Researcher price is an initial proposed price for testing and validation. Institutional plans are not offered until team workspaces and institution-level controls are implemented.</p>
+  </section>;
+}
 
 function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
   const dataset = datasets.find((item) => item.id === selectedId) || datasets[0];
