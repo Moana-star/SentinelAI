@@ -9,7 +9,7 @@
 - Work on `feat/professional-research-platform` and deploy only to Preview.
 - Keep the preview project's SSO protection enabled while testing.
 - Do not promote a preview deployment to Production until CI, browser acceptance and the independent review are complete.
-- The isolated preview currently has a READY deployment for feature-branch head `565971bbaa76669bdb5e0290989339f2baab6ae4` (`dpl_ALqwFuTxe9tRTTypEaacXHrnEfTJ`). Confirm each new deployment's commit SHA before acceptance; a READY deployment for an older SHA is not sufficient.
+- The last independently smoke-tested READY preview before this runbook-only update was commit `565971bbaa76669bdb5e0290989339f2baab6ae4` (`dpl_ALqwFuTxe9tRTTypEaacXHrnEfTJ`). This documentation update triggers a fresh Preview build; confirm that the resulting READY deployment matches the new branch head before acceptance. Confirm each deployment's commit SHA; a READY deployment for an older SHA is not sufficient.
 
 The preview project's non-secret Gmail transport configuration is set to `smtp.gmail.com:587` with STARTTLS, and its `FRONTEND_BASE_URL` points to the preview domain. Actual mail delivery is not configured until the owner supplies a sender address and Gmail App Password.
 
