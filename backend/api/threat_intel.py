@@ -68,7 +68,7 @@ def enrich_with_virustotal(indicator_type, indicator):
         method="GET",
     )
     try:
-        with urlopen(request, timeout=12) as response:
+        with urlopen(request, timeout=12) as response:  # nosec B310 -- fixed HTTPS provider host; caller input is only a validated path identifier.
             payload = json.loads(response.read(1_000_000).decode("utf-8"))
     except HTTPError as exc:
         if exc.code == 404:
