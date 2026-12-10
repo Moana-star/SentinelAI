@@ -192,6 +192,13 @@ def revoke_user_session(request, session_id):
             entity_id=identifier,
             summary="Revoked an authenticated session",
         )
+        notify_user(
+            request.user,
+            category=UserNotification.Category.SECURITY,
+            title="Sign-in session revoked",
+            message="An authenticated session was revoked from your account.",
+            action_url="/account-security",
+        )
         if session.session_key == getattr(request.session, "session_key", None):
             logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
