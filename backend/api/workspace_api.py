@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from .models import AuditEvent
 from .notifications import notify_user
-from .permissions import IsResearchRole
+from .permissions import HasResearcherEntitlement, IsResearchRole
 from .threat_intel import (
     ThreatIntelProviderError, ThreatIntelUnavailable,
     enrich_with_virustotal, validate_indicator,
@@ -76,7 +76,7 @@ class ThreatIntelligenceRecordSerializer(serializers.ModelSerializer):
 
 class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
     serializer_class = InstitutionWorkspaceSerializer
-    permission_classes = [IsResearchRole]
+    permission_classes = [IsResearchRole, HasResearcherEntitlement]
     queryset = InstitutionWorkspace.objects.prefetch_related("memberships__user").all()
 
     def get_queryset(self):
@@ -99,7 +99,38 @@ class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if not _admin(self.request.user) and instance.owner_id != self.request.user.pk:
             raise permissions.PermissionDenied("Only the workspace owner can delete this workspace.")
+        if instance.projects.exists():
+            raise serializers.ValidationError("Move or archive the workspace projects before deleting this workspace.")
         instance.delete()
+
+    @action(detail=True, methods=["post"], url_path="members")
+    def add_member(self, request, pk=None):
+        workspace = self.get_object()
+        if not _admin(request.user) and not WorkspaceMembership.objects.filter(
+            workspace=workspace, user=request.user, role__in=["owner", "admin"]
+        ).exists():
+            raise permissions.PermissionDenied("Only workspace owners or administrators can manage membership.")
+        user_id = request.data.get("user")
+        role = request.data.get("role", WorkspaceMembership.Role.VIEWER)
+        allowed_roles = {WorkspaceMembership.Role.ADMIN, WorkspaceMembership.Role.ANALYST,
+                         WorkspaceMembership.Role.RESEARCHER, WorkspaceMembership.Role.VIEWER}
+        if role not in allowed_roles:
+            return Response({"detail": "Choose a valid non-owner workspace role."}, status=status.HTTP_400_BAD_REQUEST)
+        from django.contrib.auth import get_user_model
+        member = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+        if not member:
+            return Response({"detail": "Active user was not found."}, status=status.HTTP_404_NOT_FOUND)
+        membership, created = WorkspaceMembership.objects.update_or_create(
+            workspace=workspace, user=member, defaults={"role": role}
+        )
+        AuditEvent.objects.create(
+            actor=request.user, action=AuditEvent.Action.UPDATE,
+            entity_type="WorkspaceMembership", entity_id=str(membership.pk),
+            summary=f"Changed workspace membership for {member.get_username()}",
+            metadata={"workspace_id": str(workspace.pk), "role": role},
+        )
+        return Response(WorkspaceMembershipSerializer(membership).data,
+                        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
 class ResearchProjectViewSet(viewsets.ModelViewSet):
