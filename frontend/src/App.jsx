@@ -444,6 +444,24 @@ function App() {
   }, [user]);
 
   useEffect(() => {
+    if (!user) return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token") || "";
+    if (params.get("workspace-invite") !== "1" || !token) return;
+    let active = true;
+    apiRequest("/workspace-invitations/accept/", {
+      method: "POST", body: JSON.stringify({ token }),
+    }).then((result) => {
+      if (!active) return;
+      setNotice(`Joined ${result.workspace} as ${result.role}.`);
+      window.history.replaceState({}, "", window.location.pathname);
+    }).catch((err) => {
+      if (active) setError(err.message || "The workspace invitation could not be accepted.");
+    });
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
     loadWorkspace();
   }, [loadWorkspace]);
 
