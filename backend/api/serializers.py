@@ -4,11 +4,39 @@ from django.conf import settings
 from rest_framework import serializers
 
 from .models import Alert, AuditEvent, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase, UserNotification
+from .workspace_models import ProjectMembership, WorkspaceMembership
+
+
+
+def _can_access_project(user, project, write=False):
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+        return True
+    if project.owner_id == user.pk:
+        return True
+    project_roles = [ProjectMembership.Role.MANAGER, ProjectMembership.Role.ANALYST, ProjectMembership.Role.RESEARCHER]
+    if not write:
+        project_roles.append(ProjectMembership.Role.VIEWER)
+    if ProjectMembership.objects.filter(project=project, user=user, role__in=project_roles).exists():
+        return True
+    workspace_roles = [WorkspaceMembership.Role.OWNER, WorkspaceMembership.Role.ADMIN, WorkspaceMembership.Role.ANALYST, WorkspaceMembership.Role.RESEARCHER]
+    if not write:
+        workspace_roles.append(WorkspaceMembership.Role.VIEWER)
+    return bool(project.workspace_id and WorkspaceMembership.objects.filter(
+        workspace_id=project.workspace_id, user=user, role__in=workspace_roles
+    ).exists())
 
 
 class DatasetRecordSerializer(serializers.ModelSerializer):
     created_by = serializers.ReadOnlyField(source="created_by.username")
     source_file = serializers.CharField(source="source_file.name", read_only=True)
+
+    def validate_project(self, project):
+        request = self.context.get("request")
+        if project and request and not _can_access_project(request.user, project, write=True):
+            raise serializers.ValidationError("You need a project manager, analyst or researcher role to add datasets to this project.")
+        return project
 
     class Meta:
         model = DatasetRecord
@@ -290,11 +318,16 @@ class SecurityCaseSerializer(serializers.ModelSerializer):
             or user.groups.filter(name="Administrator").exists()
         ))
         alerts = attrs.get("alerts")
-        if alerts is None and self.instance is not None:
-            alerts = list(self.instance.alerts.all())
-        if user and user.is_authenticated and not is_admin:
-            if alerts and any(alert.detection_run.created_by_id != user.pk for alert in alerts):
-                raise serializers.ValidationError("A case can include only alerts from your own workspace.")
+        project = attrs.get("project", self.instance.project if self.instance else None)
+        if project and user and not _can_access_project(user, project, write=True):
+            raise serializers.ValidationError({"project": "You do not have permission to add cases to this research project."})
+        if alerts is not None and user and user.is_authenticated and not is_admin:
+            if alerts and any(
+                alert.detection_run.created_by_id != user.pk
+                and not (project and alert.detection_run.dataset.project_id == project.pk and _can_access_project(user, project, write=True))
+                for alert in alerts
+            ):
+                raise serializers.ValidationError("A case can include only alerts you own or can access through its research project.")
             assignee = attrs.get("assigned_to", self.instance.assigned_to if self.instance else None)
             if assignee and assignee.pk != user.pk:
                 raise serializers.ValidationError("You can assign a case only to yourself; administrators manage other assignments.")
@@ -303,7 +336,7 @@ class SecurityCaseSerializer(serializers.ModelSerializer):
     class Meta:
         model = SecurityCase
         fields = (
-            "id", "case_reference", "title", "description", "priority", "status",
+            "id", "case_reference", "project", "title", "description", "priority", "status",
             "outcome", "resolution_notes", "alerts", "alert_count",
             "assigned_to", "assigned_to_username", "created_by",
             "created_by_username", "created_at", "updated_at",
