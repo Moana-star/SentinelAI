@@ -15,7 +15,7 @@ class HealthCheckTests(TestCase):
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APITestCase
-from .models import Alert, CrossDatasetEvaluation, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
+from .models import Alert, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase
 
 
 class InvestigationTimelineTests(APITestCase):
@@ -211,3 +211,103 @@ class CrossDatasetEvaluationApiTests(APITestCase):
         output = StringIO()
         call_command("process_cross_dataset_evaluations", max_evaluations=1, stdout=output)
         self.assertIn("No queued cross-dataset evaluations", output.getvalue())
+
+
+
+class CaseManagementTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = User.objects.create_user(username="case-owner", password="test-password-123")
+        self.other = User.objects.create_user(username="case-other", password="test-password-123")
+        analyst, _ = Group.objects.get_or_create(name="Security Analyst")
+        self.owner.groups.add(analyst)
+        self.other.groups.add(analyst)
+        dataset = DatasetRecord.objects.create(
+            name="Case dataset", source="test", file_name="case.csv",
+            created_by=self.owner, status=DatasetRecord.Status.APPROVED,
+        )
+        run = DetectionRun.objects.create(
+            dataset=dataset, model_version="sentinelai-baseline-v1", created_by=self.owner,
+        )
+        self.alert_one = Alert.objects.create(
+            detection_run=run, record_reference=1, predicted_label="DoS",
+            severity=Alert.Severity.HIGH, confidence="0.910000",
+        )
+        self.alert_two = Alert.objects.create(
+            detection_run=run, record_reference=2, predicted_label="Scan",
+            severity=Alert.Severity.MEDIUM, confidence="0.810000",
+        )
+
+    def test_case_can_link_multiple_alerts_and_records_timeline(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/cases/", {
+            "title": "Coordinated suspicious activity",
+            "description": "Review related model-generated records.",
+            "priority": "high",
+            "alerts": [str(self.alert_one.pk), str(self.alert_two.pk)],
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        case = SecurityCase.objects.get(pk=response.data["id"])
+        self.assertEqual(case.alerts.count(), 2)
+        self.assertEqual(CaseEvent.objects.filter(case=case, event_type=CaseEvent.EventType.CREATED).count(), 1)
+
+        update = self.client.patch(
+            f"/api/cases/{case.pk}/", {"status": SecurityCase.Status.INVESTIGATING},
+            format="json",
+        )
+        self.assertEqual(update.status_code, 200)
+        self.assertTrue(CaseEvent.objects.filter(
+            case=case, event_type=CaseEvent.EventType.STATUS_CHANGED
+        ).exists())
+
+    def test_case_owner_can_add_append_only_note(self):
+        case = SecurityCase.objects.create(
+            title="Timeline test", created_by=self.owner
+        )
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/case-events/", {
+            "case": str(case.pk), "message": "Reviewed the alert evidence.",
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["event_type"], CaseEvent.EventType.NOTE)
+        self.assertEqual(CaseEvent.objects.filter(case=case).count(), 1)
+
+    def test_other_user_cannot_read_or_attach_to_case(self):
+        case = SecurityCase.objects.create(title="Private case", created_by=self.owner)
+        self.client.force_authenticate(self.other)
+        listing = self.client.get("/api/cases/")
+        listed = listing.data.get("results", listing.data) if isinstance(listing.data, dict) else listing.data
+        self.assertEqual(len(listed), 0)
+        upload = SimpleUploadedFile("evidence.pdf", b"%PDF-1.4 test", content_type="application/pdf")
+        response = self.client.post("/api/case-evidence/", {
+            "case": str(case.pk), "file": upload, "description": "Unauthorised attachment",
+        }, format="multipart")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(EvidenceAttachment.objects.count(), 0)
+
+    def test_evidence_is_private_downloaded_through_authorised_endpoint(self):
+        case = SecurityCase.objects.create(title="Evidence case", created_by=self.owner)
+        self.client.force_authenticate(self.owner)
+        upload = SimpleUploadedFile(
+            "evidence.pdf", b"%PDF-1.4 private evidence fixture",
+            content_type="application/pdf",
+        )
+        response = self.client.post("/api/case-evidence/", {
+            "case": str(case.pk), "file": upload, "description": "Approved test fixture",
+        }, format="multipart")
+        self.assertEqual(response.status_code, 201, response.data)
+        evidence = EvidenceAttachment.objects.get(pk=response.data["id"])
+        self.assertEqual(evidence.file_name, "evidence.pdf")
+        self.assertEqual(len(evidence.sha256), 64)
+        self.assertNotIn("file", response.data)
+        self.assertEqual(response.data["download_url"], f"/api/case-evidence/{evidence.pk}/download/")
+
+        download = self.client.get(response.data["download_url"])
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(b"".join(download.streaming_content), b"%PDF-1.4 private evidence fixture")
+        self.assertEqual(download["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(download["Cache-Control"], "private, no-store")
+
+        self.client.force_authenticate(self.other)
+        denied = self.client.get(f"/api/case-evidence/{evidence.pk}/download/")
+        self.assertEqual(denied.status_code, 404)
