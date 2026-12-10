@@ -761,6 +761,8 @@ function App() {
             datasets={datasets}
             selectedId={researchDatasetId}
             onSelect={setResearchDatasetId}
+            onReinspect={retryDatasetInspection}
+            busy={busy}
           />}
           {active === "Explainability" && <ExplainabilityPage runs={runs} alerts={alerts} />}
           {active === "Model evaluation" && <ModelEvaluationPage runs={runs} onNavigate={navigateTo} />}
@@ -861,7 +863,7 @@ function BillingPage({ billing, onStartPayment, onRefresh, busy }) {
   </section>;
 }
 
-function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
+function DatasetResearchAuditPage({ datasets, selectedId, onSelect, onReinspect, busy }) {
   const dataset = datasets.find((item) => item.id === selectedId) || datasets[0];
   const audit = dataset?.validation_report?.research_audit;
   const findings = audit?.findings || [];
@@ -882,7 +884,7 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
   const infiniteNumeric = numeric.reduce((sum, item) => sum + Number(item.infinite_values || 0), 0);
   const publisherUrl = dataset?.source === "UNSW-NB15" ? "https://research.unsw.edu.au/projects/unsw-nb15-dataset" : dataset?.source === "CICIDS2017" ? "https://www.unb.ca/cic/datasets/ids-2017.html" : "";
   return <section className="content-panel">
-    <div className="panel-heading"><div><h3>Dataset research audit</h3><p>Evidence-based checks on the stored CSV. This audit does not approve a dataset, remove features or train a model.</p></div></div>
+    <div className="panel-heading"><div><h3>Dataset research audit</h3><p>Evidence-based checks on the stored CSV. This audit does not approve a dataset, remove features or train a model.</p></div><button className="secondary-button" type="button" disabled={busy || !dataset?.id} onClick={() => onReinspect(dataset)}>Refresh full CSV audit</button></div>
     {!datasets.length ? <EmptyState title="No datasets available" detail="Upload a labelled CSV in the Datasets workspace before running a research audit." /> : <>
       <div className="workflow-form compact-form">
         <label className="wide-field">Select dataset
@@ -934,6 +936,7 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
             { key: "labels", label: "Label counts", render: (item) => Object.entries(item.label_counts || {}).map(([label, count]) => label + ": " + count.toLocaleString()).join(" · ") },
           ]} rows={(audit.destination_port_analysis.most_frequent_ports_by_label || []).map((item, index) => ({ ...item, id: String(index) }))} emptyTitle="No destination-port values" />
         </div>}
+        {audit.audit_version < 3 && <div className="billing-notice"><strong>New numeric redundancy checks are available</strong><p>This stored audit predates the current correlation analysis. Select “Refresh full CSV audit” to re-inspect the private source file and calculate the new diagnostics.</p></div>}
         {numericRedundancy.method && <div className="analytics-card">
           <h3>Numeric feature redundancy</h3>
           <p className="upload-hint">Pearson correlation is calculated on a deterministic reservoir sample. Highly correlated pairs are review signals only; no feature is removed automatically.</p>
