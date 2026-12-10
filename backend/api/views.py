@@ -20,7 +20,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
-from .models import Alert, AuditEvent, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase
+from .notifications import notify_user
+from .models import Alert, AuditEvent, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase, UserNotification
 from .permissions import (
     IsAdministrator,
     IsAnalystOrAdmin,
@@ -33,6 +34,7 @@ from .serializers import (
     CaseEventSerializer,
     EvidenceAttachmentSerializer,
     SecurityCaseSerializer,
+    UserNotificationSerializer,
     CrossDatasetEvaluationSerializer,
     AuditEventSerializer,
     DatasetRecordSerializer,
@@ -544,6 +546,13 @@ class InvestigationViewSet(viewsets.ModelViewSet):
                 message=f"Status changed from {previous_status} to {instance.status}.",
                 metadata={"previous_status": previous_status, "status": instance.status},
             )
+            notify_user(
+                instance.created_by,
+                category=UserNotification.Category.CASE,
+                title="Case status changed",
+                message=f"Case {instance.case_reference} is now {instance.status}.",
+                action_url="/cases",
+            )
         if previous_assignee_id != instance.assigned_to_id:
             InvestigationEvent.objects.create(
                 investigation=instance, actor=self.request.user,
@@ -771,6 +780,13 @@ class CrossDatasetEvaluationViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
+        notify_user(
+            instance.created_by,
+            category=UserNotification.Category.RESEARCH,
+            title="Cross-dataset evaluation queued",
+            message=f"Evaluation {str(instance.pk)[:8]} is queued for worker processing.",
+            action_url="/cross-dataset-evaluation",
+        )
         record_audit(
             self.request,
             action=AuditEvent.Action.CREATE,
@@ -809,6 +825,13 @@ class SecurityCaseViewSet(viewsets.ModelViewSet):
             event_type=CaseEvent.EventType.CREATED,
             message=f"Case opened: {instance.title}",
             metadata={"case_reference": str(instance.case_reference)},
+        )
+        notify_user(
+            instance.created_by,
+            category=UserNotification.Category.CASE,
+            title="Case opened",
+            message=f"Case {instance.case_reference} was created.",
+            action_url="/cases",
         )
         record_audit(
             self.request, action=AuditEvent.Action.CREATE, instance=instance,
@@ -896,6 +919,14 @@ class EvidenceAttachmentViewSet(viewsets.ModelViewSet):
             file_size=uploaded.size,
             sha256=digest.hexdigest(),
         )
+        if instance.case.created_by_id != self.request.user.pk:
+            notify_user(
+                instance.case.created_by,
+                category=UserNotification.Category.CASE,
+                title="New case evidence",
+                message=f"Evidence was added to case {instance.case.case_reference}.",
+                action_url="/cases",
+            )
         CaseEvent.objects.create(
             case=instance.case, actor=self.request.user,
             event_type=CaseEvent.EventType.EVIDENCE_ADDED,
@@ -932,3 +963,26 @@ class EvidenceAttachmentViewSet(viewsets.ModelViewSet):
         response["X-Content-Type-Options"] = "nosniff"
         response["Cache-Control"] = "private, no-store"
         return response
+
+
+class UserNotificationViewSet(viewsets.ModelViewSet):
+    serializer_class = UserNotificationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = UserNotification.objects.all()
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_queryset(self):
+        return self.queryset.filter(user=self.request.user)
+
+    def perform_update(self, serializer):
+        was_read = self.get_object().is_read
+        instance = serializer.save(
+            read_at=timezone.now() if serializer.validated_data.get("is_read", was_read) else None
+        )
+        record_audit(
+            self.request,
+            action=AuditEvent.Action.UPDATE,
+            instance=instance,
+            summary="Updated notification read state",
+            metadata={"is_read": instance.is_read},
+        )
