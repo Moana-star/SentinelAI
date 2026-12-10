@@ -329,8 +329,11 @@ function App() {
         setInstitutionWorkspaces(workspaceData.results || workspaceData);
         setResearchProjects(projectData.results || projectData);
       } else if (active === "Threat intelligence") {
-        const data = await apiRequest("/threat-intelligence/");
-        setThreatIntelRecords(data.results || data);
+        const [recordData, workspaceData] = await Promise.all([
+          apiRequest("/threat-intelligence/"), apiRequest("/workspaces/"),
+        ]);
+        setThreatIntelRecords(recordData.results || recordData);
+        setInstitutionWorkspaces(workspaceData.results || workspaceData);
       } else if (active === "Audit trail") {
         const data = await apiRequest("/audit-events/");
         setAuditEvents(data.results || data);
