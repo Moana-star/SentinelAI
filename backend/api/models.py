@@ -165,3 +165,49 @@ class AuditEvent(models.Model):
 
     def __str__(self):
         return f"{self.action}: {self.entity_type} {self.entity_id}"
+
+
+class MpesaPayment(TimestampedModel):
+    class Status(models.TextChoices):
+        INITIATING = "initiating", "Initiating"
+        PENDING = "pending", "Pending"
+        PAID = "paid", "Paid"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="sentinel_payments")
+    plan_code = models.CharField(max_length=64)
+    amount = models.PositiveIntegerField()
+    phone_number = models.CharField(max_length=12)
+    merchant_request_id = models.CharField(max_length=100, blank=True)
+    checkout_request_id = models.CharField(max_length=100, null=True, blank=True, unique=True)
+    mpesa_receipt_number = models.CharField(max_length=32, blank=True)
+    result_code = models.CharField(max_length=32, blank=True)
+    result_description = models.CharField(max_length=500, blank=True)
+    callback_data = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.INITIATING)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "status", "created_at"])]
+
+    def __str__(self):
+        return f"{self.plan_code} · {self.status} · KSh {self.amount}"
+
+
+class Subscription(TimestampedModel):
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        EXPIRED = "expired", "Expired"
+        CANCELLED = "cancelled", "Cancelled"
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sentinel_subscription")
+    plan_code = models.CharField(max_length=64, default="free")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    last_payment = models.ForeignKey(MpesaPayment, on_delete=models.SET_NULL, null=True, blank=True, related_name="subscriptions")
+
+    def __str__(self):
+        return f"{self.user} · {self.plan_code} · {self.status}"
