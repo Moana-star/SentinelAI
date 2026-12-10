@@ -1,9 +1,11 @@
 from pathlib import Path
+import hashlib
 import logging
 
 from vercel.blob import sync as blob_storage
 
 from django.conf import settings
+from django.http import FileResponse
 from django.db import connections
 from django.db.utils import OperationalError
 from django.contrib.auth import authenticate, login, logout
@@ -16,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
-from .models import Alert, AuditEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
+from .models import Alert, AuditEvent, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase
 from .permissions import (
     IsAdministrator,
     IsAnalystOrAdmin,
@@ -26,6 +28,9 @@ from .permissions import (
 )
 from .serializers import (
     AlertSerializer,
+    CaseEventSerializer,
+    EvidenceAttachmentSerializer,
+    SecurityCaseSerializer,
     CrossDatasetEvaluationSerializer,
     AuditEventSerializer,
     DatasetRecordSerializer,
@@ -721,3 +726,149 @@ class CrossDatasetEvaluationViewSet(viewsets.ModelViewSet):
                 "protocol": "strict_same_schema_same_target_labels",
             },
         )
+
+
+class SecurityCaseViewSet(viewsets.ModelViewSet):
+    serializer_class = SecurityCaseSerializer
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
+    queryset = SecurityCase.objects.select_related(
+        "created_by", "assigned_to"
+    ).prefetch_related("alerts").all()
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(created_by=user)
+
+    def perform_create(self, serializer):
+        instance = serializer.save(created_by=self.request.user)
+        CaseEvent.objects.create(
+            case=instance, actor=self.request.user,
+            event_type=CaseEvent.EventType.CREATED,
+            message=f"Case opened: {instance.title}",
+            metadata={"case_reference": instance.case_reference},
+        )
+        record_audit(
+            self.request, action=AuditEvent.Action.CREATE, instance=instance,
+            summary=f"Opened case {instance.case_reference}",
+            metadata={"alert_ids": list(instance.alerts.values_list("id", flat=True))},
+        )
+
+    def perform_update(self, serializer):
+        previous = self.get_object()
+        previous_status = previous.status
+        previous_assignee_id = previous.assigned_to_id
+        instance = serializer.save()
+        if previous_status != instance.status:
+            CaseEvent.objects.create(
+                case=instance, actor=self.request.user,
+                event_type=CaseEvent.EventType.STATUS_CHANGED,
+                message=f"Status changed from {previous_status} to {instance.status}.",
+                metadata={"previous_status": previous_status, "status": instance.status},
+            )
+        if previous_assignee_id != instance.assigned_to_id:
+            CaseEvent.objects.create(
+                case=instance, actor=self.request.user,
+                event_type=CaseEvent.EventType.ASSIGNMENT_CHANGED,
+                message="Case assignment changed.",
+                metadata={"previous_assignee_id": previous_assignee_id, "assignee_id": instance.assigned_to_id},
+            )
+        record_audit(
+            self.request, action=(
+                AuditEvent.Action.STATUS_CHANGE if previous_status != instance.status
+                else AuditEvent.Action.UPDATE
+            ),
+            instance=instance, summary=f"Updated case {instance.case_reference}",
+            metadata={"previous_status": previous_status, "status": instance.status},
+        )
+
+
+class CaseEventViewSet(viewsets.ModelViewSet):
+    serializer_class = CaseEventSerializer
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
+    queryset = CaseEvent.objects.select_related("case", "case__created_by", "actor").all()
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(case__created_by=user)
+
+    def perform_create(self, serializer):
+        instance = serializer.save(
+            actor=self.request.user, event_type=CaseEvent.EventType.NOTE
+        )
+        record_audit(
+            self.request, action=AuditEvent.Action.CREATE, instance=instance,
+            summary=f"Added note to case {instance.case.case_reference}",
+        )
+
+
+class EvidenceAttachmentViewSet(viewsets.ModelViewSet):
+    serializer_class = EvidenceAttachmentSerializer
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
+    queryset = EvidenceAttachment.objects.select_related(
+        "case", "case__created_by", "uploaded_by"
+    ).all()
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
+            return self.queryset
+        return self.queryset.filter(case__created_by=user)
+
+    def perform_create(self, serializer):
+        uploaded = self.request.FILES["file"]
+        digest = hashlib.sha256()
+        for chunk in uploaded.chunks():
+            digest.update(chunk)
+        uploaded.seek(0)
+        file_name = Path(uploaded.name.replace("\\", "/")).name[:255]
+        content_type = (uploaded.content_type or "application/octet-stream")[:100]
+        instance = serializer.save(
+            uploaded_by=self.request.user,
+            file_name=file_name,
+            content_type=content_type,
+            file_size=uploaded.size,
+            sha256=digest.hexdigest(),
+        )
+        CaseEvent.objects.create(
+            case=instance.case, actor=self.request.user,
+            event_type=CaseEvent.EventType.EVIDENCE_ADDED,
+            message=f"Evidence attached: {instance.file_name}",
+            metadata={
+                "evidence_id": str(instance.pk),
+                "sha256": instance.sha256,
+                "file_size": instance.file_size,
+                "content_type": instance.content_type,
+            },
+        )
+        record_audit(
+            self.request, action=AuditEvent.Action.CREATE, instance=instance,
+            summary=f"Attached evidence to case {instance.case.case_reference}",
+            metadata={"case_id": str(instance.case_id), "sha256": instance.sha256},
+        )
+
+    @action(detail=True, methods=["get"], url_path="download")
+    def download(self, request, pk=None):
+        attachment = self.get_object()
+        try:
+            stored_file = attachment.file.open("rb")
+        except Exception:
+            return Response(
+                {"detail": "The private evidence file is temporarily unavailable."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        response = FileResponse(
+            stored_file,
+            as_attachment=True,
+            filename=attachment.file_name,
+            content_type=attachment.content_type or "application/octet-stream",
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
