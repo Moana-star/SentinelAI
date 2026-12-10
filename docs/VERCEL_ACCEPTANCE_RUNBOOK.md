@@ -9,7 +9,7 @@
 - Work on `feat/professional-research-platform` and deploy only to Preview.
 - Keep the preview project's SSO protection enabled while testing.
 - Do not promote a preview deployment to Production until CI, browser acceptance and the independent review are complete.
-- The preview project currently has a Vercel build-rate-limit failure. Its last READY deployment is older than the current feature branch. A new build must be created after the Vercel quota permits it.
+- The isolated preview currently has a READY deployment for feature-branch head `565971bbaa76669bdb5e0290989339f2baab6ae4` (`dpl_ALqwFuTxe9tRTTypEaacXHrnEfTJ`). Confirm each new deployment's commit SHA before acceptance; a READY deployment for an older SHA is not sufficient.
 
 The preview project's non-secret Gmail transport configuration is set to `smtp.gmail.com:587` with STARTTLS, and its `FRONTEND_BASE_URL` points to the preview domain. Actual mail delivery is not configured until the owner supplies a sender address and Gmail App Password.
 
@@ -23,7 +23,7 @@ Set values in Vercel Project → Settings → Environment Variables, targeting *
 | `DJANGO_SECRET_KEY` | Django signing secret | Present |
 | `DJANGO_DEBUG` | Must be false | Present |
 | `DJANGO_ALLOWED_HOSTS` | Allowed preview hostnames | Present |
-| `BLOB_READ_WRITE_TOKEN` | Private Vercel Blob storage | Present, currently inherited from the existing store |
+| `BLOB_READ_WRITE_TOKEN` | Existing Blob SDK credential | Present across the preview project's production, preview and development targets; do not overwrite or assume it belongs to the dedicated evidence store |
 | `FRONTEND_BASE_URL` | Links in verification, reset and invitation emails | Set to preview domain |
 | `EMAIL_HOST` | Gmail SMTP host | Set to `smtp.gmail.com` |
 | `EMAIL_PORT` | SMTP submission port | Set to `587` |
@@ -47,7 +47,21 @@ Set values in Vercel Project → Settings → Environment Variables, targeting *
 
 Never put API keys, passwords, passkeys, bearer tokens or database URLs in source control, issue comments, screenshots or chat messages. Enter them directly into Vercel's encrypted environment-variable UI.
 
-## 3. Malware scanning architecture
+## 3. Private evidence Blob-store connection
+
+A dedicated private Blob store named `sentinelai-preview-private-evidence` exists in region `bom1`, but it is currently **unconnected and empty**. The preview project also has an existing `BLOB_READ_WRITE_TOKEN` variable across multiple targets. Its association with the dedicated evidence store has not been verified. Do not replace it, broaden its scope, or use it for retention/purge acceptance.
+
+The Vercel CLI can preview an existing-store connection without applying it. From a terminal with the Vercel CLI authenticated to the correct team, run:
+
+```bash
+vercel storage connect store_rlt5OLTiCqrNWpby --project sentinelai-platform-preview --environment preview --dry-run --json
+```
+
+Review the proposed environment-variable changes before applying anything. **Stop if the preview shows that it will create, replace, or change the scope of the existing `BLOB_READ_WRITE_TOKEN`.** The current Django storage adapter uses the Python `vercel-blob` SDK and expects its configured credential; a connection using a different OIDC or prefixed-token scheme must not be assumed compatible until that adapter is explicitly configured and tested. Do not run the command again without `--dry-run` until the credential mapping is confirmed.
+
+After a safe preview-only connection is established, verify an upload, authorized download, cross-user denial, and retention dry-run using non-sensitive test files. Do not run a destructive purge acceptance against real evidence.
+
+## 4. Malware scanning architecture
 
 Vercel Functions host the Django API, but they do not provide a persistent daemon suitable for running ClamAV and maintaining its virus database. SentinelAI therefore supports a small authenticated HTTPS scanner gateway that connects to ClamAV over a private container network.
 
