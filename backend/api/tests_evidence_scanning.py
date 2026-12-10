@@ -27,7 +27,7 @@ class EvidenceScannerGatewayTests(SimpleTestCase):
         EVIDENCE_CLAMAV_TIMEOUT_SECONDS=3,
         MAX_EVIDENCE_ATTACHMENT_BYTES=1024,
     )
-    @patch("api.evidence_scanning.urlopen")
+    @patch("api.evidence_scanning._open_gateway")
     def test_gateway_receives_bearer_auth_and_returns_clean_result(self, mocked_urlopen):
         mocked_urlopen.return_value = _ScannerResponse(
             b'{"status":"clean","engine":"ClamAV","detail":"ClamAV scan passed."}'
@@ -48,7 +48,7 @@ class EvidenceScannerGatewayTests(SimpleTestCase):
         EVIDENCE_CLAMAV_TIMEOUT_SECONDS=3,
         MAX_EVIDENCE_ATTACHMENT_BYTES=1024,
     )
-    @patch("api.evidence_scanning.urlopen")
+    @patch("api.evidence_scanning._open_gateway")
     def test_gateway_infected_result_never_becomes_clean(self, mocked_urlopen):
         mocked_urlopen.return_value = _ScannerResponse(
             b'{"status":"infected","engine":"ClamAV","detail":"Signature detected."}'
