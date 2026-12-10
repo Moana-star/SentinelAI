@@ -242,7 +242,7 @@ class LiveTelemetryEvent(models.Model):
     source_port = models.PositiveIntegerField(null=True, blank=True)
     destination_port = models.PositiveIntegerField(null=True, blank=True)
     protocol = models.CharField(max_length=24, blank=True)
-    payload = models.JSONField(default=dict)
+    payload = models.JSONField(default=dict, blank=True)
     received_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
