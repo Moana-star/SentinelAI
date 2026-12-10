@@ -812,11 +812,17 @@ class CrossDatasetEvaluationViewSet(viewsets.ModelViewSet):
     """Queue and inspect evaluations trained on one dataset and tested on another."""
 
     serializer_class = CrossDatasetEvaluationSerializer
-    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch, HasResearcherEntitlement]
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
     queryset = CrossDatasetEvaluation.objects.select_related(
         "source_dataset", "target_dataset", "created_by"
     ).all()
     http_method_names = ["get", "post", "head", "options"]
+
+    def get_permissions(self):
+        result = [permission() for permission in self.permission_classes]
+        if self.request.method == "POST":
+            result.append(HasResearcherEntitlement())
+        return result
 
     def get_queryset(self):
         user = self.request.user
@@ -992,7 +998,11 @@ class EvidenceAttachmentViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(Q(case__created_by=user) | Q(case__assigned_to=user)).distinct()
+        return self.queryset.filter(
+            Q(case__created_by=user) | Q(case__assigned_to=user) |
+            Q(case__project__owner=user) | Q(case__project__memberships__user=user) |
+            Q(case__project__workspace__memberships__user=user)
+        ).distinct()
 
     def perform_create(self, serializer):
         uploaded = self.request.FILES["file"]
