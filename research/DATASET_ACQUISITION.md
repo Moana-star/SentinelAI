@@ -1,8 +1,8 @@
 # Official benchmark dataset acquisition and evaluation plan
 
-**Status checked:** 2026-12-04  
+**Status checked:** 2026-12-10  
 **Project:** SentinelAI  
-**Research status:** official benchmark files not yet acquired; no benchmark experiments or metrics are claimed.
+**Research status:** benchmark files have been inspected and exploratory repeated-seed experiments have completed; provenance, leakage and generalisation limitations remain open.
 
 This document separates the software demonstration sample from the real benchmark datasets and records the current acquisition gates.
 
@@ -99,17 +99,30 @@ Therefore:
 - Document every keep/exclude feature decision with a research rationale.
 - Keep all benchmark source data and generated model artifacts out of Git. The repository's ignore rules are intended to prevent committing large/raw dataset files.
 
-## 5. Current status
+## 5. Current status — updated 2026-12-10
 
-| Item | Status |
+The 4 December access attempts above are historical records, not the current acquisition status.
+
+| Item | Current evidence |
 |---|---|
-| Synthetic demonstration CSV | Added; explicitly not a benchmark |
-| CICIDS2017 official files | Not acquired; publisher form returned a server error in this session |
-| UNSW-NB15 official files | Not acquired; official SharePoint redirected to sign-in |
-| File checksums / row counts | Pending actual official files |
-| Feature and label review | Pending actual official files |
-| Group/time-aware evaluation protocol | Not yet implemented by the current runner |
-| External holdout evaluation path | Not yet implemented by the current runner |
-| Benchmark metrics | None; no results claimed |
+| Synthetic demonstration CSV | Available; explicitly not a benchmark |
+| CICIDS2017 Friday-afternoon DDoS subset | 225,745 rows inspected in the production intake audit on 9 December; source file came through a third-party Hugging Face mirror, so exact byte-for-byte provenance against the UNB original remains unresolved |
+| UNSW-NB15 partitions | 175,341 training rows and 82,332 official test rows evaluated; the supplied test partition was kept separate from threshold tuning |
+| CICIDS2017 repeated-seed experiment | Seeds 42, 43 and 44 completed; mean held-out macro-F1 0.999910 on one DDoS scenario |
+| UNSW-NB15 repeated-seed experiment | Seeds 42, 43 and 44 completed; mean held-out macro-F1 0.873037; mean thresholded benign false-positive rate 4.0036% |
+| Feature and label review | Partial; duplicate features, infinite values, port/scenario association and source-level overlap still require review |
+| Capture/session/time-independent evaluation | Not established; the current general experiment runner uses row-stratified splits and does not prove capture/session/time independence |
+| Commercial reuse / redistribution terms | Not established for CICIDS2017; verify publisher terms before redistribution or commercial use |
 
-**Do not mark research validation complete until the actual official files have been acquired, checksummed, inspected, and evaluated under a documented leakage-aware protocol.**
+The recorded repeated-seed results and their limitations are documented in [the benchmark report on the main branch](https://github.com/Moana-star/SentinelAI/blob/main/research/results/REPEATED-SEED-BENCHMARKS-20261208.md). These are exploratory experiments, not independent replications or evidence of live-network detection performance.
+
+### Required remaining work
+
+1. Record and verify the exact CICIDS2017 mirror repository, revision, file name and SHA-256 against the publisher's original distribution. Do not describe the mirror file as byte-for-byte official unless the hashes match.
+2. Investigate the 2,633 duplicate rows in the CICIDS2017 subset, remove the duplicate header feature only through a documented feature decision, and handle infinite values using training-only preprocessing.
+3. Run a with/without Destination Port comparison under a defensible capture-, session- or time-aware split where source metadata permit.
+4. Preserve the UNSW-NB15 official test partition; do not use it for feature selection or threshold tuning.
+5. Report class-wise metrics and false-alert burden alongside macro-F1. The UNSW false-positive rate remains materially above the 1% validation target.
+6. Confirm dataset terms with the publishers before redistribution or commercial use.
+
+**Research status is exploratory, not fully validated.** Dataset intake and repeated-seed execution are evidence of pipeline operation; they do not establish leakage-free generalisation, commercial-use permission, or production network-detection effectiveness.
