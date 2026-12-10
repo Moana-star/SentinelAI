@@ -112,14 +112,15 @@ class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
             workspace=workspace, user=request.user, role__in=["owner", "admin"]
         ).exists():
             raise PermissionDenied("Only workspace owners or administrators can manage membership.")
-        user_id = request.data.get("user")
+        user_lookup = str(request.data.get("username") or request.data.get("user") or "").strip()
         role = request.data.get("role", WorkspaceMembership.Role.VIEWER)
         allowed_roles = {WorkspaceMembership.Role.ADMIN, WorkspaceMembership.Role.ANALYST,
                          WorkspaceMembership.Role.RESEARCHER, WorkspaceMembership.Role.VIEWER}
         if role not in allowed_roles:
             return Response({"detail": "Choose a valid non-owner workspace role."}, status=status.HTTP_400_BAD_REQUEST)
         from django.contrib.auth import get_user_model
-        member = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+        users = get_user_model().objects.filter(is_active=True)
+        member = users.filter(pk=user_lookup).first() if user_lookup.isdigit() else users.filter(username__iexact=user_lookup).first()
         if not member:
             return Response({"detail": "Active user was not found."}, status=status.HTTP_404_NOT_FOUND)
         membership, created = WorkspaceMembership.objects.update_or_create(
@@ -165,12 +166,13 @@ class ResearchProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if not _admin(request.user) and project.owner_id != request.user.pk and not ProjectMembership.objects.filter(project=project, user=request.user, role=ProjectMembership.Role.MANAGER).exists():
             raise PermissionDenied("Only project managers can manage membership.")
-        user_id = request.data.get("user")
+        user_lookup = str(request.data.get("username") or request.data.get("user") or "").strip()
         role = request.data.get("role", ProjectMembership.Role.VIEWER)
         if role not in ProjectMembership.Role.values:
             return Response({"detail": "Invalid project role."}, status=status.HTTP_400_BAD_REQUEST)
         from django.contrib.auth import get_user_model
-        member = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+        users = get_user_model().objects.filter(is_active=True)
+        member = users.filter(pk=user_lookup).first() if user_lookup.isdigit() else users.filter(username__iexact=user_lookup).first()
         if not member:
             return Response({"detail": "Active user was not found."}, status=status.HTTP_404_NOT_FOUND)
         membership, created = ProjectMembership.objects.update_or_create(project=project, user=member, defaults={"role": role})
