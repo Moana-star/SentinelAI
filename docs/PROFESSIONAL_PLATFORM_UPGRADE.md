@@ -168,3 +168,13 @@ This branch now includes a strict source/target cross-dataset evaluation workflo
 - Browser sessions now default to a 12-hour lifetime and expire on browser close; password-reset tokens default to a 30-minute lifetime. These values can be overridden by server environment settings.
 
 These additions are covered by project isolation, role, case assignment and timeline tests. Current-head GitHub Actions run #608 passed all four jobs, including 86 Django tests, React production build, ML validation, dependency audit, Bandit scan, migration-state check and migration application. The deployed two-account acceptance test remains outstanding.
+
+
+## Private evidence malware scanning and retention
+
+- Evidence attachments now persist a malware-scan state: `pending`, `clean`, `infected` or `error`. Downloads are served only after a successful ClamAV `INSTREAM` scan returns `OK`; infected, pending and failed scans are fail-closed and cannot be downloaded.
+- Configure `EVIDENCE_CLAMAV_HOST` and optionally `EVIDENCE_CLAMAV_PORT` (default `3310`) and `EVIDENCE_CLAMAV_TIMEOUT_SECONDS` (default `8`) to point to a trusted, private ClamAV daemon. Do not expose unauthenticated clamd TCP publicly. If no scanner is configured, uploaded evidence remains quarantined; it is not silently treated as safe.
+- Retry pending or failed scans using `python manage.py scan_pending_evidence --limit 100`. Run this as a scheduled/worker task after the private scanner is available.
+- Evidence records now support an explicit retention date, legal hold and purge timestamp. Administrators can manage the retention date and legal hold in Django Admin. No default expiry date is invented or applied to existing evidence.
+- `python manage.py purge_expired_evidence` is dry-run only. Review its output, then use `python manage.py purge_expired_evidence --execute` to delete expired files that are not on legal hold. File hash, filename, size, case linkage and purge timestamp remain in the database and an audit event records the purge.
+- This is a retention control, not a legal compliance certification. The organization must define and approve retention periods, legal-hold procedures, backups and deletion obligations before production use.
