@@ -38,7 +38,7 @@ The project domain was assigned to the successful deployment built from the veri
 }
 ```
 
-The separate, unique preview deployment URL is protected by Vercel SSO. Use the project domain above for the public examiner login page. The older `sentinelai-ruddy-pi.vercel.app` domain belongs to a separate Vercel project and is not the verified API deployment.
+The separate, unique preview deployment URL is protected by Vercel SSO. Use the project domain above for the public examiner login page. The older `https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app` domain belongs to a separate Vercel project and is not the verified API deployment.
 
 ## Remaining blockers — do not represent these as complete
 
