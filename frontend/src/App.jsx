@@ -838,7 +838,7 @@ function BillingPage({ billing, onStartPayment, onRefresh, busy }) {
         <div className="billing-plan-top"><small>RESEARCH ACCESS</small><span>30 DAYS</span></div>
         <h3>Researcher</h3><strong className="billing-price">KSh 500 <small>/ 30 days</small></strong>
         <p>For researchers who need extended access to SentinelAI research capabilities.</p>
-        <ul><li>Advanced dataset research audits</li><li>Model evaluation and comparison</li><li>Explainability and research reports</li><li>One-month access after verified payment</li></ul>
+        <ul><li>Advanced dataset research audits</li><li>Model evaluation and comparison</li><li>Cross-dataset evaluation</li><li>Explainability and research reports</li><li>One-month access after verified payment</li></ul>
         {paidPlan ? <span className="billing-current-label">Current paid plan</span> : <div className="billing-checkout">
           <label htmlFor="billing-phone">M-Pesa phone number</label>
           <input id="billing-phone" type="tel" autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="0712345678" />
@@ -1052,7 +1052,7 @@ function CrossDatasetEvaluationPage({ datasets, evaluations, onSubmit, busy }) {
 
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Cross-dataset evaluation</h3><p>Train using the source dataset, select the operating threshold on its validation partition, then evaluate once on the separate target dataset.</p></div></div>
-    <div className="billing-notice"><strong>Strict first-release protocol</strong><p>Both datasets must be approved and owned by this workspace. Feature names and order, target-column name and reviewed class-label set must match exactly. No feature or label mapping is performed. The target dataset is never used for fitting or threshold selection.</p></div>
+    <div className="billing-notice"><strong>Researcher plan required</strong><p>Queueing an external evaluation requires an active, unexpired Researcher subscription. Existing evaluation results remain readable. Both datasets must be approved and owned by this workspace. Feature names and order, target-column name and reviewed class-label set must match exactly. No feature or label mapping is performed. The target dataset is never used for fitting or threshold selection.</p></div>
     <form className="auth-form" onSubmit={submit}>
       <label>Source dataset (training)<select value={sourceId} onChange={(event) => setSourceId(event.target.value)} required><option value="">Select approved source dataset</option>{approved.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.source}</option>)}</select></label>
       <label>Target dataset (external test)<select value={targetId} onChange={(event) => setTargetId(event.target.value)} required><option value="">Select a different approved target dataset</option>{approved.filter((item) => String(item.id) !== String(sourceId)).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.source}</option>)}</select></label>
