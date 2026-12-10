@@ -43,7 +43,8 @@ Django REST Framework handles:
 - public registration with the least-privileged Research Evaluator role;
 - private CSV upload, checksum, validation and dataset metadata;
 - research approval/rejection gates;
-- queued detection runs, alerts, investigations and registered network sensors;\n- bounded live flow telemetry ingestion with per-sensor bearer tokens, idempotent event IDs and owner attribution;
+- queued detection runs, alerts, investigations and registered network sensors;
+- bounded live flow telemetry ingestion with per-sensor bearer tokens, idempotent event IDs and owner attribution;
 - model metadata, evaluation reports and append-only audit events.
 
 Dataset, run, alert and investigation queries are owner-scoped for ordinary research users. Administrators have separately authorised review access. Research Evaluators have read-only workspace access.
