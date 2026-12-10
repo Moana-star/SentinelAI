@@ -6,7 +6,7 @@ from .workspace_api import (
     InstitutionWorkspaceViewSet, ResearchProjectViewSet, ThreatIntelligenceViewSet,
 )
 
-from .views import (
+from .workspace_invitations import (\n    workspace_invitations, accept_workspace_invitation, revoke_workspace_invitation,\n)\n\nfrom .views import (
     AlertViewSet,
     CaseEventViewSet,
     EvidenceAttachmentViewSet,
@@ -66,6 +66,6 @@ urlpatterns = [
     path("billing/", billing_summary, name="billing-summary"),
     path("payments/mpesa/stk-push/", initiate_mpesa_payment, name="mpesa-stk-push"),
     path("payments/mpesa/callback/<str:token>/", mpesa_callback, name="mpesa-callback"),
-    path("payments/<uuid:payment_id>/", payment_status, name="payment-status"),
+    path("payments/<uuid:payment_id>/", payment_status, name="payment-status"),\n    path("workspaces/<uuid:workspace_id>/invitations/", workspace_invitations, name="workspace-invitations"),\n    path("workspace-invitations/accept/", accept_workspace_invitation, name="workspace-invitation-accept"),\n    path("workspace-invitations/<uuid:invitation_id>/revoke/", revoke_workspace_invitation, name="workspace-invitation-revoke"),
     path("", include(router.urls)),
 ]
