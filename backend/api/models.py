@@ -423,5 +423,5 @@ class UserNotification(models.Model):
 # Register the institutional and threat-intelligence models with Django.
 from .workspace_models import (  # noqa: E402,F401
     InstitutionWorkspace, WorkspaceMembership, ResearchProject,
-    ProjectMembership, ThreatIntelligenceRecord,
+    ProjectMembership, ThreatIntelligenceRecord, WorkspaceInvitation,
 )
