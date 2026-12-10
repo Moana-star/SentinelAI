@@ -631,7 +631,7 @@ function BillingPage({ billing, onStartPayment, onRefresh, busy }) {
   const [phoneNumber, setPhoneNumber] = useState("");
   const subscription = billing?.subscription || { plan: "free", status: "active" };
   const payments = billing?.payments || [];
-  const paidPlan = subscription.plan === "researcher_monthly";
+  const paidPlan = subscription.plan === "researcher_monthly" && subscription.status === "active";
   const expiresAt = subscription.expires_at ? new Date(subscription.expires_at).toLocaleString() : null;
 
   return <section className="content-panel billing-page">
@@ -998,38 +998,3 @@ function BenchmarkCard({ benchmark, compact = false }) {
     </>}
   </article>;
 }
-
-function formatMetric(value) {
-  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(4) : "—";
-}
-
-function OverviewPage({ overview, apiStatus, onNavigate }) {
-  return <>
-    <div className="welcome-panel">
-      <div className="welcome-copy"><div className="welcome-kicker">EVIDENCE-LED NETWORK SECURITY</div><h2>Clarity behind<br />every security signal.</h2><p>Register datasets, track detection runs, review alerts and document investigations with an auditable analyst workflow.</p><div className="welcome-actions"><span className="quiet-label">No live network monitoring or automated blocking enabled</span></div></div>
-      <div className="signal-visual" aria-hidden="true"><div className="signal-ring ring-one" /><div className="signal-ring ring-two" /><div className="signal-ring ring-three" /><div className="signal-core"><span>◎</span></div><span className="signal-point point-one" /><span className="signal-point point-two" /><span className="signal-point point-three" /><span className="signal-caption">MODEL INSIGHT<br /><b>AWAITING VERIFIED DATA</b></span></div>
-    </div>
-    <div className="overview-quick-actions"><button className="secondary-button" type="button" onClick={() => onNavigate("Datasets")}>Open dataset registry →</button><button className="secondary-button" type="button" onClick={() => onNavigate("Dataset Research Audit")}>Review research audit →</button><button className="secondary-button" type="button" onClick={() => onNavigate("Threat alerts")}>Review alert queue →</button></div>
-    <div className="section-title-row"><div><h3>Operational records</h3><p>Persisted workflow counts from the Django API.</p></div><span className="section-note">DATABASE SUMMARY</span></div>
-    <div className="status-grid">
-      <MetricCard label="DATASETS" value={overview?.datasets ?? "—"} detail={`${overview?.validated_datasets ?? 0} basic checks passed · ${overview?.approved_datasets ?? 0} research approved`} tone="blue" />
-      <MetricCard label="DETECTION RUNS" value={overview?.detection_runs ?? "—"} detail={`${overview?.active_runs ?? 0} queued or running`} tone="violet" />
-      <MetricCard label="OPEN ALERTS" value={overview?.open_alerts ?? "—"} detail={`${overview?.critical_alerts ?? 0} critical unresolved`} tone="amber" />
-      <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" />
-    </div>
-    <div className="section-title-row"><div><h3>Research workflow</h3><p>Move through the evidence and approval gates before running an experiment.</p></div><span className="section-note">CURRENT WORKSPACE</span></div>
-    <div className="workflow-steps">
-      <button type="button" onClick={() => onNavigate("Datasets")}><span>01</span><strong>Register dataset</strong><small>{overview?.datasets ?? 0} registered</small></button>
-      <button type="button" onClick={() => onNavigate("Dataset Research Audit")}><span>02</span><strong>Validate & inspect</strong><small>{overview?.validated_datasets ?? 0} basic checks passed</small></button>
-      <button type="button" onClick={() => onNavigate("Datasets")}><span>03</span><strong>Human approval</strong><small>{overview?.approved_datasets ?? 0} approved</small></button>
-      <button type="button" onClick={() => onNavigate("Detection runs")}><span>04</span><strong>Run experiment</strong><small>{overview?.detection_runs ?? 0} recorded runs</small></button>
-      <button type="button" onClick={() => onNavigate("Threat alerts")}><span>05</span><strong>Review findings</strong><small>{overview?.open_alerts ?? 0} open alerts</small></button>
-    </div>
-    <div className="lower-grid">
-      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>ML worker availability</span><b>Heartbeat not configured</b></div><div><span>SHAP explanations</span><b>Worker-integrated</b></div><div><span>CSV file storage</span><b>Private storage configured</b></div></div></section>
-      <section className="principle-panel"><div className="principle-top"><span className="principle-icon">✳</span><span>OUR PRINCIPLE</span></div><h3>Evidence first.<br />Explanations always.</h3><p>Model predictions are signals for investigation, not proof of malicious activity. Human review remains central to every decision.</p><div className="principle-rule" /><div className="principle-foot"><span>01</span> HUMAN-IN-THE-LOOP BY DESIGN</div></section>
-    </div>
-  </>;
-}
-
-export default App;
