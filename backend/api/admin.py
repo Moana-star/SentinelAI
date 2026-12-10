@@ -97,3 +97,31 @@ class AuditEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from .models import NetworkSensor, LiveTelemetryEvent
+
+
+@admin.register(NetworkSensor)
+class NetworkSensorAdmin(admin.ModelAdmin):
+    list_display = ("name", "owner", "active", "last_seen_at", "created_at")
+    list_filter = ("active",)
+    search_fields = ("name", "owner__username")
+    readonly_fields = ("token_sha256", "created_at", "updated_at", "last_seen_at")
+
+
+@admin.register(LiveTelemetryEvent)
+class LiveTelemetryEventAdmin(admin.ModelAdmin):
+    list_display = ("event_type", "sensor", "source_ip", "destination_ip", "protocol", "observed_at")
+    list_filter = ("event_type", "protocol")
+    search_fields = ("event_id", "source_ip", "destination_ip", "sensor__name")
+    readonly_fields = ("id", "sensor", "event_id", "observed_at", "event_type", "source_ip", "destination_ip", "source_port", "destination_port", "protocol", "payload", "received_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
