@@ -2,6 +2,10 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .mpesa import billing_summary, initiate_mpesa_payment, mpesa_callback, payment_status
+from .workspace_api import (
+    InstitutionWorkspaceViewSet, ResearchProjectViewSet, ThreatIntelligenceViewSet,
+)
+
 from .views import (
     AlertViewSet,
     CaseEventViewSet,
@@ -28,6 +32,9 @@ from .views import (
 )
 
 router = DefaultRouter()
+router.register("workspaces", InstitutionWorkspaceViewSet, basename="institution-workspace")
+router.register("projects", ResearchProjectViewSet, basename="research-project")
+router.register("threat-intelligence", ThreatIntelligenceViewSet, basename="threat-intelligence")
 router.register("datasets", DatasetRecordViewSet, basename="dataset")
 router.register("runs", DetectionRunViewSet, basename="detection-run")
 router.register("cross-dataset-evaluations", CrossDatasetEvaluationViewSet, basename="cross-dataset-evaluation")
