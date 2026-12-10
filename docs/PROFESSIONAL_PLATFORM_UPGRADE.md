@@ -167,4 +167,4 @@ This branch now includes a strict source/target cross-dataset evaluation workflo
 - Workspace/project and threat-intelligence reads are separated from paid mutations. Researcher entitlement is checked server-side for creation and modification actions; cross-dataset evaluation creation remains entitlement-gated.
 - Browser sessions now default to a 12-hour lifetime and expire on browser close; password-reset tokens default to a 30-minute lifetime. These values can be overridden by server environment settings.
 
-These additions are covered by new project isolation, role, case assignment and timeline tests. They remain subject to the latest CI run and a deployed two-account acceptance test.
+These additions are covered by project isolation, role, case assignment and timeline tests. Current-head GitHub Actions run #608 passed all four jobs, including 86 Django tests, React production build, ML validation, dependency audit, Bandit scan, migration-state check and migration application. The deployed two-account acceptance test remains outstanding.
