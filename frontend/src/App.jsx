@@ -131,10 +131,17 @@ function LoginScreen({ onLogin }) {
         });
         const invitationToken = resetParams.get("token") || "";
         if (resetParams.get("workspace-invite") === "1" && invitationToken) {
-          const invitation = await apiRequest("/workspace-invitations/accept/", {
-            method: "POST",
-            body: JSON.stringify({ token: invitationToken }),
-          });
+          let invitation;
+          try {
+            invitation = await apiRequest("/workspace-invitations/accept/", {
+              method: "POST",
+              body: JSON.stringify({ token: invitationToken }),
+            });
+          } catch (inviteError) {
+            await apiRequest("/auth/logout/", { method: "POST", body: "{}" });
+            throw inviteError;
+          }
+          window.history.replaceState({}, "", window.location.pathname);
           onLogin({ ...user, workspaceInvitation: invitation });
         } else {
           onLogin(user);
@@ -147,7 +154,7 @@ function LoginScreen({ onLogin }) {
         setNotice(result.detail || "Your account has been created. Sign in to continue.");
         setPassword("");
         setConfirmPassword("");
-        if (result.verification_required) setMode("login");
+        setMode("login");
       } else if (mode === "forgot") {
         const result = await apiRequest("/auth/password-reset/request/", {
           method: "POST",
@@ -425,6 +432,16 @@ function App() {
     })();
     return () => { mounted = false; };
   }, []);
+
+  useEffect(() => {
+    if (!user?.workspaceInvitation) return;
+    setNotice(`Joined ${user.workspaceInvitation.workspace} as ${user.workspaceInvitation.role}.`);
+    setUser((current) => {
+      if (!current) return current;
+      const { workspaceInvitation, ...account } = current;
+      return account;
+    });
+  }, [user]);
 
   useEffect(() => {
     loadWorkspace();
