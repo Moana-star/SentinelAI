@@ -56,7 +56,6 @@ class ResearchProject(models.Model):
     slug = models.SlugField(max_length=200)
     description = models.TextField(blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
-    members = models.ManyToManyField(settings.AUTH_USER_MODEL, through="ProjectMembership", related_name="sentinel_project_memberships")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
