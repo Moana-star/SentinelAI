@@ -447,6 +447,34 @@ def run_baseline_experiment(
     test_results["binary_alert_metrics"] = _binary_alert_metrics(
         y_test, test_attack_scores, validation_threshold, benign_label
     )
+    test_fpr = test_results["binary_alert_metrics"]["benign_false_positive_rate"]
+    validation_fpr = validation_alert_metrics["benign_false_positive_rate"]
+    fpr_delta = (
+        float(test_fpr - validation_fpr)
+        if test_fpr is not None and validation_fpr is not None else None
+    )
+    test_results["threshold_transfer_assessment"] = {
+        "validation_fpr_cap": float(max_benign_fpr),
+        "validation_fpr": float(validation_fpr) if validation_fpr is not None else None,
+        "external_test_fpr": float(test_fpr) if test_fpr is not None else None,
+        "external_test_fpr_delta": fpr_delta,
+        "external_test_fpr_cap_met": (
+            bool(test_fpr <= max_benign_fpr) if test_fpr is not None else None
+        ),
+        "status": (
+            "external_test_unavailable" if test_fpr is None
+            else "target_met" if test_fpr <= max_benign_fpr
+            else "target_not_met"
+        ),
+        "interpretation": (
+            "The validation-selected threshold exceeded the requested benign false-positive-rate cap on the untouched test set. "
+            "Do not retune against this test set; investigate dataset shift, calibration and threshold stability using a new validation set."
+            if test_fpr is not None and test_fpr > max_benign_fpr
+            else "The untouched test set met the requested benign false-positive-rate cap; this single benchmark does not establish production performance."
+            if test_fpr is not None
+            else "The external test set contains no benign examples, so false-positive transfer could not be assessed."
+        ),
+    }
     test_results["prediction_seconds"] = float(test_prediction_seconds)
     test_results["prediction_seconds_per_row"] = float(
         test_prediction_seconds / len(X_test)
