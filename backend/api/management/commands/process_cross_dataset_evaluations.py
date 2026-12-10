@@ -56,6 +56,8 @@ def _claim_evaluation():
 def _process(evaluation: CrossDatasetEvaluation) -> None:
     source = evaluation.source_dataset
     target = evaluation.target_dataset
+    if evaluation.model_version != "sentinelai-baseline-v1":
+        raise ValueError("Unsupported cross-dataset model version.")
     if source.status != DatasetRecord.Status.APPROVED or target.status != DatasetRecord.Status.APPROVED:
         raise ValueError("Both datasets must remain research-approved until evaluation completes.")
     if source.target_column != target.target_column:
@@ -144,6 +146,7 @@ def _process(evaluation: CrossDatasetEvaluation) -> None:
             "target_dataset_sha256": target_checksum,
             "feature_alignment": "exact column names and order required; no automatic mapping",
             "target_semantics": "exact target-column name and reviewed class-label set required; no automatic mapping",
+            "target_dataset_provenance": configuration["target_provenance"],
             "training_scope": "source dataset training partition only",
             "threshold_selection_scope": "source dataset validation partition only",
             "external_test_scope": "target dataset held out from model fitting and threshold selection",
