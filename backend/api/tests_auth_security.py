@@ -80,3 +80,69 @@ class SuspiciousLoginMonitoringTests(APITestCase):
             user=self.user, category=UserNotification.Category.SECURITY,
             title="New sign-in location detected",
         ).exists())
+
+
+
+class PasswordResetTests(APITestCase):
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="SentinelAI <test@example.invalid>",
+        FRONTEND_BASE_URL="https://sentinelai-preview.example.invalid",
+    )
+    def test_password_reset_is_generic_and_token_is_single_use(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_str
+        from django.utils.http import urlsafe_base64_decode
+
+        user = get_user_model().objects.create_user(
+            username="reset-user", email="reset-user@example.invalid",
+            password="Old-Strong-Password-2026!",
+        )
+        cache.cache.clear()
+        response = self.client.post(
+            "/api/auth/password-reset/request/",
+            {"email": "reset-user@example.invalid"}, format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("If an active account", response.data["detail"])
+        self.assertEqual(len(mail.outbox), 1)
+
+        reset_url = next(
+            line for line in mail.outbox[0].body.splitlines()
+            if "password-reset=1" in line
+        )
+        query = parse_qs(urlparse(reset_url).query)
+        uid, token = query["uid"][0], query["token"][0]
+        self.assertEqual(force_str(urlsafe_base64_decode(uid)), str(user.pk))
+        self.assertTrue(default_token_generator.check_token(user, token))
+
+        confirmed = self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {
+                "uid": uid, "token": token,
+                "password": "New-Strong-Password-2026!",
+            },
+            format="json",
+        )
+        self.assertEqual(confirmed.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("New-Strong-Password-2026!"))
+        replay = self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {
+                "uid": uid, "token": token,
+                "password": "Another-Strong-Password-2026!",
+            },
+            format="json",
+        )
+        self.assertEqual(replay.status_code, 400)
+
+    def test_unknown_email_gets_same_password_reset_response(self):
+        cache.cache.clear()
+        response = self.client.post(
+            "/api/auth/password-reset/request/",
+            {"email": "nobody@example.invalid"}, format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("If an active account", response.data["detail"])
+        self.assertEqual(len(mail.outbox), 0)
