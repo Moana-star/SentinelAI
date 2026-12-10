@@ -484,7 +484,7 @@ class DetectionRunViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(created_by=user)
+        return self.queryset.filter(Q(created_by=user) | Q(assigned_to=user)).distinct()
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
@@ -870,6 +870,8 @@ class SecurityCaseViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         previous = self.get_object()
         previous_status = previous.status
+        previous_outcome = previous.outcome
+        previous_resolution = previous.resolution_notes
         previous_assignee_id = previous.assigned_to_id
         instance = serializer.save()
         if previous_status != instance.status:
@@ -886,6 +888,20 @@ class SecurityCaseViewSet(viewsets.ModelViewSet):
                 message=f"Case {instance.case_reference} is now {instance.status}.",
                 action_url="/cases",
             )
+        if previous_outcome != instance.outcome:
+            CaseEvent.objects.create(
+                case=instance, actor=self.request.user,
+                event_type=CaseEvent.EventType.OUTCOME_CHANGED,
+                message=f"Outcome changed from {previous_outcome} to {instance.outcome}.",
+                metadata={"previous_outcome": previous_outcome, "outcome": instance.outcome},
+            )
+        if previous_resolution != instance.resolution_notes:
+            CaseEvent.objects.create(
+                case=instance, actor=self.request.user,
+                event_type=CaseEvent.EventType.RESOLUTION_UPDATED,
+                message="Case resolution notes were updated.",
+                metadata={"resolution_notes_changed": True},
+            )
         if previous_assignee_id != instance.assigned_to_id:
             CaseEvent.objects.create(
                 case=instance, actor=self.request.user,
@@ -893,6 +909,14 @@ class SecurityCaseViewSet(viewsets.ModelViewSet):
                 message="Case assignment changed.",
                 metadata={"previous_assignee_id": previous_assignee_id, "assignee_id": instance.assigned_to_id},
             )
+            if instance.assigned_to_id and instance.assigned_to_id != self.request.user.pk:
+                notify_user(
+                    instance.assigned_to,
+                    category=UserNotification.Category.CASE,
+                    title="Case assigned to you",
+                    message=f"Case {instance.case_reference} has been assigned to you.",
+                    action_url="/cases",
+                )
         record_audit(
             self.request, action=(
                 AuditEvent.Action.STATUS_CHANGE if previous_status != instance.status
@@ -913,7 +937,7 @@ class CaseEventViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(case__created_by=user)
+        return self.queryset.filter(Q(case__created_by=user) | Q(case__assigned_to=user)).distinct()
 
     def perform_create(self, serializer):
         instance = serializer.save(
