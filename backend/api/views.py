@@ -553,13 +553,6 @@ class InvestigationViewSet(viewsets.ModelViewSet):
                 message=f"Status changed from {previous_status} to {instance.status}.",
                 metadata={"previous_status": previous_status, "status": instance.status},
             )
-            notify_user(
-                instance.created_by,
-                category=UserNotification.Category.CASE,
-                title="Case status changed",
-                message=f"Case {instance.case_reference} is now {instance.status}.",
-                action_url="/cases",
-            )
         if previous_assignee_id != instance.assigned_to_id:
             InvestigationEvent.objects.create(
                 investigation=instance, actor=self.request.user,
@@ -857,6 +850,13 @@ class SecurityCaseViewSet(viewsets.ModelViewSet):
                 event_type=CaseEvent.EventType.STATUS_CHANGED,
                 message=f"Status changed from {previous_status} to {instance.status}.",
                 metadata={"previous_status": previous_status, "status": instance.status},
+            )
+            notify_user(
+                instance.created_by,
+                category=UserNotification.Category.CASE,
+                title="Case status changed",
+                message=f"Case {instance.case_reference} is now {instance.status}.",
+                action_url="/cases",
             )
         if previous_assignee_id != instance.assigned_to_id:
             CaseEvent.objects.create(
