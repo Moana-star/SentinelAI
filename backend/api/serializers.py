@@ -1,7 +1,9 @@
 from datetime import date
+from pathlib import Path
+from django.conf import settings
 from rest_framework import serializers
 
-from .models import Alert, AuditEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
+from .models import Alert, AuditEvent, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase
 
 
 class DatasetRecordSerializer(serializers.ModelSerializer):
@@ -262,4 +264,144 @@ class CrossDatasetEvaluationSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id", "summary", "artifact_file", "status", "created_by",
             "started_at", "completed_at", "created_at", "updated_at",
+        )
+
+
+class SecurityCaseSerializer(serializers.ModelSerializer):
+    alerts = serializers.PrimaryKeyRelatedField(queryset=Alert.objects.all(), many=True, required=False)
+    alert_count = serializers.SerializerMethodField()
+    created_by_username = serializers.ReadOnlyField(source="created_by.username")
+    assigned_to_username = serializers.ReadOnlyField(source="assigned_to.username")
+
+    def get_alert_count(self, instance):
+        return instance.alerts.count()
+
+    def validate_title(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("A case title is required.")
+        return value
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        is_admin = bool(user and user.is_authenticated and (
+            user.is_staff or user.is_superuser
+            or user.groups.filter(name="Administrator").exists()
+        ))
+        alerts = attrs.get("alerts")
+        if alerts is None and self.instance is not None:
+            alerts = list(self.instance.alerts.all())
+        if user and user.is_authenticated and not is_admin:
+            if alerts and any(alert.detection_run.created_by_id != user.pk for alert in alerts):
+                raise serializers.ValidationError("A case can include only alerts from your own workspace.")
+            assignee = attrs.get("assigned_to", self.instance.assigned_to if self.instance else None)
+            if assignee and assignee.pk != user.pk:
+                raise serializers.ValidationError("You can assign a case only to yourself; administrators manage other assignments.")
+        return attrs
+
+    class Meta:
+        model = SecurityCase
+        fields = (
+            "id", "case_reference", "title", "description", "priority", "status",
+            "outcome", "resolution_notes", "alerts", "alert_count",
+            "assigned_to", "assigned_to_username", "created_by",
+            "created_by_username", "created_at", "updated_at",
+        )
+        read_only_fields = (
+            "id", "case_reference", "alert_count", "created_by",
+            "created_by_username", "assigned_to_username", "created_at", "updated_at",
+        )
+
+
+class CaseEventSerializer(serializers.ModelSerializer):
+    actor_username = serializers.ReadOnlyField(source="actor.username")
+
+    def validate_case(self, case):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user and user.is_authenticated and not (
+            user.is_staff or user.is_superuser
+            or user.groups.filter(name="Administrator").exists()
+        ) and case.created_by_id != user.pk:
+            raise serializers.ValidationError("You cannot access another user's case timeline.")
+        return case
+
+    def validate_message(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("A case timeline note cannot be empty.")
+        if len(value) > 5000:
+            raise serializers.ValidationError("Case timeline notes must be 5,000 characters or fewer.")
+        return value
+
+    class Meta:
+        model = CaseEvent
+        fields = ("id", "case", "actor", "actor_username", "event_type", "message", "metadata", "created_at")
+        read_only_fields = ("id", "actor", "actor_username", "event_type", "metadata", "created_at")
+
+
+class EvidenceAttachmentSerializer(serializers.ModelSerializer):
+    file = serializers.FileField(write_only=True)
+    download_url = serializers.SerializerMethodField()
+
+    def get_download_url(self, instance):
+        return f"/api/case-evidence/{instance.pk}/download/"
+
+    def validate_case(self, case):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user and user.is_authenticated and not (
+            user.is_staff or user.is_superuser
+            or user.groups.filter(name="Administrator").exists()
+        ) and case.created_by_id != user.pk:
+            raise serializers.ValidationError("You cannot attach evidence to another user's case.")
+        return case
+
+    def validate_file(self, uploaded):
+        if uploaded.size <= 0 or uploaded.size > settings.MAX_EVIDENCE_ATTACHMENT_BYTES:
+            raise serializers.ValidationError(
+                f"Evidence files must be between 1 byte and {settings.MAX_EVIDENCE_ATTACHMENT_BYTES} bytes."
+            )
+        suffix = Path(uploaded.name).suffix.lower()
+        content_type = (uploaded.content_type or "").lower()
+        allowed = {
+            ".pdf": {"application/pdf"},
+            ".png": {"image/png"},
+            ".jpg": {"image/jpeg"},
+            ".jpeg": {"image/jpeg"},
+            ".csv": {"text/csv", "text/plain", "application/vnd.ms-excel"},
+            ".txt": {"text/plain"},
+            ".json": {"application/json", "text/plain"},
+        }
+        if suffix not in allowed or content_type not in allowed[suffix]:
+            raise serializers.ValidationError("Supported evidence formats are PDF, PNG, JPEG, CSV, TXT and JSON.")
+        header = uploaded.read(16)
+        uploaded.seek(0)
+        if suffix == ".pdf" and not header.startswith(b"%PDF-"):
+            raise serializers.ValidationError("The uploaded file does not have a valid PDF signature.")
+        if suffix == ".png" and not header.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+            raise serializers.ValidationError("The uploaded file does not have a valid PNG signature.")
+        if suffix in {".jpg", ".jpeg"} and not header.startswith(b"\\xff\\xd8\\xff"):
+            raise serializers.ValidationError("The uploaded file does not have a valid JPEG signature.")
+        if suffix in {".csv", ".txt", ".json"}:
+            sample = uploaded.read(4096)
+            uploaded.seek(0)
+            if b"\\x00" in sample:
+                raise serializers.ValidationError("Text evidence must not contain binary null bytes.")
+            try:
+                sample.decode("utf-8-sig")
+            except UnicodeDecodeError as exc:
+                raise serializers.ValidationError("Text evidence must use UTF-8 encoding.") from exc
+        return uploaded
+
+    class Meta:
+        model = EvidenceAttachment
+        fields = (
+            "id", "case", "file", "file_name", "content_type", "file_size",
+            "sha256", "description", "uploaded_by", "download_url", "created_at",
+        )
+        read_only_fields = (
+            "id", "file_name", "content_type", "file_size", "sha256",
+            "uploaded_by", "download_url", "created_at",
         )
