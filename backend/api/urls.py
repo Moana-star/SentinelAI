@@ -7,6 +7,7 @@ from .views import (
     CaseEventViewSet,
     EvidenceAttachmentViewSet,
     SecurityCaseViewSet,
+    UserNotificationViewSet,
     CrossDatasetEvaluationViewSet,
     AuditEventViewSet,
     DatasetRecordViewSet,
@@ -36,6 +37,7 @@ router.register("investigation-events", InvestigationEventViewSet, basename="inv
 router.register("cases", SecurityCaseViewSet, basename="security-case")
 router.register("case-events", CaseEventViewSet, basename="case-event")
 router.register("case-evidence", EvidenceAttachmentViewSet, basename="case-evidence")
+router.register("notifications", UserNotificationViewSet, basename="notification")
 router.register("audit-events", AuditEventViewSet, basename="audit-event")
 
 urlpatterns = [
