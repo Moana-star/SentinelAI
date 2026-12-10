@@ -262,7 +262,10 @@ class DatasetRecordViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(created_by=user)
+        return self.queryset.filter(
+            Q(created_by=user) | Q(project__owner=user) |
+            Q(project__memberships__user=user) | Q(project__workspace__memberships__user=user)
+        ).distinct()
 
     @action(detail=True, methods=["post"], permission_classes=[IsAdministrator], url_path="approve")
     def approve(self, request, pk=None):
@@ -485,7 +488,11 @@ class DetectionRunViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(created_by=user)
+        return self.queryset.filter(
+            Q(created_by=user) | Q(dataset__project__owner=user) |
+            Q(dataset__project__memberships__user=user) |
+            Q(dataset__project__workspace__memberships__user=user)
+        ).distinct()
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
@@ -505,7 +512,12 @@ class AlertViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(detection_run__created_by=user)
+        return self.queryset.filter(
+            Q(detection_run__created_by=user) |
+            Q(detection_run__dataset__project__owner=user) |
+            Q(detection_run__dataset__project__memberships__user=user) |
+            Q(detection_run__dataset__project__workspace__memberships__user=user)
+        ).distinct()
 
     def perform_update(self, serializer):
         previous_status = self.get_object().status
@@ -531,7 +543,12 @@ class InvestigationViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(alert__detection_run__created_by=user)
+        return self.queryset.filter(
+            Q(alert__detection_run__created_by=user) | Q(assigned_to=user) |
+            Q(alert__detection_run__dataset__project__owner=user) |
+            Q(alert__detection_run__dataset__project__memberships__user=user) |
+            Q(alert__detection_run__dataset__project__workspace__memberships__user=user)
+        ).distinct()
 
     def perform_create(self, serializer):
         instance = serializer.save()
@@ -805,7 +822,13 @@ class CrossDatasetEvaluationViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(created_by=user)
+        return self.queryset.filter(
+            Q(created_by=user) |
+            Q(source_dataset__project__owner=user) | Q(source_dataset__project__memberships__user=user) |
+            Q(source_dataset__project__workspace__memberships__user=user) |
+            Q(target_dataset__project__owner=user) | Q(target_dataset__project__memberships__user=user) |
+            Q(target_dataset__project__workspace__memberships__user=user)
+        ).distinct()
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
@@ -845,7 +868,10 @@ class SecurityCaseViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(Q(created_by=user) | Q(assigned_to=user)).distinct()
+        return self.queryset.filter(
+            Q(created_by=user) | Q(assigned_to=user) | Q(project__owner=user) |
+            Q(project__memberships__user=user) | Q(project__workspace__memberships__user=user)
+        ).distinct()
 
     def perform_create(self, serializer):
         instance = serializer.save(created_by=self.request.user)
@@ -938,7 +964,11 @@ class CaseEventViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists():
             return self.queryset
-        return self.queryset.filter(Q(case__created_by=user) | Q(case__assigned_to=user)).distinct()
+        return self.queryset.filter(
+            Q(case__created_by=user) | Q(case__assigned_to=user) |
+            Q(case__project__owner=user) | Q(case__project__memberships__user=user) |
+            Q(case__project__workspace__memberships__user=user)
+        ).distinct()
 
     def perform_create(self, serializer):
         instance = serializer.save(
