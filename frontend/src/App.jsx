@@ -91,7 +91,8 @@ function LoginScreen({ onLogin }) {
   const resetParams = new URLSearchParams(window.location.search);
   const resetUid = resetParams.get("uid") || "";
   const resetToken = resetParams.get("token") || "";
-  const [mode, setMode] = useState(resetUid && resetToken ? "reset" : "login");
+  const verificationRequested = resetParams.get("email-verification") === "1";
+  const [mode, setMode] = useState(verificationRequested ? "verify" : (resetUid && resetToken ? "reset" : "login"));
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -115,12 +116,29 @@ function LoginScreen({ onLogin }) {
     setNotice("");
     try {
       await ensureCsrf();
-      if (mode === "login") {
+      if (mode === "verify") {
+        const result = await apiRequest("/auth/email/verify/", {
+          method: "POST",
+          body: JSON.stringify({ uid: resetUid, token: resetToken }),
+        });
+        setNotice(result.detail || "Email verified. You can now sign in.");
+        window.history.replaceState({}, "", window.location.pathname);
+        setMode("login");
+      } else if (mode === "login") {
         const user = await apiRequest("/auth/login/", {
           method: "POST",
           body: JSON.stringify({ username, password }),
         });
-        onLogin(user);
+        const invitationToken = resetParams.get("token") || "";
+        if (resetParams.get("workspace-invite") === "1" && invitationToken) {
+          const invitation = await apiRequest("/workspace-invitations/accept/", {
+            method: "POST",
+            body: JSON.stringify({ token: invitationToken }),
+          });
+          onLogin({ ...user, workspaceInvitation: invitation });
+        } else {
+          onLogin(user);
+        }
       } else if (mode === "register") {
         const result = await apiRequest("/auth/register/", {
           method: "POST",
@@ -129,7 +147,7 @@ function LoginScreen({ onLogin }) {
         setNotice(result.detail || "Your account has been created. Sign in to continue.");
         setPassword("");
         setConfirmPassword("");
-        setMode("login");
+        if (result.verification_required) setMode("login");
       } else if (mode === "forgot") {
         const result = await apiRequest("/auth/password-reset/request/", {
           method: "POST",
@@ -160,6 +178,7 @@ function LoginScreen({ onLogin }) {
     register: ["Create your account.", "Register for controlled access to SentinelAI research tools."],
     forgot: ["Reset your password.", "Enter the email address associated with your SentinelAI account."],
     reset: ["Choose a new password.", "Create a strong password to secure your account."],
+    verify: ["Verify your email.", "Confirm that you own the email address used to register your SentinelAI account."],
   };
 
   return (
@@ -175,10 +194,26 @@ function LoginScreen({ onLogin }) {
         {error && <div className="notice error-notice" role="alert">{error}</div>}
         {notice && <div className="notice success-notice" role="status">{notice}</div>}
 
+        {mode === "verify" && <>
+          <button className="primary-button full-button" disabled={busy} type="submit">{busy ? "Verifying…" : "Verify email address"} <span>→</span></button>
+        </>}
+
         {mode === "login" && <>
           <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
           <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
           <div className="auth-link-row"><button type="button" className="text-link" onClick={() => changeMode("forgot")}>Forgot password?</button></div>
+          {email && <button type="button" className="text-link" disabled={busy} onClick={async () => {
+            setBusy(true); setError(""); setNotice("");
+            try {
+              await ensureCsrf();
+              const result = await apiRequest("/auth/email/resend-verification/", {
+                method: "POST", body: JSON.stringify({ email }),
+              });
+              setNotice(result.detail || "If verification is pending, a new link will be sent.");
+            } catch (err) {
+              setError(err.message || "Could not resend the verification email.");
+            } finally { setBusy(false); }
+          }}>Resend verification email to {email}</button>}
           <button className="primary-button full-button" disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in securely"} <span>→</span></button>
           <div className="auth-switch">New to SentinelAI? <button type="button" className="text-link" onClick={() => changeMode("register")}>Create an account</button></div>
         </>}
