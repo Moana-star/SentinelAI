@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Forward Suricata EVE flow events to SentinelAI over HTTPS.
+
+Environment:
+  SENTINELAI_API_URL=https://your-domain.example
+  SENTINELAI_SENSOR_TOKEN=<one-time token from register_network_sensor>
+
+Usage:
+  python tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+
+API = os.environ.get("SENTINELAI_API_URL", "").rstrip("/") + "/api/sensors/ingest/"
+TOKEN = os.environ.get("SENTINELAI_SENSOR_TOKEN", "")
+BATCH_SIZE = 100
+
+
+def send(events):
+    body = json.dumps({"events": events}, separators=(",", ":")).encode("utf-8")
+    request = urllib.request.Request(
+        API,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "X-Sentinel-Sensor-Token": TOKEN,
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        result = json.loads(response.read().decode("utf-8"))
+        print(json.dumps(result), flush=True)
+
+
+def convert(record):
+    if record.get("event_type") != "flow":
+        return None
+    flow_id = record.get("flow_id")
+    timestamp = record.get("timestamp")
+    if not flow_id or not timestamp:
+        return None
+    flow = record.get("flow") or {}
+    return {
+        "event_id": f"{flow_id}:{timestamp}",
+        "observed_at": timestamp,
+        "event_type": "network_flow",
+        "source_ip": record.get("src_ip"),
+        "destination_ip": record.get("dest_ip"),
+        "source_port": record.get("src_port"),
+        "destination_port": record.get("dest_port"),
+        "protocol": record.get("proto", ""),
+        "payload": {
+            "app_proto": record.get("app_proto"),
+            "flow": flow,
+            "sensor_type": "suricata_eve",
+        },
+    }
+
+
+def main(path):
+    if not API.startswith("https://") or not TOKEN:
+        raise SystemExit("Set HTTPS SENTINELAI_API_URL and SENTINELAI_SENSOR_TOKEN.")
+    batch = []
+    with open(path, "r", encoding="utf-8") as source:
+        for line in source:
+            try:
+                event = convert(json.loads(line))
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if event is None:
+                continue
+            batch.append(event)
+            if len(batch) >= BATCH_SIZE:
+                send(batch)
+                batch = []
+    if batch:
+        send(batch)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python tools/sentinelai_suricata_forwarder.py /path/to/eve.json")
+    main(sys.argv[1])
