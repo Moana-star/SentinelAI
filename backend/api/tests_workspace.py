@@ -73,6 +73,34 @@ class WorkspaceAndProjectTests(APITestCase):
         create = self.client.post("/api/workspaces/", {"name": "Blocked Lab", "slug": "blocked-lab"}, format="json")
         self.assertEqual(create.status_code, 403)
 
+    def test_future_dated_research_subscription_does_not_grant_entitlement_early(self):
+        user = get_user_model().objects.create_user(
+            username="future-entitlement-user", password="test-password-123"
+        )
+        role, _ = Group.objects.get_or_create(name="Security Analyst")
+        user.groups.add(role)
+        subscription = Subscription.objects.create(
+            user=user, plan_code="researcher_monthly",
+            status=Subscription.Status.ACTIVE,
+            starts_at=timezone.now() + timedelta(days=1),
+            expires_at=timezone.now() + timedelta(days=31),
+        )
+        self.client.force_authenticate(user)
+        denied = self.client.post(
+            "/api/workspaces/",
+            {"name": "Early access", "slug": "early-access"},
+            format="json",
+        )
+        self.assertEqual(denied.status_code, 403)
+        subscription.starts_at = timezone.now() - timedelta(seconds=1)
+        subscription.save(update_fields=["starts_at"])
+        allowed = self.client.post(
+            "/api/workspaces/",
+            {"name": "Entitled access", "slug": "entitled-access"},
+            format="json",
+        )
+        self.assertEqual(allowed.status_code, 201, allowed.data)
+
     def test_project_membership_change_is_audited(self):
         from .models import AuditEvent
         project = ResearchProject.objects.create(owner=self.owner, title="Audited project", slug="audited-project")
