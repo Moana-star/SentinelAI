@@ -52,6 +52,5 @@ class Migration(migrations.Migration):
                 ("last_payment", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="subscriptions", to="api.mpesapayment")),
                 ("user", models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name="sentinel_subscription", to=settings.AUTH_USER_MODEL)),
             ],
-            options={"abstract": False},
         ),
     ]
