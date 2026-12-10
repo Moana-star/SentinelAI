@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
@@ -383,6 +383,49 @@ class CaseManagementTests(APITestCase):
         evidence = EvidenceAttachment.objects.get(pk=response.data["id"])
         self.assertEqual(evidence.scan_status, EvidenceAttachment.ScanStatus.INFECTED)
         self.assertEqual(self.client.get(response.data["download_url"]).status_code, 423)
+
+    def test_evidence_retention_is_dry_run_first_and_respects_legal_hold(self):
+        from io import StringIO
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import AuditEvent
+
+        case = SecurityCase.objects.create(title="Retention case", created_by=self.owner)
+        expired = timezone.localdate() - timedelta(days=1)
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            evidence = EvidenceAttachment.objects.create(
+                case=case, uploaded_by=self.owner,
+                file=SimpleUploadedFile("expired.pdf", b"%PDF-1.4 expired fixture"),
+                file_name="expired.pdf", content_type="application/pdf", file_size=25,
+                sha256="a" * 64, scan_status=EvidenceAttachment.ScanStatus.CLEAN,
+                retention_until=expired,
+            )
+            held = EvidenceAttachment.objects.create(
+                case=case, uploaded_by=self.owner,
+                file=SimpleUploadedFile("held.pdf", b"%PDF-1.4 legal hold fixture"),
+                file_name="held.pdf", content_type="application/pdf", file_size=27,
+                sha256="b" * 64, scan_status=EvidenceAttachment.ScanStatus.CLEAN,
+                retention_until=expired, legal_hold=True,
+            )
+            original_path = evidence.file.name
+            dry_run = StringIO()
+            call_command("purge_expired_evidence", stdout=dry_run)
+            evidence.refresh_from_db()
+            self.assertIn("DRY RUN", dry_run.getvalue())
+            self.assertTrue(evidence.file.storage.exists(original_path))
+            self.assertIsNone(evidence.purged_at)
+
+            call_command("purge_expired_evidence", execute=True, stdout=StringIO())
+            evidence.refresh_from_db()
+            held.refresh_from_db()
+            self.assertIsNotNone(evidence.purged_at)
+            self.assertFalse(evidence.file)
+            self.assertFalse(evidence.file.storage.exists(original_path))
+            self.assertTrue(held.file)
+            self.assertIsNone(held.purged_at)
+            self.assertTrue(AuditEvent.objects.filter(
+                entity_type="EvidenceAttachment", entity_id=str(evidence.pk)
+            ).exists())
 
     def test_evidence_is_private_downloaded_through_authorised_endpoint(self):
         case = SecurityCase.objects.create(title="Evidence case", created_by=self.owner)
