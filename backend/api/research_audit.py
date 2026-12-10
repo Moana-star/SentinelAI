@@ -5,6 +5,9 @@ import csv
 import hashlib
 import json
 import math
+import random
+
+import numpy as np
 import sqlite3
 import tempfile
 from collections import Counter
@@ -51,6 +54,11 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
         port_labels: dict[str, Counter[str]] = {}
         port_values: set[str] = set()
         rows = 0
+        sample_limit = 5000
+        sample_indices = [index for index in range(len(headers)) if index != target_index][:150]
+        sample_positions = {column_index: position for position, column_index in enumerate(sample_indices)}
+        sampled_numeric_rows: list[list[float]] = []
+        sample_rng = random.Random(42)
         duplicate_rows = 0
         duplicate_feature_rows = 0
         conflicting_label_duplicate_rows = 0
@@ -99,6 +107,7 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
                                 (feature_digest,),
                             )
 
+                sampled_row = [math.nan] * len(sample_indices)
                 for index, value in enumerate(row):
                     value = value.strip()
                     if not value:
@@ -112,12 +121,21 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
                     numeric_seen[index] += 1
                     if not math.isfinite(number):
                         infinite[index] += 1
+                    elif index in sample_positions:
+                        sampled_row[sample_positions[index]] = number
 
                 if duplicate_pair:
                     left, right = duplicate_pair
                     duplicate_pair_compared += 1
                     if row[left].strip() == row[right].strip():
                         duplicate_pair_equal += 1
+
+                if len(sampled_numeric_rows) < sample_limit:
+                    sampled_numeric_rows.append(sampled_row)
+                else:
+                    replacement = sample_rng.randrange(rows)
+                    if replacement < sample_limit:
+                        sampled_numeric_rows[replacement] = sampled_row
 
                 if port_index is not None:
                     port = row[port_index].strip()
@@ -141,6 +159,65 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
                 "missing_values": missing[index],
                 "infinite_values": infinite[index],
             })
+
+    numeric_column_indices = [
+        index for index in sample_indices
+        if numeric_candidates[index] and numeric_seen[index]
+    ]
+    numeric_column_limit = 100
+    truncated_numeric_columns = len(numeric_column_indices) > numeric_column_limit
+    numeric_column_indices = numeric_column_indices[:numeric_column_limit]
+    numeric_redundancy = {
+        "method": "pearson",
+        "threshold": 0.995,
+        "sample_method": "deterministic_reservoir",
+        "sample_size": len(sampled_numeric_rows),
+        "numeric_features_examined": len(numeric_column_indices),
+        "numeric_features_truncated": truncated_numeric_columns or len(sample_indices) < (len(headers) - 1),
+        "high_correlation_pairs": [],
+        "limitations": [
+            "Only numeric columns are included; categorical and nonlinear relationships are not assessed.",
+            "Correlation is a review signal and does not establish duplicate information or leakage.",
+            "A deterministic sample may miss rare or localised relationships.",
+        ],
+    }
+    if len(numeric_column_indices) >= 2 and len(sampled_numeric_rows) >= 20:
+        sample_matrix = np.asarray(sampled_numeric_rows, dtype=float)
+        for left_position, left_index in enumerate(numeric_column_indices):
+            left_sample_position = sample_positions[left_index]
+            for right_index in numeric_column_indices[left_position + 1:]:
+                right_sample_position = sample_positions[right_index]
+                left_values = sample_matrix[:, left_sample_position]
+                right_values = sample_matrix[:, right_sample_position]
+                valid = np.isfinite(left_values) & np.isfinite(right_values)
+                if int(valid.sum()) < 20:
+                    continue
+                left_valid = left_values[valid]
+                right_valid = right_values[valid]
+                if np.std(left_valid) == 0 or np.std(right_valid) == 0:
+                    continue
+                coefficient = float(np.corrcoef(left_valid, right_valid)[0, 1])
+                if math.isfinite(coefficient) and abs(coefficient) >= 0.995:
+                    pair = {
+                        "left_column": headers[left_index],
+                        "right_column": headers[right_index],
+                        "pearson_correlation": round(coefficient, 6),
+                        "absolute_correlation": round(abs(coefficient), 6),
+                        "sample_rows_compared": int(valid.sum()),
+                        "severity": "review",
+                        "recommendation": "Inspect feature derivation and retain an explicit keep/exclude rationale; no column was removed automatically.",
+                    }
+                    numeric_redundancy["high_correlation_pairs"].append(pair)
+                    findings.append({
+                        "severity": "review",
+                        "column": headers[right_index],
+                        "related_column": headers[left_index],
+                        "finding": "Numeric features are highly correlated in the deterministic audit sample.",
+                        "pearson_correlation": round(coefficient, 6),
+                        "sample_rows_compared": int(valid.sum()),
+                        "recommendation": pair["recommendation"],
+                    })
+    numeric_redundancy["high_correlation_pair_count"] = len(numeric_redundancy["high_correlation_pairs"])
 
     port_summary = None
     if port_index is not None:
@@ -217,6 +294,7 @@ def audit_research_csv(path: str | Path, *, target_column: str) -> dict[str, Any
         "conflicting_label_duplicate_rows": conflicting_label_duplicate_rows,
         "conflicting_label_duplicate_groups": conflicting_label_duplicate_groups,
         "numeric_missing_and_infinite": numeric_findings,
+        "numeric_feature_redundancy": numeric_redundancy,
         "duplicate_feature_comparison": duplicate_feature_comparison,
         "destination_port_analysis": port_summary,
         "findings": findings,
