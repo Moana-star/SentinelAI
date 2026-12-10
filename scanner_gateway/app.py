@@ -1,0 +1,65 @@
+"""Authenticated, stateless HTTPS adapter for a private ClamAV daemon."""
+
+import hmac
+import os
+import socket
+import struct
+
+from fastapi import FastAPI, Header, HTTPException, Request
+
+app = FastAPI(title="SentinelAI Malware Scanner", docs_url=None, redoc_url=None)
+MAX_SCAN_BYTES = int(os.getenv("MAX_SCAN_BYTES", str(10 * 1024 * 1024)))
+CLAMAV_HOST = os.getenv("CLAMAV_HOST", "clamav")
+CLAMAV_PORT = int(os.getenv("CLAMAV_PORT", "3310"))
+SCANNER_API_TOKEN = os.getenv("SCANNER_API_TOKEN", "")
+
+
+@app.get("/healthz")
+async def healthz():
+    return {"status": "ok", "service": "SentinelAI scanner gateway"}
+
+
+def scan_bytes(payload: bytes):
+    with socket.create_connection((CLAMAV_HOST, CLAMAV_PORT), timeout=8) as connection:
+        connection.settimeout(8)
+        connection.sendall(b"zINSTREAM\0")
+        for offset in range(0, len(payload), 64 * 1024):
+            chunk = payload[offset:offset + 64 * 1024]
+            connection.sendall(struct.pack("!I", len(chunk)))
+            connection.sendall(chunk)
+        connection.sendall(struct.pack("!I", 0))
+        response = bytearray()
+        while b"\0" not in response and len(response) < 1024:
+            part = connection.recv(256)
+            if not part:
+                break
+            response.extend(part)
+    message = bytes(response).split(b"\0", 1)[0].decode("utf-8", "replace")
+    if message.endswith(" OK"):
+        return {"status": "clean", "engine": "ClamAV", "detail": "ClamAV scan passed."}
+    if message.endswith(" FOUND"):
+        return {"status": "infected", "engine": "ClamAV", "detail": "ClamAV detected a malware test signature."}
+    raise RuntimeError("ClamAV returned an unrecognised scan response.")
+
+
+@app.post("/scan")
+async def scan(request: Request, authorization: str = Header(default="")):
+    if not SCANNER_API_TOKEN:
+        raise HTTPException(status_code=503, detail="Scanner gateway is not configured.")
+    supplied = authorization.removeprefix("Bearer ").strip()
+    if not hmac.compare_digest(supplied, SCANNER_API_TOKEN):
+        raise HTTPException(status_code=401, detail="Unauthorised.")
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > MAX_SCAN_BYTES:
+                raise HTTPException(status_code=413, detail="File exceeds scan size limit.")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid content length.")
+    payload = await request.body()
+    if not payload or len(payload) > MAX_SCAN_BYTES:
+        raise HTTPException(status_code=413, detail="File is empty or exceeds scan size limit.")
+    try:
+        return scan_bytes(payload)
+    except (OSError, TimeoutError, RuntimeError) as exc:
+        raise HTTPException(status_code=503, detail="ClamAV is unavailable or returned an invalid response.") from exc
