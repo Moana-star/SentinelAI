@@ -5,13 +5,15 @@
 SentinelAI separates the analyst-facing interface, Django API, persisted workspace records, private object storage and asynchronous machine-learning research worker.
 
 ```text
-React dashboard
-      │ HTTPS / JSON + CSRF-protected session
-      ▼
-Django REST API ──────────────── Neon PostgreSQL
-      │                         users, datasets, runs,
-      │                         alerts, investigations,
-      │                         audit events
+React dashboard                         Authorised network
+      │ HTTPS / JSON + session                 │
+      ▼                                         ▼
+Django REST API <──── HTTPS + sensor token ─ Suricata forwarder
+      │                                         │
+      └────────────────── Neon PostgreSQL ──────┘
+                            users, datasets, runs,
+                            alerts, investigations,
+                            sensors, flow events, audit events
       │
       ├── authenticated upload/finalize/download
       │
@@ -41,7 +43,7 @@ Django REST Framework handles:
 - public registration with the least-privileged Research Evaluator role;
 - private CSV upload, checksum, validation and dataset metadata;
 - research approval/rejection gates;
-- queued detection runs, alerts and investigations;
+- queued detection runs, alerts, investigations and registered network sensors;\n- bounded live flow telemetry ingestion with per-sensor bearer tokens, idempotent event IDs and owner attribution;
 - model metadata, evaluation reports and append-only audit events.
 
 Dataset, run, alert and investigation queries are owner-scoped for ordinary research users. Administrators have separately authorised review access. Research Evaluators have read-only workspace access.
@@ -52,7 +54,7 @@ Training and large evaluation jobs do not run inside ordinary HTTP requests. The
 
 The worker requires the protected GitHub environment `SENTINELAI_DATABASE_URL` to contain `SENTINELAI_DATABASE_URL`, `DJANGO_SECRET_KEY` and `BLOB_READ_WRITE_TOKEN`. It is scheduled job execution, not a persistent daemon. A successful no-work run proves that the commands can connect and execute; it does not prove that a real dataset has completed processing.
 
-The CICIDS2017 and UNSW-NB15 acquisition/benchmark workflows are separate research CI jobs. They do not automatically create approved production workspace datasets.
+The CICIDS2017 and UNSW-NB15 acquisition/benchmark workflows are separate research CI jobs. They do not automatically create approved production workspace datasets. Live sensor flow events are currently stored separately; a validated streaming inference worker and production end-to-end sensor test are still required before live detection is claimed.
 
 ## 5. Data storage and recovery
 
