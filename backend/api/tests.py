@@ -60,6 +60,30 @@ class InvestigationTimelineTests(APITestCase):
         self.assertEqual(create.status_code, 400)
         self.assertEqual(InvestigationEvent.objects.count(), 0)
 
+    def test_opening_investigation_records_created_event_and_initial_note(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/investigations/", {
+            "alert": str(self.investigation.alert_id),
+            "notes": "Check the source record and compare the feature explanation.",
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        events = InvestigationEvent.objects.filter(investigation_id=response.data["id"])
+        self.assertEqual(events.count(), 2)
+        self.assertEqual(events.filter(event_type=InvestigationEvent.EventType.CREATED).count(), 1)
+        self.assertEqual(events.filter(event_type=InvestigationEvent.EventType.NOTE).count(), 1)
+
+    def test_status_change_is_added_to_investigation_timeline(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.patch(
+            f"/api/investigations/{self.investigation.pk}/",
+            {"status": Investigation.Status.INVESTIGATING}, format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        event = InvestigationEvent.objects.get(investigation=self.investigation)
+        self.assertEqual(event.event_type, InvestigationEvent.EventType.STATUS_CHANGED)
+        self.assertIn("open", event.message)
+        self.assertIn("investigating", event.message)
+
     def test_timeline_events_cannot_be_edited_or_deleted(self):
         event = InvestigationEvent.objects.create(
             investigation=self.investigation, actor=self.owner,
