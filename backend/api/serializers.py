@@ -1,7 +1,7 @@
 from datetime import date
 from rest_framework import serializers
 
-from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation
+from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
 
 
 class DatasetRecordSerializer(serializers.ModelSerializer):
@@ -166,3 +166,29 @@ class AuditEventSerializer(serializers.ModelSerializer):
             "entity_id", "summary", "metadata", "created_at",
         )
         read_only_fields = fields
+
+
+class InvestigationEventSerializer(serializers.ModelSerializer):
+    actor_username = serializers.ReadOnlyField(source="actor.username")
+
+    def validate_investigation(self, investigation):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user and user.is_authenticated and not (
+            user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists()
+        ) and investigation.alert.detection_run.created_by_id != user.pk:
+            raise serializers.ValidationError("You cannot add a timeline note to another user's investigation.")
+        return investigation
+
+    def validate_message(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("A timeline note cannot be empty.")
+        if len(value) > 5000:
+            raise serializers.ValidationError("Timeline notes must be 5,000 characters or fewer.")
+        return value
+
+    class Meta:
+        model = InvestigationEvent
+        fields = ("id", "investigation", "actor", "actor_username", "event_type", "message", "metadata", "created_at")
+        read_only_fields = ("id", "actor", "actor_username", "event_type", "metadata", "created_at")
