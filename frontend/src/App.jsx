@@ -761,7 +761,7 @@ function App() {
             datasets={datasets}
             selectedId={researchDatasetId}
             onSelect={setResearchDatasetId}
-            onReinspect={retryDatasetInspection}
+            onReinspect={isResearchEvaluator ? undefined : retryDatasetInspection}
             busy={busy}
           />}
           {active === "Explainability" && <ExplainabilityPage runs={runs} alerts={alerts} />}
