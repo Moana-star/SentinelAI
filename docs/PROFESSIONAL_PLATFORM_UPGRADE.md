@@ -41,6 +41,10 @@ The page warns that a validation FPR target is not a guarantee on an external te
 
 The Research Reports page now exports a versioned JSON snapshot for each completed persisted run. Where the dataset record is available, each manifest includes its identifier, source, file name, SHA-256, dimensions, target column, approval state and stored validation report, alongside the run configuration, timestamps, model version and experiment summary. The export explicitly identifies itself as a portable snapshot rather than a signed or immutable attestation.
 
+### Investigation timeline API
+
+An append-only timeline is now backed by a dedicated database model and scoped API endpoint. Opening an investigation, changing its status or assignee, and adding an analyst note creates a timestamped event with an actor reference. Users can read only events for investigations they own unless they hold an administrator role. Timeline event update and delete methods are not exposed. The first release supports notes and workflow events; binary evidence attachments and private evidence retention remain separate work.
+
 ## Remaining implementation work
 
 The following items are not represented as complete by this release and require separate code, schema, workflow and security validation.
