@@ -22,6 +22,7 @@ from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
 from .notifications import notify_user
+from .workspace_models import ResearchProject, ProjectMembership, WorkspaceMembership
 from .models import Alert, AuditEvent, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase, UserNotification
 from .permissions import (
     IsAdministrator,
@@ -47,6 +48,22 @@ from .serializers import (
 
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_project_scope(request):
+    project_id = request.data.get("project")
+    if not project_id:
+        return None, None
+    project = ResearchProject.objects.filter(pk=project_id).select_related("workspace").first()
+    if not project:
+        return None, Response({"detail": "Research project was not found."}, status=status.HTTP_404_NOT_FOUND)
+    user = request.user
+    is_admin = user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists()
+    project_member = ProjectMembership.objects.filter(project=project, user=user, role__in=["manager", "analyst", "researcher"]).exists()
+    workspace_member = bool(project.workspace_id and WorkspaceMembership.objects.filter(workspace_id=project.workspace_id, user=user, role__in=["owner", "admin", "analyst", "researcher"]).exists())
+    if not (is_admin or project.owner_id == user.pk or project_member or workspace_member):
+        return None, Response({"detail": "You need project manager, analyst or researcher access to register data in this project."}, status=status.HTTP_403_FORBIDDEN)
+    return project, None
 
 @api_view(["GET"])
 @permission_classes([permissions.AllowAny])
