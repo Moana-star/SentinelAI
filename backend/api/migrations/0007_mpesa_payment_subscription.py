@@ -37,7 +37,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="mpesapayment",
-            index=models.Index(fields=["user", "status", "created_at"], name="api_mpesa_user_status_idx"),
+            index=models.Index(fields=["user", "status", "created_at"], name="api_mpesapa_user_id_cbf5f3_idx"),
         ),
         migrations.CreateModel(
             name="Subscription",
