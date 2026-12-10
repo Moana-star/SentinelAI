@@ -31,7 +31,7 @@ The frontend security audit initially found four high-severity findings in the `
 
 ## Production deployment
 
-**Public examiner URL:** https://sentinelai-ruddy-pi.vercel.app
+**Public examiner URL:** https://https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app
 
 The latest production deployment from `main` is READY and serves the primary domain. The API health endpoint returns `status=ok` and `database=connected`. The CSRF endpoint responds, the session endpoint returns `authenticated=false` when signed out, and the dataset-upload endpoint exists and rejects GET with HTTP 405 because it accepts POST only.
 
