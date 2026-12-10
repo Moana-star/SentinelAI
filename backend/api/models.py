@@ -329,6 +329,8 @@ class CaseEvent(models.Model):
         NOTE = "note", "Analyst note"
         STATUS_CHANGED = "status_changed", "Status changed"
         ASSIGNMENT_CHANGED = "assignment_changed", "Assignment changed"
+        OUTCOME_CHANGED = "outcome_changed", "Outcome changed"
+        RESOLUTION_UPDATED = "resolution_updated", "Resolution updated"
         EVIDENCE_ADDED = "evidence_added", "Evidence added"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
