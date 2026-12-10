@@ -239,3 +239,41 @@ class InvestigationEvent(models.Model):
 
     def __str__(self):
         return f"{self.event_type}: investigation {self.investigation_id}"
+
+class CrossDatasetEvaluation(TimestampedModel):
+    """A source-trained model evaluated on a separately approved external dataset."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    source_dataset = models.ForeignKey(
+        DatasetRecord, on_delete=models.PROTECT, related_name="source_evaluations"
+    )
+    target_dataset = models.ForeignKey(
+        DatasetRecord, on_delete=models.PROTECT, related_name="target_evaluations"
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="sentinel_cross_dataset_evaluations",
+    )
+    model_version = models.CharField(max_length=100, default="sentinelai-baseline-v1")
+    configuration = models.JSONField(default=dict)
+    summary = models.JSONField(default=dict, blank=True)
+    artifact_file = models.FileField(
+        upload_to="sentinelai/cross-evaluations/%Y/%m/", blank=True
+    )
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.QUEUED)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "created_at"])]
+
+    def __str__(self):
+        return f"{self.source_dataset} → {self.target_dataset} · {self.status}"
+
