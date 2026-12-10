@@ -112,10 +112,11 @@ The following items are not represented as complete by this release and require 
     - Include provenance, licence status, audit findings, methodology, split strategy, metrics, confusion matrices, thresholds, SHAP method, limitations and reproducibility manifest.
     - Include source links and distinguish production workspace runs from repository CI benchmarks.
 
-12. **Notifications**
-    - Add persisted in-app notifications for upload, worker, investigation and subscription events.
-    - Add read/unread state, user scoping and notification retention.
-    - Email delivery requires verified sender configuration and retry handling.
+12. **Notifications — in-app first release implemented**
+    - Adds persisted owner-scoped notifications with read/unread state.
+    - Current triggers cover case creation/status/evidence, cross-dataset queue/completion/failure, session revocation and verified subscription activation.
+    - The Notifications workspace lists and marks the authenticated user's notifications as read/unread.
+    - Remaining: dataset upload/approval and investigation event triggers, retention controls, email delivery, verified sender configuration and retry handling.
 
 13. **Account security — partially implemented**
     - Login throttling and password reset are already present.
@@ -145,4 +146,4 @@ A capability is complete only when:
 
 ## Current release boundary
 
-This branch now includes a strict source/target cross-dataset evaluation workflow, measured leakage reporting already present in the ML runner, multi-alert case management, case timelines and owner-scoped private evidence upload/download. These features have passed or are awaiting CI verification at the current branch head; they have not yet passed a fresh deployed-preview or two-account production-storage acceptance test. Institutional tenancy, provider-backed threat intelligence, notifications, backend subscription entitlements, formal evidence retention, email verification and richer account-security monitoring remain outstanding. Basic session listing/revocation is implemented but still requires deployed multi-account verification.
+This branch now includes a strict source/target cross-dataset evaluation workflow, measured leakage reporting already present in the ML runner, multi-alert case management, case timelines and owner-scoped private evidence upload/download. These features have passed or are awaiting CI verification at the current branch head; they have not yet passed a fresh deployed-preview or two-account production-storage acceptance test. Institutional tenancy, provider-backed threat intelligence, backend subscription entitlements, formal evidence retention, email verification and richer account-security monitoring remain outstanding. Basic in-app notifications are implemented; email delivery and broader event coverage are not. Basic session listing/revocation is implemented but still requires deployed multi-account verification.
