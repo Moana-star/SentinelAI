@@ -82,7 +82,7 @@ The original CSV is never modified. The full CSV is loaded into memory for train
 - Use the final test set only for the final evaluation.
 - Do not publish metrics until they have been produced by recorded experiments and leakage risks have been reviewed.
 
-The experiment uses synthetic data in unit tests only. No benchmark result is claimed until the pipeline has been run against a documented real dataset. Timing from a local experiment is not a controlled deployment benchmark. The alert threshold is selected using validation data and is not probability-calibrated. The false-positive-rate cap is a research setting: justify it in the methodology, report achieved validation and test false-alert rates, and do not change it after inspecting test results.
+The unit tests use synthetic data, but exploratory repeated-seed benchmark runs have also completed on a CICIDS2017 Friday-afternoon DDoS subset and the UNSW-NB15 training/test partitions. See the [recorded results and limitations](https://github.com/Moana-star/SentinelAI/blob/main/research/results/REPEATED-SEED-BENCHMARKS-20261208.md). These results are not independent replications, do not establish capture/session/time-independent generalisation, and are not evidence of live-network effectiveness. Timing from a local experiment is not a controlled deployment benchmark. The alert threshold is selected using validation data and is not probability-calibrated. The false-positive-rate cap is a research setting: justify it in the methodology, report achieved validation and test false-alert rates, and do not change it after inspecting test results.
 
 
 ## 6. SHAP explanations in the application worker
@@ -124,4 +124,4 @@ The function audit_dataset_leakage(data, target_column=..., split=..., group_col
 
 ## 8. Official benchmark acquisition status
 
-Follow [`research/DATASET_ACQUISITION.md`](../research/DATASET_ACQUISITION.md) for publisher links, acquisition status, local inspection commands, citation requirements and the research gates that must be completed before reporting CICIDS2017 or UNSW-NB15 metrics. Official benchmark files are not committed to Git.
+Follow [`research/DATASET_ACQUISITION.md`](../research/DATASET_ACQUISITION.md) for publisher links, current acquisition evidence, local inspection commands, citation requirements and remaining research gates. The current evidence includes an inspected CICIDS2017 Friday-afternoon DDoS subset obtained through a third-party mirror and UNSW-NB15 training/test partitions. The CICIDS2017 mirror provenance still needs byte-for-byte verification against the UNB source. Raw benchmark files are not committed to Git.
