@@ -12,6 +12,7 @@ const navigation = [
   { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
   { section: "RESEARCH & EVALUATION", label: "Dataset Research Audit", icon: "⌗" },
   { section: "RESEARCH & EVALUATION", label: "Model evaluation", icon: "▥" },
+  { section: "RESEARCH & EVALUATION", label: "False-alert analysis", icon: "!" },
   { section: "RESEARCH & EVALUATION", label: "Model comparison", icon: "⇄" },
   { section: "RESEARCH & EVALUATION", label: "Explainability", icon: "✳" },
   { section: "RESEARCH & EVALUATION", label: "Research reports", icon: "▧" },
@@ -29,6 +30,7 @@ const pageDescriptions = {
   "Threat analytics": "Explore trends calculated from persisted workspace alerts and investigations.",
   "Dataset Research Audit": "Inspect dataset quality, duplicate patterns and potential scenario-related risks.",
   "Model evaluation": "Review held-out test metrics from recorded production runs and clearly labelled CI benchmarks.",
+  "False-alert analysis": "Inspect recorded benign false positives, validation thresholds and external test behaviour without inventing missing metrics.",
   "Model comparison": "Compare documented experiments while keeping dataset and split differences visible.",
   Explainability: "Inspect bounded SHAP explanations for recorded experiments and alerts.",
   "Research reports": "Export recorded workspace evidence and access reproducible benchmark reports.",
@@ -285,7 +287,7 @@ function App() {
         const [runData, alertData] = await Promise.all([apiRequest("/runs/"), apiRequest("/alerts/")]);
         setRuns(runData.results || runData);
         setAlerts(alertData.results || alertData);
-      } else if (["Threat analytics", "Model comparison", "Research reports", "System health"].includes(active)) {
+      } else if (["Threat analytics", "False-alert analysis", "Model comparison", "Research reports", "System health"].includes(active)) {
         const requests = [
           apiRequest("/runs/"),
           apiRequest("/alerts/"),
@@ -613,6 +615,7 @@ function App() {
           {active === "Explainability" && <ExplainabilityPage runs={runs} alerts={alerts} />}
           {active === "Model evaluation" && <ModelEvaluationPage runs={runs} onNavigate={navigateTo} />}
           {active === "Threat analytics" && <ThreatAnalyticsPage runs={runs} alerts={alerts} investigations={investigations} onNavigate={navigateTo} />}
+          {active === "False-alert analysis" && <FalseAlertAnalysisPage runs={runs} onNavigate={navigateTo} />}
           {active === "Model comparison" && <ModelComparisonPage runs={runs} onNavigate={navigateTo} />}
           {active === "Research reports" && <ResearchReportsPage runs={runs} alerts={alerts} auditEvents={auditEvents} datasets={datasets} onNavigate={navigateTo} />}
           {active === "System health" && <SystemHealthPage health={systemHealth} apiStatus={apiStatus} overview={overview} runs={runs} />}
@@ -864,6 +867,75 @@ function ThreatAnalyticsPage({ runs, alerts, investigations, onNavigate }) {
       <div className="analytics-card"><h3>Alert workflow status</h3>{statusCounts.map((item) => <div className="bar-row" key={item.id}><span>{item.status.replace("_", " ")}</span><div className="bar-track"><i style={{ width: `${alerts.length ? item.count / alerts.length * 100 : 0}%` }} /></div><b>{item.count}</b></div>)}</div>
     </div>
     <div className="analytics-card trend-card"><h3>Alert activity by day</h3>{daily.length ? daily.map(([day, count]) => <div className="bar-row" key={day}><span>{day}</span><div className="bar-track"><i style={{ width: `${count / maxDaily * 100}%` }} /></div><b>{count}</b></div>) : <EmptyState title="No alert activity yet" detail="Daily activity will appear after real detection runs create persisted alerts." />}</div>
+  </section>;
+}
+
+
+function FalseAlertAnalysisPage({ runs, onNavigate }) {
+  const completed = runs.filter((run) => run.status === "completed");
+  const evaluations = completed.map((run) => {
+    const experiment = run.summary?.experiment?.experiment || {};
+    const final = experiment.final_test_results || {};
+    const binary = final.binary_alert_metrics || {};
+    const threshold = experiment.threshold_selection || {};
+    const validation = threshold.validation_metrics || {};
+    return { run, experiment, final, binary, threshold, validation };
+  }).filter((item) => Object.keys(item.binary).length > 0);
+
+  const totalBenign = evaluations.reduce((sum, item) => sum + (Number(item.binary.benign_rows) || 0), 0);
+  const totalFalseAlerts = evaluations.reduce((sum, item) => sum + (Number(item.binary.false_alerts_on_benign) || 0), 0);
+  const aggregateRate = totalBenign > 0 ? totalFalseAlerts / totalBenign : null;
+  const formatRate = (value) => Number.isFinite(Number(value)) ? `${(Number(value) * 100).toFixed(3)}%` : "—";
+  const formatCount = (value) => Number.isFinite(Number(value)) ? Number(value).toLocaleString() : "—";
+
+  return <section className="content-panel">
+    <div className="panel-heading">
+      <div><h3>False-alert intelligence</h3><p>Analysis is derived only from completed, persisted experiment summaries. Validation targets are not treated as guarantees on unseen data.</p></div>
+    </div>
+    <div className="status-grid">
+      <MetricCard label="EVALUATIONS WITH FPR DATA" value={evaluations.length} detail="Completed runs with recorded binary alert metrics" tone="blue" />
+      <MetricCard label="BENIGN RECORDS" value={formatCount(totalBenign)} detail="Sum across displayed run test partitions; runs may use different datasets" tone="violet" />
+      <MetricCard label="FALSE ALERTS" value={formatCount(totalFalseAlerts)} detail="Model alerts on records labelled benign" tone="amber" />
+      <MetricCard label="POOLED FALSE-ALERT RATE" value={aggregateRate === null ? "—" : formatRate(aggregateRate)} detail="Descriptive pooled count; not a cross-dataset benchmark" tone="green" />
+    </div>
+    {!evaluations.length ? <EmptyState title="No completed run has false-alert metrics yet" detail="Complete a supported experiment to populate this analysis. Queued, failed and CI-only runs are not represented as production workspace results." actionLabel="Review detection runs" onAction={() => onNavigate("Detection runs")} /> : <>
+      <div className="section-title-row"><div><h3>Run-level threshold and test behaviour</h3><p>Compare the validation-selected threshold with the held-out test result for each run.</p></div><span className="section-note">RECORDED EXPERIMENTS</span></div>
+      <DataTable rows={evaluations.map(({run, binary, validation, threshold, experiment}) => ({
+        id: run.id,
+        dataset: run.summary?.experiment?.dataset_provenance?.dataset_name || "Recorded dataset",
+        model: experiment.selected_model || run.model_version || "—",
+        threshold: threshold.selected_threshold,
+        validationFpr: validation.benign_false_positive_rate,
+        testFpr: binary.benign_false_positive_rate,
+        benignRows: binary.benign_rows,
+        falseAlerts: binary.false_alerts_on_benign,
+        perTenThousand: binary.false_alerts_per_10000_benign,
+      }))} columns={[
+        {key:"id",label:"Run",render:r=>String(r.id).slice(0,8)},
+        {key:"dataset",label:"Dataset"},
+        {key:"model",label:"Model"},
+        {key:"threshold",label:"Selected threshold",render:r=>formatMetric(r.threshold)},
+        {key:"validationFpr",label:"Validation FPR",render:r=>formatRate(r.validationFpr)},
+        {key:"testFpr",label:"Held-out test FPR",render:r=>formatRate(r.testFpr)},
+        {key:"benignRows",label:"Benign test rows",render:r=>formatCount(r.benignRows)},
+        {key:"falseAlerts",label:"False alerts",render:r=>formatCount(r.falseAlerts)},
+        {key:"perTenThousand",label:"Per 10,000 benign",render:r=>formatMetric(r.perTenThousand)},
+      ]} emptyTitle="No false-alert metrics" emptyDetail="Metrics will appear when a completed run includes binary alert evaluation." />
+      <div className="section-title-row"><div><h3>False alerts by predicted attack category</h3><p>Counts are derived from the benign row of each recorded confusion matrix, where class labels are available.</p></div></div>
+      {evaluations.map(({run, final, binary}) => {
+        const labels = Array.isArray(final.class_labels) ? final.class_labels : [];
+        const matrix = Array.isArray(final.confusion_matrix) ? final.confusion_matrix : [];
+        const benignLabel = String(run.configuration?.benign_label || "BENIGN");
+        const benignIndex = labels.findIndex((label) => String(label).toLowerCase() === benignLabel.toLowerCase());
+        const benignRow = benignIndex >= 0 && Array.isArray(matrix[benignIndex]) ? matrix[benignIndex] : [];
+        const categories = labels.map((label, index) => ({label, count:Number(benignRow[index]) || 0})).filter((item) => item.label.toLowerCase() !== benignLabel.toLowerCase() && item.count > 0);
+        return <div className="analytics-card" key={run.id}>
+          <h3>{run.summary?.experiment?.dataset_provenance?.dataset_name || "Recorded dataset"} · {String(run.id).slice(0,8)}</h3>
+          {categories.length ? categories.map((item) => <div className="bar-row" key={item.label}><span>{item.label}</span><div className="bar-track"><i style={{width:`${binary.false_alerts_on_benign ? item.count / binary.false_alerts_on_benign * 100 : 0}%`}} /></div><b>{formatCount(item.count)}</b></div>) : <p className="quiet-label">Category-level confusion-matrix data is not available for this run.</p>}
+        </div>;
+      })}
+    </>}
+    <div className="billing-notice"><strong>Interpretation and limitations</strong><p>A validation false-positive-rate constraint is a model-selection setting, not a guarantee that the same rate will hold on an external dataset or in production traffic. Compare partitions and datasets separately, inspect class labels and capture conditions, and avoid pooling runs as if they were independent replications.</p></div>
   </section>;
 }
 
