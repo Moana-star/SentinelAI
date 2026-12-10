@@ -689,6 +689,15 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
   const [showAllNumeric, setShowAllNumeric] = useState(false);
   const flaggedNumeric = numeric.filter((item) => Number(item.missing_values || 0) > 0 || Number(item.infinite_values || 0) > 0);
   const visibleNumeric = (showAllNumeric ? numeric : flaggedNumeric).filter((item) => item.column.toLowerCase().includes(numericQuery.trim().toLowerCase()));
+  const classDistribution = dataset?.validation_report?.class_distribution || {};
+  const classCounts = Object.values(classDistribution).map((value) => Number(value)).filter((value) => Number.isFinite(value) && value >= 0);
+  const majorityClass = classCounts.length ? Math.max(...classCounts) : null;
+  const minorityClass = classCounts.length ? Math.min(...classCounts) : null;
+  const imbalanceRatio = minorityClass > 0 ? majorityClass / minorityClass : null;
+  const duplicateRows = audit?.exact_duplicate_rows_after_first_occurrence;
+  const conflictingGroups = audit?.conflicting_label_duplicate_groups;
+  const missingNumeric = numeric.reduce((sum, item) => sum + Number(item.missing_values || 0), 0);
+  const infiniteNumeric = numeric.reduce((sum, item) => sum + Number(item.infinite_values || 0), 0);
   const publisherUrl = dataset?.source === "UNSW-NB15" ? "https://research.unsw.edu.au/projects/unsw-nb15-dataset" : dataset?.source === "CICIDS2017" ? "https://www.unb.ca/cic/datasets/ids-2017.html" : "";
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Dataset research audit</h3><p>Evidence-based checks on the stored CSV. This audit does not approve a dataset, remove features or train a model.</p></div></div>
@@ -708,6 +717,17 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
           <article className="health-card"><small>Conflicting-label groups</small><strong>{audit.conflicting_label_duplicate_groups == null ? "Pending v2 audit" : Number(audit.conflicting_label_duplicate_groups).toLocaleString()}</strong><p>Identical feature vectors associated with different labels.</p></article>
           <article className="health-card"><small>Numeric columns reviewed</small><strong>{numeric.length}</strong><p>Columns assessed for missing and infinite values.</p></article>
           <article className="health-card"><small>Review state</small><strong>Human review required</strong><p>Audit completion is not research approval.</p></article>
+          <article className="health-card"><small>Class imbalance ratio</small><strong>{imbalanceRatio === null ? "Not available" : `${imbalanceRatio.toFixed(2)}:1`}</strong><p>Largest class count divided by smallest class count, using the uploaded CSV label distribution.</p></article>
+          <article className="health-card"><small>Missing numeric values</small><strong>{numeric.length ? missingNumeric.toLocaleString() : "Not assessed"}</strong><p>Sum of missing values in inspected numeric columns only.</p></article>
+          <article className="health-card"><small>Infinite numeric values</small><strong>{numeric.length ? infiniteNumeric.toLocaleString() : "Not assessed"}</strong><p>Sum of positive and negative infinite values in inspected numeric columns.</p></article>
+          <article className="health-card"><small>Licence review</small><strong>Not independently verified</strong><p>Record the publisher terms and obtain the appropriate permission before use or redistribution.</p></article>
+        </div>
+        <div className="analytics-card">
+          <h3>Class distribution</h3>
+          {Object.keys(classDistribution).length ? <DataTable columns={[
+            {key:"label",label:"Observed label"},{key:"rows",label:"Rows"},{key:"share",label:"Share of labelled rows"}
+          ]} rows={Object.entries(classDistribution).map(([label,count])=>({id:label,label,rows:Number(count),share:Number(count) / Math.max(1,classCounts.reduce((sum,value)=>sum+value,0))})).map((item)=>({...item,share:`${(item.share*100).toFixed(2)}%`}))} /> : <p className="upload-hint">Label distribution was not included in this inspection record.</p>}
+          <p className="upload-hint">Class imbalance is a dataset characteristic, not by itself proof of poor quality. Select evaluation metrics and sampling strategies with the research question in mind.</p>
         </div>
         <div className="section-title-row"><div><h3>Feature and data findings</h3><p>Each item is a review prompt supported by the stored CSV inspection.</p></div></div>
         <DataTable columns={[
