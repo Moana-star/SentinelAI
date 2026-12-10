@@ -1,14 +1,57 @@
-"""Fail-closed ClamAV scanning for private case evidence."""
+"""Fail-closed malware scanning through a protected HTTPS gateway or private ClamAV socket."""
 
+import json
 import socket
 import struct
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 from django.conf import settings
-from django.utils import timezone
+
+
+def _scan_via_https_gateway(file_obj):
+    endpoint = settings.EVIDENCE_SCANNER_URL
+    token = settings.EVIDENCE_SCANNER_TOKEN
+    if not endpoint or not token:
+        return "pending", "", "No authenticated malware-scanning gateway is configured."
+    parsed = urlparse(endpoint)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return "error", "", "The malware-scanning gateway must be a valid HTTPS URL."
+    try:
+        file_obj.seek(0)
+        payload = file_obj.read(settings.MAX_EVIDENCE_ATTACHMENT_BYTES + 1)
+        if len(payload) > settings.MAX_EVIDENCE_ATTACHMENT_BYTES:
+            return "error", "", "Evidence exceeds the configured malware-scanning size limit."
+        request = Request(
+            endpoint.rstrip("/") + "/scan",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/octet-stream",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+        with urlopen(request, timeout=settings.EVIDENCE_CLAMAV_TIMEOUT_SECONDS) as response:
+            result = json.loads(response.read(16_384).decode("utf-8"))
+        status = str(result.get("status", "")).lower()
+        if status not in {"clean", "infected"}:
+            return "error", str(result.get("engine", ""))[:80], "Scanner gateway returned an invalid scan status."
+        return status, str(result.get("engine", "ClamAV"))[:80], str(result.get("detail", ""))[:255]
+    except HTTPError as exc:
+        return "error", "", f"Malware-scanning gateway returned HTTP {exc.code}."
+    except (URLError, TimeoutError, OSError, ValueError, UnicodeDecodeError) as exc:
+        return "error", "", f"Malware-scanning gateway failed: {type(exc).__name__}"
+    finally:
+        file_obj.seek(0)
 
 
 def scan_evidence_file(file_obj):
-    """Return a persisted scan result; never treats scanner failure as clean."""
+    """Return a persisted scan result; scanner absence or failure is never clean."""
+    if settings.EVIDENCE_SCANNER_URL:
+        return _scan_via_https_gateway(file_obj)
+
     host = settings.EVIDENCE_CLAMAV_HOST
     if not host:
         return "pending", "", "No ClamAV scanner is configured."
