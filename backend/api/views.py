@@ -954,7 +954,7 @@ class EvidenceAttachmentViewSet(viewsets.ModelViewSet):
     serializer_class = EvidenceAttachmentSerializer
     permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
     queryset = EvidenceAttachment.objects.select_related(
-        "case", "case__created_by", "uploaded_by"
+        "case", "case__created_by", "case__assigned_to", "uploaded_by"
     ).all()
     http_method_names = ["get", "post", "head", "options"]
 
