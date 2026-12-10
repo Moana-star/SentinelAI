@@ -39,6 +39,7 @@ In a second PowerShell terminal, activate the backend virtual environment and ru
 cd backend
 .\.venv\Scripts\Activate.ps1
 python manage.py process_detection_runs --max-runs 1
+python manage.py process_cross_dataset_evaluations --max-evaluations 1
 ```
 
 The command claims queued work, verifies that the dataset is still research-approved and that its stored SHA-256 matches the approved record, runs the reproducible ML experiment, writes the fitted model to private Django file storage, generates bounded SHAP explanations, and stores alerts only for model-flagged records in the held-out test partition.
@@ -130,11 +131,14 @@ This is an illustrative payload only. Replace the sample columns, benign label, 
 | GET, PATCH | `/api/datasets/{id}/` | Read/update non-provenance metadata |
 | POST | `/api/datasets/upload/` | Privately store and stream-inspect a labelled CSV |
 | GET, POST | `/api/runs/` | List/queue configured research runs |
+| GET, POST | `/api/cross-dataset-evaluations/` | List/queue source-trained, external-dataset evaluations |
 | GET, PATCH | `/api/alerts/` | Review and update model-generated alert records |
 | GET, POST, PATCH | `/api/investigations/` | Create and update investigations |
 | GET, POST | `/api/investigation-events/` | Read scoped timeline events and append analyst notes; events cannot be edited or deleted |
 | GET | `/api/audit-events/` | Read audit history |
 | GET | `/api/health/` | Public service health check |
+
+Cross-dataset evaluations use the separate `process_cross_dataset_evaluations` worker command. The first API release is intentionally strict: both source and target datasets must be approved and owned by the same workspace; target-column name, exact CSV column names and order, and reviewed class-label set must match. It does not perform feature or label mapping. The source dataset alone is used for fitting and threshold selection; the target dataset is reserved for external evaluation. The command verifies both private-file SHA-256 values and stores the trained model privately. Queue processing is separate from HTTP requests.
 
 Only datasets with an administrator-approved research review can be queued. Basic CSV validation is not research approval. The original CSV is preserved and private. The model artifact is also stored privately; never expose joblib artifacts through a public static/media URL and only load artifacts from trusted storage.
 
