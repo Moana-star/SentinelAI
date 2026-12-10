@@ -82,7 +82,7 @@ def _request_json(url, *, method="GET", payload=None, headers=None, basic_auth=N
         request_headers["Authorization"] = "Basic " + base64.b64encode(raw).decode("ascii")
     request = Request(url, data=data, headers=request_headers, method=method)
     try:
-        with urlopen(request, timeout=20) as response:
+        with urlopen(request, timeout=20) as response:  # nosec B310 - URL host is restricted to Safaricom sandbox/production constants.
             return json.loads(response.read().decode("utf-8"))
     except (HTTPError, URLError, TimeoutError, ValueError) as exc:
         detail = ""
