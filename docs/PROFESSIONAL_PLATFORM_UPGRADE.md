@@ -55,8 +55,9 @@ The following items are not represented as complete by this release and require 
    - Report target-domain performance separately; never silently coerce incompatible columns or labels.
 
 3. **Reproducibility manifest**
-   - Snapshot dataset SHA-256, source/provenance, licence review state, feature decisions, preprocessing, random seed, model parameters, split strategy, threshold policy, code commit and package versions for every run.
-   - Make the manifest immutable after a run starts and include it in exported reports.
+   - A Research Reports JSON export now bundles each completed run's stored configuration and summary with available dataset identity, SHA-256, provenance and validation report.
+   - The export is a portable snapshot, not a signed or immutable attestation.
+   - Still required: persist a run-time manifest at queue time with code commit, dependency versions, split/preprocessing policy and threshold settings; prevent mutation and verify the manifest on retrieval.
 
 4. **Expanded false-positive analysis**
    - Preserve per-run and per-dataset results.
