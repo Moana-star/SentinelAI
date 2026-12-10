@@ -127,6 +127,8 @@ This is an illustrative payload only. Replace the sample columns, benign label, 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/api/overview/` | Persisted dashboard counts |
+| GET | `/api/auth/sessions/` | List the authenticated user’s active sessions |
+| DELETE | `/api/auth/sessions/{session_id}/` | Revoke one of the authenticated user’s sessions |
 | GET | `/api/datasets/` | List registered datasets |
 | GET, PATCH | `/api/datasets/{id}/` | Read/update non-provenance metadata |
 | POST | `/api/datasets/upload/` | Privately store and stream-inspect a labelled CSV |
@@ -141,6 +143,8 @@ This is an illustrative payload only. Replace the sample columns, benign label, 
 | GET, POST | `/api/investigation-events/` | Read scoped timeline events and append analyst notes; events cannot be edited or deleted |
 | GET | `/api/audit-events/` | Read audit history |
 | GET | `/api/health/` | Public service health check |
+
+Session management returns only SHA-256 digests of session keys, never the raw Django session key. Session listing and revocation are restricted to the authenticated user; revoking another user’s session returns not found. The current session can be ended through logout.
 
 Case evidence accepts PDF, PNG, JPEG, CSV, TXT and JSON files up to `MAX_EVIDENCE_ATTACHMENT_BYTES` (10 MiB by default). Files use the configured private Django storage backend, are never exposed through a public media URL, and are downloaded only through an owner-scoped authenticated endpoint. The API validates extension, declared content type, selected file signatures/text encoding, size and SHA-256. Evidence and case timeline records are append-only through the API; retention/deletion administration still requires a separately documented policy.
 
