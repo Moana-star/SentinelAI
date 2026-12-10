@@ -144,4 +144,4 @@ A capability is complete only when:
 
 ## Current release boundary
 
-This branch contains the first user-facing research-quality and false-alert analysis improvements. It does not complete all remaining items above. Cross-dataset evaluation, institutional tenancy, threat-intelligence provider integrations, notifications, new case-management schema and production email verification must not be advertised as available until their acceptance criteria pass.
+This branch now includes a strict source/target cross-dataset evaluation workflow, measured leakage reporting already present in the ML runner, multi-alert case management, case timelines and owner-scoped private evidence upload/download. These features have passed or are awaiting CI verification at the current branch head; they have not yet passed a fresh deployed-preview or two-account production-storage acceptance test. Institutional tenancy, provider-backed threat intelligence, notifications, stronger session controls, backend subscription entitlements, formal evidence retention and production email verification remain outstanding.
