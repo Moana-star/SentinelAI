@@ -15,6 +15,10 @@ class _RejectRedirects(HTTPRedirectHandler):
         return None
 
 
+def _open_gateway(request, timeout):
+    return build_opener(_RejectRedirects()).open(request, timeout=timeout)
+
+
 def _scan_via_https_gateway(file_obj):
     endpoint = settings.EVIDENCE_SCANNER_URL
     token = settings.EVIDENCE_SCANNER_TOKEN
@@ -38,7 +42,7 @@ def _scan_via_https_gateway(file_obj):
             },
             method="POST",
         )
-        with build_opener(_RejectRedirects()).open(request, timeout=settings.EVIDENCE_CLAMAV_TIMEOUT_SECONDS) as response:
+        with _open_gateway(request, timeout=settings.EVIDENCE_CLAMAV_TIMEOUT_SECONDS) as response:
             result = json.loads(response.read(16_384).decode("utf-8"))
         status = str(result.get("status", "")).lower()
         if status not in {"clean", "infected"}:
