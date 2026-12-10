@@ -1,8 +1,11 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.utils import timezone
+from datetime import timedelta
 from rest_framework.test import APITestCase
 
 from .workspace_models import InstitutionWorkspace, WorkspaceMembership, ResearchProject, ThreatIntelligenceRecord
+from .models import Subscription
 from .threat_intel import validate_indicator
 
 
@@ -15,6 +18,10 @@ class WorkspaceAndProjectTests(APITestCase):
         role, _ = Group.objects.get_or_create(name="Security Analyst")
         for user in (self.owner, self.member, self.outsider):
             user.groups.add(role)
+            Subscription.objects.create(
+                user=user, plan_code="researcher_monthly", status=Subscription.Status.ACTIVE,
+                starts_at=timezone.now(), expires_at=timezone.now() + timedelta(days=30),
+            )
 
     def test_workspace_owner_is_added_as_owner_and_outsider_cannot_read(self):
         self.client.force_authenticate(self.owner)
@@ -36,6 +43,24 @@ class WorkspaceAndProjectTests(APITestCase):
         self.assertEqual(visible.status_code, 200)
         created = self.client.post("/api/projects/", {"workspace": str(workspace.pk), "title": "External validation", "slug": "external-validation"}, format="json")
         self.assertEqual(created.status_code, 400)
+
+    def test_workspace_owner_can_add_a_member_and_viewer_cannot_manage_members(self):
+        workspace = InstitutionWorkspace.objects.create(name="Shared Lab", slug="shared-lab", owner=self.owner)
+        WorkspaceMembership.objects.create(workspace=workspace, user=self.owner, role="owner")
+        self.client.force_authenticate(self.owner)
+        response = self.client.post(f"/api/workspaces/{workspace.pk}/members/", {"user": self.member.pk, "role": "researcher"}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.client.force_authenticate(self.member)
+        denied = self.client.post(f"/api/workspaces/{workspace.pk}/members/", {"user": self.outsider.pk, "role": "viewer"}, format="json")
+        self.assertEqual(denied.status_code, 403)
+
+    def test_unentitled_user_cannot_create_workspace(self):
+        user = get_user_model().objects.create_user(username="free-workspace-user", password="test-password-123")
+        analyst, _ = Group.objects.get_or_create(name="Security Analyst")
+        user.groups.add(analyst)
+        self.client.force_authenticate(user)
+        response = self.client.post("/api/workspaces/", {"name": "No Entitlement", "slug": "no-entitlement"}, format="json")
+        self.assertEqual(response.status_code, 403)
 
     def test_project_records_are_owner_scoped(self):
         project = ResearchProject.objects.create(owner=self.owner, title="Private project", slug="private-project")
