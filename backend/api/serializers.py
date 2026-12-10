@@ -492,10 +492,12 @@ class EvidenceAttachmentSerializer(serializers.ModelSerializer):
         fields = (
             "id", "case", "file", "file_name", "content_type", "file_size",
             "sha256", "description", "uploaded_by", "download_url", "created_at",
+            "scan_status", "scan_engine", "scan_detail", "scanned_at",
         )
         read_only_fields = (
             "id", "file_name", "content_type", "file_size", "sha256",
             "uploaded_by", "download_url", "created_at",
+            "scan_status", "scan_engine", "scan_detail", "scanned_at",
         )
 
 
