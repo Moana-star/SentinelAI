@@ -146,6 +146,9 @@ def _stk_query(config, token, checkout_request_id):
 @permission_classes([IsResearchRole])
 def billing_summary(request):
     subscription = Subscription.objects.filter(user=request.user).first()
+    if subscription and subscription.status == Subscription.Status.ACTIVE and subscription.expires_at and subscription.expires_at <= timezone.now():
+        subscription.status = Subscription.Status.EXPIRED
+        subscription.save(update_fields=["status", "updated_at"])
     payments = MpesaPayment.objects.filter(user=request.user).order_by("-created_at")[:10]
     return Response({
         "plans": [
