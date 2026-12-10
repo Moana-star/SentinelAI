@@ -29,6 +29,7 @@ def test_nonlinear_numeric_relationship_uses_mutual_information():
     pair = report["top_relationships"][0]
     assert pair["metric"] == "mutual_information_nats"
     assert pair["score"] > 0.05
+    assert pair["strong_association"] is None
 
 
 def test_mixed_categorical_numeric_relationship_is_reported():
