@@ -50,6 +50,16 @@ class DetectionRunSerializer(serializers.ModelSerializer):
     artifact_file = serializers.CharField(source="artifact_file.name", read_only=True)
 
     def validate_dataset(self, dataset):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        is_admin = bool(user and user.is_authenticated and (
+            user.is_staff or user.is_superuser or user.groups.filter(name="Administrator").exists()
+        ))
+        if user and user.is_authenticated and not is_admin:
+            if dataset.created_by_id != user.pk and not (
+                dataset.project_id and _can_access_project(user, dataset.project, write=True)
+            ):
+                raise serializers.ValidationError("You can run experiments only on datasets you own or can access through a research project.")
         if dataset.status != DatasetRecord.Status.APPROVED:
             raise serializers.ValidationError(
                 "The dataset must pass basic CSV checks and receive research approval before a run can be queued."
@@ -275,10 +285,13 @@ class CrossDatasetEvaluationSerializer(serializers.ModelSerializer):
             or user.groups.filter(name="Administrator").exists()
         ))
         if user and user.is_authenticated and not is_admin:
-            if source.created_by_id != user.pk or target.created_by_id != user.pk:
-                raise serializers.ValidationError(
-                    "You can evaluate only datasets registered in your own workspace."
-                )
+            for dataset in (source, target):
+                if dataset.created_by_id != user.pk and not (
+                    dataset.project_id and _can_access_project(user, dataset.project, write=True)
+                ):
+                    raise serializers.ValidationError(
+                        "You can evaluate only datasets you own or can access through a research project."
+                    )
         return attrs
 
     class Meta:
