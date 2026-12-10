@@ -21,6 +21,7 @@ const navigation = [
   { section: "GOVERNANCE", label: "Audit trail", icon: "≋" },
   { section: "GOVERNANCE", label: "System health", icon: "⌁" },
   { section: "ACCOUNT", label: "Billing", icon: "KSh" },
+  { section: "ACCOUNT", label: "Account security", icon: "⌑" },
 ];
 
 const pageDescriptions = {
@@ -41,6 +42,7 @@ const pageDescriptions = {
   "Audit trail": "Review append-only records of workspace actions and approval decisions.",
   "System health": "Check API and database availability and inspect the latest recorded worker activity.",
   Billing: "Manage your SentinelAI plan, M-Pesa payments and subscription history.",
+  "Account security": "Review active sign-in sessions and revoke sessions you no longer recognise.",
   "User management": "Manage workspace accounts and role assignments using protected administration.",
 };
 
@@ -244,6 +246,7 @@ function App() {
   const [auditEvents, setAuditEvents] = useState([]);
   const [systemHealth, setSystemHealth] = useState(null);
   const [billingData, setBillingData] = useState(null);
+  const [userSessions, setUserSessions] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -256,7 +259,10 @@ function App() {
     if (!user) return;
     setError("");
     try {
-      if (active === "Billing") {
+      if (active === "Account security") {
+        const data = await apiRequest("/auth/sessions/");
+        setUserSessions(data.sessions || []);
+      } else if (active === "Billing") {
         const data = await apiRequest("/billing/");
         setBillingData(data);
       } else if (active === "Overview") {
@@ -568,6 +574,16 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function revokeUserSession(sessionId) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest(`/auth/sessions/${sessionId}/`, { method: "DELETE" });
+      setNotice("The selected session has been revoked.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
   async function signOut() {
     try {
       await apiRequest("/auth/logout/", { method: "POST", body: "{}" });
@@ -738,6 +754,7 @@ function App() {
           {active === "Research reports" && <ResearchReportsPage runs={runs} alerts={alerts} auditEvents={auditEvents} datasets={datasets} onNavigate={navigateTo} />}
           {active === "System health" && <SystemHealthPage health={systemHealth} apiStatus={apiStatus} overview={overview} runs={runs} />}
           {active === "Billing" && <BillingPage billing={billingData} onStartPayment={startMpesaPayment} onRefresh={loadWorkspace} busy={busy} />}
+          {active === "Account security" && <AccountSecurityPage sessions={userSessions} onRevoke={revokeUserSession} busy={busy} />}
           {active === "User management" && isAdministrator && <UserManagementPage />}
           <footer className="page-footer"><span>SentinelAI · Research prototype</span><span>NO UNVERIFIED DETECTION METRICS ARE DISPLAYED</span></footer>
         </section>
@@ -747,6 +764,21 @@ function App() {
 }
 
 
+
+
+function AccountSecurityPage({ sessions, onRevoke, busy }) {
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Account security</h3><p>Review active SentinelAI sign-in sessions and revoke sessions that are no longer trusted.</p></div></div>
+    <div className="billing-notice"><strong>Session privacy</strong><p>Session identifiers are represented by one-way SHA-256 digests in this interface. Raw Django session keys are never returned. Revoking a session removes its server-side session record; it does not reveal the device's IP address or browser fingerprint.</p></div>
+    <DataTable columns={[
+      {key:"id",label:"Session reference",render:(item)=>item.id.slice(0,16)+"…"},
+      {key:"is_current",label:"This session",render:(item)=>item.is_current ? "Current browser" : "Other session"},
+      {key:"expires_at",label:"Expires",render:(item)=>item.expires_at ? new Date(item.expires_at).toLocaleString() : "—"},
+      {key:"action",label:"Action",render:(item)=>item.is_current ? "Sign out to end this session" : <button className="secondary-button" type="button" disabled={busy} onClick={()=>onRevoke(item.id)}>Revoke session</button>},
+    ]} rows={sessions} emptyTitle="No active sessions found" emptyDetail="Sign in again if you expect to see an active browser session." />
+    <p className="upload-hint">If you suspect account compromise, revoke unfamiliar sessions and change your password. Email verification and security-event notifications are still being developed.</p>
+  </section>;
+}
 
 function BillingPage({ billing, onStartPayment, onRefresh, busy }) {
   const [phoneNumber, setPhoneNumber] = useState("");
