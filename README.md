@@ -19,7 +19,7 @@ The project investigates whether explainable and resource-conscious machine-lear
 
 1. Build a reproducible data inspection, preparation, training, and evaluation workflow.
 2. Compare baseline classifiers on documented, labelled network-flow datasets.
-3. examine class imbalance, threshold selection, duplicate records, and potential feature leakage.
+3. Examine class imbalance, threshold selection, duplicate records, and potential feature leakage.
 4. Provide bounded SHAP explanations for selected model predictions.
 5. Present model outputs through an analyst workflow with review and audit history.
 6. Measure detection quality and computational cost under documented experimental conditions.
