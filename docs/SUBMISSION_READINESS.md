@@ -30,7 +30,7 @@ Migration run #6: https://github.com/Moana-star/SentinelAI/actions/runs/47335958
 
 ## Production deployment
 
-**Public examiner URL:** https://sentinelai-ruddy-pi.vercel.app
+**Public examiner URL:** https://https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app
 
 The production deployment from the merged `main` commit is READY. The public domain serves the SentinelAI-branded login page without Vercel SSO.
 
