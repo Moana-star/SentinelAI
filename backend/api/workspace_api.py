@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from .models import AuditEvent
 from .notifications import notify_user
@@ -180,6 +181,8 @@ def models_q_project_access(user):
 
 
 class ThreatIntelligenceViewSet(viewsets.ReadOnlyModelViewSet):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "threat_intelligence"
     serializer_class = ThreatIntelligenceRecordSerializer
     permission_classes = [IsResearchRole]
     queryset = ThreatIntelligenceRecord.objects.all()
