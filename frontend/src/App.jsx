@@ -699,7 +699,6 @@ function App() {
       } else {
         setNotice("The payment is still awaiting Safaricom confirmation. Use Refresh status in Billing; do not initiate another payment unless the first request has failed.");
       }
-      await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
