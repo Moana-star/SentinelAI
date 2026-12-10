@@ -78,8 +78,14 @@ class ThreatIntelligenceRecordSerializer(serializers.ModelSerializer):
 
 class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
     serializer_class = InstitutionWorkspaceSerializer
-    permission_classes = [IsResearchRole, HasResearcherEntitlement]
+    permission_classes = [IsResearchRole]
     queryset = InstitutionWorkspace.objects.prefetch_related("memberships__user").all()
+
+    def get_permissions(self):
+        result = [permission() for permission in self.permission_classes]
+        if self.request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            result.append(HasResearcherEntitlement())
+        return result
 
     def get_queryset(self):
         if _admin(self.request.user):
@@ -137,9 +143,15 @@ class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
 
 
 class ResearchProjectViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsResearchRole, HasResearcherEntitlement]
+    permission_classes = [IsResearchRole]
     serializer_class = ResearchProjectSerializer
     queryset = ResearchProject.objects.select_related("workspace", "owner").all()
+
+    def get_permissions(self):
+        result = [permission() for permission in self.permission_classes]
+        if self.request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            result.append(HasResearcherEntitlement())
+        return result
 
     def get_queryset(self):
         user = self.request.user
@@ -175,6 +187,7 @@ class ResearchProjectViewSet(viewsets.ModelViewSet):
         if not member:
             return Response({"detail": "Active user was not found."}, status=status.HTTP_404_NOT_FOUND)
         membership, created = ProjectMembership.objects.update_or_create(project=project, user=member, defaults={"role": role})
+        AuditEvent.objects.create(actor=request.user, action=AuditEvent.Action.UPDATE, entity_type="ProjectMembership", entity_id=str(membership.pk), summary=f"Changed project membership for {member.get_username()}", metadata={"project_id": str(project.pk), "role": role})
         return Response({"id": str(membership.pk), "user": member.pk, "username": member.get_username(), "role": membership.role}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
@@ -184,11 +197,17 @@ def models_q_project_access(user):
 
 
 class ThreatIntelligenceViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [IsResearchRole, HasResearcherEntitlement]
+    permission_classes = [IsResearchRole]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "threat_intelligence"
     serializer_class = ThreatIntelligenceRecordSerializer
     queryset = ThreatIntelligenceRecord.objects.all()
+
+    def get_permissions(self):
+        result = [permission() for permission in self.permission_classes]
+        if self.request.method == "POST":
+            result.append(HasResearcherEntitlement())
+        return result
 
     def get_queryset(self):
         user = self.request.user
