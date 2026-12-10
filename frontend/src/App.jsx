@@ -533,6 +533,16 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function patchCase(item, values) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/cases/" + item.id + "/", { method: "PATCH", body: JSON.stringify(values) });
+      setNotice("Case record updated and audited.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
   async function addCaseNote(caseId, message) {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -741,6 +751,7 @@ function App() {
             ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified production detection run produces them. Repository CI benchmarks do not populate this queue." actionLabel="Open detection runs" onAction={() => navigateTo("Detection runs")} />
           </section>}
 
+          {active === "Cases" && <CasesPage cases={cases} alerts={alerts} events={caseEvents} evidence={caseEvidence} busy={busy} readOnly={isResearchEvaluator} onCreate={createCase} onPatch={patchCase} onNote={addCaseNote} onUpload={uploadCaseEvidence} />}
           {active === "Investigations" && <section className="content-panel">
             <div className="panel-heading"><div><h3>Incident investigations</h3><p>Record analyst notes, status and review outcomes.</p></div></div>
             {!isResearchEvaluator && <form className="workflow-form compact-form" onSubmit={submitInvestigation}>
@@ -1566,3 +1577,83 @@ function ThreatIntelligencePage({ records, workspaces, onRefresh, busy }) {
     <p className="upload-hint">VirusTotal requires VIRUSTOTAL_API_KEY in the server environment. Without it, the API returns a configuration error and stores no fabricated result. Provider verdicts are time-bound third-party intelligence, not confirmed incidents or SentinelAI detections. Only public IPv4 addresses are accepted; private, loopback and link-local addresses are rejected.</p>
   </section>;
 }
+
+function CasesPage({ cases, alerts, events, evidence, busy, readOnly, onCreate, onPatch, onNote, onUpload }) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [selectedAlerts, setSelectedAlerts] = useState([]);
+  const [selectedCase, setSelectedCase] = useState("");
+  const [note, setNote] = useState("");
+  const [evidenceFile, setEvidenceFile] = useState(null);
+  const [evidenceDescription, setEvidenceDescription] = useState("");
+  const activeCase = cases.find(item => String(item.id) === String(selectedCase)) || cases[0];
+  const caseEvents = events.filter(item => String(item.case) === String(activeCase?.id));
+  const caseEvidence = evidence.filter(item => String(item.case) === String(activeCase?.id));
+  async function create(event) {
+    event.preventDefault();
+    if (!title.trim()) return;
+    await onCreate({ title: title.trim(), description, priority, alerts: selectedAlerts });
+    setTitle(""); setDescription(""); setPriority("medium"); setSelectedAlerts([]);
+  }
+  async function addNote(event) {
+    event.preventDefault();
+    if (!activeCase || !note.trim()) return;
+    await onNote(activeCase.id, note.trim()); setNote("");
+  }
+  async function uploadEvidence(event) {
+    event.preventDefault();
+    if (!activeCase || !evidenceFile) return;
+    await onUpload(activeCase.id, evidenceFile, evidenceDescription);
+    setEvidenceFile(null); setEvidenceDescription("");
+    event.currentTarget.reset();
+  }
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Case management</h3><p>Group alerts, document decisions, manage case status and preserve private evidence with an auditable timeline.</p></div></div>
+    {!readOnly && <form className="workflow-form compact-form" onSubmit={create}>
+      <label>Case title<input required maxLength="200" value={title} onChange={e=>setTitle(e.target.value)} /></label>
+      <label>Priority<select value={priority} onChange={e=>setPriority(e.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label>
+      <label className="wide-field">Description<textarea rows="2" maxLength="5000" value={description} onChange={e=>setDescription(e.target.value)} /></label>
+      <fieldset className="wide-field"><legend>Link alerts (optional)</legend><div className="status-list">{alerts.map(a=><label key={a.id}><input type="checkbox" checked={selectedAlerts.includes(a.id)} onChange={e=>setSelectedAlerts(current=>e.target.checked?[...current,a.id]:current.filter(id=>id!==a.id))} /> {a.predicted_label} · {a.severity} · {String(a.id).slice(0,8)}</label>)}</div></fieldset>
+      <button className="primary-button" disabled={busy || !title.trim()}>Open case →</button>
+    </form>}
+    <div className="section-title-row"><h3>Cases</h3></div>
+    <DataTable columns={[
+      {key:"case_reference",label:"Reference"},{key:"title",label:"Case"},{key:"priority",label:"Priority"},
+      {key:"status",label:"Status"},{key:"outcome",label:"Outcome"},{key:"alert_count",label:"Alerts"},
+      {key:"created_at",label:"Opened",render:r=>new Date(r.created_at).toLocaleString()},
+      {key:"select",label:"Review",render:r=><button className="small-action" type="button" onClick={()=>setSelectedCase(r.id)}>Open</button>}
+    ]} rows={cases} emptyTitle="No cases yet" emptyDetail="Open a case to bring related alerts, evidence and analyst notes into one review record." />
+    {activeCase && <div className="analytics-card" style={{marginTop:24}}>
+      <div className="section-title-row"><div><h3>{activeCase.case_reference} · {activeCase.title}</h3><p>{activeCase.description || "No case description recorded."}</p></div></div>
+      <label className="field-label">Selected case<select value={activeCase.id} onChange={e=>setSelectedCase(e.target.value)}>{cases.map(item=><option key={item.id} value={item.id}>{item.case_reference} · {item.title}</option>)}</select></label>
+      <div className="workflow-form compact-form">
+        <label>Case status<select value={activeCase.status} disabled={busy || readOnly} onChange={e=>onPatch(activeCase,{status:e.target.value})}><option value="open">Open</option><option value="investigating">Investigating</option><option value="contained">Contained</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
+        <label>Outcome<select value={activeCase.outcome} disabled={busy || readOnly} onChange={e=>onPatch(activeCase,{outcome:e.target.value})}><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="false_positive">False positive</option><option value="inconclusive">Inconclusive</option></select></label>
+      </div>
+      <p className="upload-hint">Linked alerts: {alerts.filter(a=>(activeCase.alerts||[]).includes(a.id)).map(a=>a.predicted_label).join(", ") || "None"}</p>
+      {!readOnly && <>
+        <form className="workflow-form compact-form" onSubmit={addNote}>
+          <label className="wide-field">Append case note<textarea rows="3" maxLength="5000" value={note} onChange={e=>setNote(e.target.value)} placeholder="Record an observation, action or decision…" /></label>
+          <button className="secondary-button" disabled={busy || !note.trim()}>Add note</button>
+        </form>
+        <form className="workflow-form compact-form" onSubmit={uploadEvidence}>
+          <label>Evidence file<input required type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.txt,.json" onChange={e=>setEvidenceFile(e.target.files?.[0]||null)} /></label>
+          <label>Evidence description<input maxLength="500" value={evidenceDescription} onChange={e=>setEvidenceDescription(e.target.value)} /></label>
+          <button className="secondary-button" disabled={busy || !evidenceFile}>Upload private evidence</button>
+        </form>
+      </>}
+      <div className="section-title-row"><h3>Evidence register</h3></div>
+      <DataTable columns={[
+        {key:"file_name",label:"File"},{key:"content_type",label:"Type"},{key:"file_size",label:"Bytes"},
+        {key:"sha256",label:"SHA-256",render:r=><code>{r.sha256}</code>},
+        {key:"created_at",label:"Uploaded",render:r=>new Date(r.created_at).toLocaleString()},
+        {key:"download",label:"Private download",render:r=><a href={r.download_url}>Download</a>}
+      ]} rows={caseEvidence} emptyTitle="No evidence attached" emptyDetail="Upload an authorised PDF, image or text evidence file." />
+      <div className="section-title-row"><h3>Case timeline</h3></div>
+      <div className="status-list">{caseEvents.map(item=><div key={item.id}><span><b>{item.event_type.replaceAll("_"," ")}</b><br/><small>{new Date(item.created_at).toLocaleString()} · {item.actor_username||"System"}</small><br/>{item.message}</span></div>)}</div>
+    </div>}
+    {readOnly && <p className="upload-hint">Research Evaluator access is read-only. Analysts and administrators can update cases and add evidence.</p>}
+  </section>;
+}
+
