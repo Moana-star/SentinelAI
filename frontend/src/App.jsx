@@ -230,6 +230,9 @@ function App() {
   const [runs, setRuns] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [investigations, setInvestigations] = useState([]);
+  const [investigationEvents, setInvestigationEvents] = useState([]);
+  const [selectedInvestigationId, setSelectedInvestigationId] = useState("");
+  const [investigationNote, setInvestigationNote] = useState("");
   const [auditEvents, setAuditEvents] = useState([]);
   const [systemHealth, setSystemHealth] = useState(null);
   const [billingData, setBillingData] = useState(null);
@@ -276,10 +279,14 @@ function App() {
         const data = await apiRequest("/alerts/");
         setAlerts(data.results || data);
       } else if (active === "Investigations") {
-        const data = await apiRequest("/investigations/");
-        setInvestigations(data.results || data);
-        const alertData = await apiRequest("/alerts/");
+        const [data, alertData, eventData] = await Promise.all([
+          apiRequest("/investigations/"), apiRequest("/alerts/"), apiRequest("/investigation-events/"),
+        ]);
+        const records = data.results || data;
+        setInvestigations(records);
         setAlerts(alertData.results || alertData);
+        setInvestigationEvents(eventData.results || eventData);
+        setSelectedInvestigationId((current) => records.some((item) => String(item.id) === String(current)) ? current : String(records[0]?.id || ""));
       } else if (active === "Audit trail") {
         const data = await apiRequest("/audit-events/");
         setAuditEvents(data.results || data);
@@ -440,6 +447,23 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function addInvestigationNote(event) {
+    event.preventDefault();
+    const message = investigationNote.trim();
+    if (!selectedInvestigationId || !message) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/investigation-events/", {
+        method: "POST",
+        body: JSON.stringify({ investigation: selectedInvestigationId, message }),
+      });
+      setInvestigationNote("");
+      setNotice("Investigation timeline note recorded.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
   async function updateInvestigation(item, status, outcome) {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -595,7 +619,19 @@ function App() {
               { key: "alert", label: "Alert", render: (r) => alerts.find((a) => a.id === r.alert)?.predicted_label || String(r.alert).slice(0, 8) },
               { key: "status", label: "Status" }, { key: "outcome", label: "Outcome" }, { key: "notes", label: "Analyst notes" },
               { key: "actions", label: "Update", render: (r) => <div className="inline-actions"><select aria-label="Investigation status" value={r.status} disabled={busy || isResearchEvaluator} onChange={(e) => updateInvestigation(r, e.target.value, r.outcome)}><option value="open">Open</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option></select><select aria-label="Investigation outcome" value={r.outcome} disabled={busy || isResearchEvaluator} onChange={(e) => updateInvestigation(r, r.status, e.target.value)}><option value="pending">Pending</option><option value="true_positive">True positive</option><option value="false_positive">False positive</option><option value="inconclusive">Inconclusive</option></select></div> },
-            ]} rows={investigations} emptyTitle="No investigations opened" emptyDetail="Investigations are opened from persisted alerts. Once an alert exists, record the evidence, analyst notes and outcome here." actionLabel="Review threat alerts" onAction={() => navigateTo("Threat alerts")} />
+            ]} rows={investigations.map((item) => ({ ...item, timeline_action: item.id }))} emptyTitle="No investigations opened" emptyDetail="Investigations are opened from persisted alerts. Once an alert exists, record the evidence, analyst notes and outcome here." actionLabel="Review threat alerts" onAction={() => navigateTo("Threat alerts")} />
+            {!!investigations.length && <div className="analytics-card" style={{ marginTop: 24 }}>
+              <div className="section-title-row"><div><h3>Investigation timeline</h3><p>Append-only notes and system-recorded status or assignment changes for the selected investigation.</p></div></div>
+              <label className="field-label">Selected investigation<select value={selectedInvestigationId} onChange={(e) => setSelectedInvestigationId(e.target.value)}>
+                {investigations.map((item) => <option key={item.id} value={item.id}>{String(item.id).slice(0, 8)} · {alerts.find((alert) => alert.id === item.alert)?.predicted_label || "Alert"} · {item.status}</option>)}
+              </select></label>
+              <div className="status-list">{investigationEvents.filter((item) => String(item.investigation) === String(selectedInvestigationId)).map((item) => <div key={item.id} style={{ alignItems: "flex-start", gap: 16 }}><span><b>{item.event_type.replaceAll("_", " ")}</b><br /><small>{new Date(item.created_at).toLocaleString()} · {item.actor_username || "System"}</small><br />{item.message}</span></div>)}</div>
+              {!isResearchEvaluator && <form className="workflow-form compact-form" onSubmit={addInvestigationNote}>
+                <label>Add an analyst note<textarea value={investigationNote} onChange={(e) => setInvestigationNote(e.target.value)} maxLength={5000} rows={3} placeholder="Record an observation, evidence reference or next action…" /></label>
+                <button className="primary-button" type="submit" disabled={busy || !investigationNote.trim()}>Add timeline note <span>→</span></button>
+              </form>}
+              {isResearchEvaluator && <p className="upload-hint">Research Evaluator access is read-only. An analyst or administrator can add timeline notes.</p>}
+            </div>}
           </section>}
 
           {active === "Audit trail" && <section className="content-panel">
