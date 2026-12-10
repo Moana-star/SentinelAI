@@ -22,6 +22,7 @@ class DatasetRecord(TimestampedModel):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=160)
+    project = models.ForeignKey("api.ResearchProject", on_delete=models.SET_NULL, null=True, blank=True, related_name="datasets")
     source = models.CharField(max_length=80, default="CICIDS2017")
     file_name = models.CharField(max_length=255)
     source_file = models.FileField(upload_to="sentinelai/datasets/%Y/%m/", blank=True, max_length=512)
@@ -299,6 +300,7 @@ class SecurityCase(TimestampedModel):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     case_reference = models.CharField(max_length=36, unique=True, default=uuid.uuid4)
+    project = models.ForeignKey("api.ResearchProject", on_delete=models.SET_NULL, null=True, blank=True, related_name="cases")
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     priority = models.CharField(max_length=12, choices=Priority.choices, default=Priority.MEDIUM)
