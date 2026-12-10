@@ -114,3 +114,42 @@ class ThreatIntelligenceRecord(models.Model):
 
     def __str__(self):
         return f"{self.indicator_type}: {self.indicator}"
+
+
+class WorkspaceInvitation(models.Model):
+    """Single-use, email-bound invitation to join an institution workspace."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        InstitutionWorkspace, on_delete=models.CASCADE, related_name="invitations"
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="sent_workspace_invitations",
+    )
+    email = models.EmailField(max_length=254)
+    role = models.CharField(
+        max_length=16,
+        choices=[
+            ("admin", "Workspace administrator"),
+            ("analyst", "Security analyst"),
+            ("researcher", "Researcher"),
+            ("viewer", "Read-only viewer"),
+        ],
+        default="viewer",
+    )
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["workspace", "email", "expires_at"], name="api_ws_invite_lookup_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.email} · {self.workspace} · {self.role}"
+
