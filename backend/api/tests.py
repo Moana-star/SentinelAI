@@ -1,4 +1,6 @@
 from datetime import timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from django.test import TestCase
 from django.core.management import call_command
@@ -18,6 +20,7 @@ class HealthCheckTests(TestCase):
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APIClient, APITestCase
+from .research_audit import audit_research_csv
 from .models import Alert, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase, Subscription, UserNotification
 
 
@@ -426,3 +429,27 @@ class UserNotificationTests(APITestCase):
         self.assertEqual(update.status_code, 404)
         self.notification.refresh_from_db()
         self.assertFalse(self.notification.is_read)
+
+
+
+class NumericFeatureRedundancyAuditTests(TestCase):
+    def test_audit_reports_high_numeric_feature_correlation_without_removing_columns(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "numeric-correlation.csv"
+            rows = ["bytes_in,bytes_out,label"]
+            rows.extend(
+                f"{value},{value * 3},{'BENIGN' if value % 2 == 0 else 'DoS'}"
+                for value in range(1, 121)
+            )
+            path.write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+            result = audit_research_csv(path, target_column="label")
+
+        redundancy = result["numeric_feature_redundancy"]
+        self.assertEqual(redundancy["method"], "pearson")
+        self.assertEqual(redundancy["sample_size"], 120)
+        self.assertGreaterEqual(redundancy["high_correlation_pair_count"], 1)
+        self.assertTrue(any(
+            item["left_column"] == "bytes_in" and item["right_column"] == "bytes_out"
+            for item in redundancy["high_correlation_pairs"]
+        ))
+        self.assertIn("numeric_feature_redundancy", result)
