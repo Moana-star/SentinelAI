@@ -117,9 +117,10 @@ The following items are not represented as complete by this release and require 
     - Add read/unread state, user scoping and notification retention.
     - Email delivery requires verified sender configuration and retry handling.
 
-13. **Account security**
-    - Verify email ownership before enabling account recovery.
-    - Add session listing/revocation, login throttling, security event logging and administrator role-change audit.
+13. **Account security — partially implemented**
+    - Login throttling and password reset are already present.
+    - Adds authenticated session listing and per-session revocation, using SHA-256 session references rather than exposing raw session keys. Revocation is owner-scoped and audit-logged.
+    - Remaining: verify email ownership before enabling account recovery, record richer login/device security events, administrator role-change audit, and add notification-based suspicious-login alerts.
     - Preserve the existing least-privilege Research Evaluator default.
 
 ### Production readiness
@@ -144,4 +145,4 @@ A capability is complete only when:
 
 ## Current release boundary
 
-This branch now includes a strict source/target cross-dataset evaluation workflow, measured leakage reporting already present in the ML runner, multi-alert case management, case timelines and owner-scoped private evidence upload/download. These features have passed or are awaiting CI verification at the current branch head; they have not yet passed a fresh deployed-preview or two-account production-storage acceptance test. Institutional tenancy, provider-backed threat intelligence, notifications, stronger session controls, backend subscription entitlements, formal evidence retention and production email verification remain outstanding.
+This branch now includes a strict source/target cross-dataset evaluation workflow, measured leakage reporting already present in the ML runner, multi-alert case management, case timelines and owner-scoped private evidence upload/download. These features have passed or are awaiting CI verification at the current branch head; they have not yet passed a fresh deployed-preview or two-account production-storage acceptance test. Institutional tenancy, provider-backed threat intelligence, notifications, backend subscription entitlements, formal evidence retention, email verification and richer account-security monitoring remain outstanding. Basic session listing/revocation is implemented but still requires deployed multi-account verification.
