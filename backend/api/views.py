@@ -1100,6 +1100,11 @@ class EvidenceAttachmentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"], url_path="download")
     def download(self, request, pk=None):
         attachment = self.get_object()
+        if attachment.purged_at is not None or not attachment.file:
+            return Response(
+                {"detail": "This evidence file has been purged under its retention policy; its audit metadata is retained."},
+                status=status.HTTP_410_GONE,
+            )
         if attachment.scan_status != EvidenceAttachment.ScanStatus.CLEAN:
             return Response(
                 {
