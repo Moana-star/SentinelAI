@@ -129,6 +129,7 @@ This is an illustrative payload only. Replace the sample columns, benign label, 
 | GET | `/api/overview/` | Persisted dashboard counts |
 | GET | `/api/auth/sessions/` | List the authenticated user’s active sessions |
 | DELETE | `/api/auth/sessions/{session_id}/` | Revoke one of the authenticated user’s sessions |
+| GET, PATCH | `/api/notifications/` | List owner-scoped in-app notifications and update read state |
 | GET | `/api/datasets/` | List registered datasets |
 | GET, PATCH | `/api/datasets/{id}/` | Read/update non-provenance metadata |
 | POST | `/api/datasets/upload/` | Privately store and stream-inspect a labelled CSV |
@@ -143,6 +144,8 @@ This is an illustrative payload only. Replace the sample columns, benign label, 
 | GET, POST | `/api/investigation-events/` | Read scoped timeline events and append analyst notes; events cannot be edited or deleted |
 | GET | `/api/audit-events/` | Read audit history |
 | GET | `/api/health/` | Public service health check |
+
+In-app notifications are persisted per user and currently cover case creation/status/evidence, cross-dataset job queue/completion/failure, session revocation and verified subscription activation. The API allows users to list only their own notifications and change read state; notification content cannot be created or edited by clients. Email delivery is not enabled.
 
 Session management returns only SHA-256 digests of session keys, never the raw Django session key. Session listing and revocation are restricted to the authenticated user; revoking another user’s session returns not found. The current session can be ended through logout.
 
