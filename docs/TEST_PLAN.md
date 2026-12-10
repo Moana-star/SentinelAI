@@ -100,7 +100,7 @@ The tightened frontend dependency audit run #14 passed: `npm ci` from the commit
 - Encrypted PostgreSQL backup: https://github.com/Moana-star/SentinelAI/actions/runs/47831758332
 - Successful isolated database restore: https://github.com/Moana-star/SentinelAI/actions/runs/48058430047
 - Scheduled worker infrastructure check: https://github.com/Moana-star/SentinelAI/actions/runs/47831554129
-- Current Vercel production URL: https://sentinelai-ruddy-pi.vercel.app
+- Current shared Vercel preview URL: https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app
 - Repository: https://github.com/Moana-star/SentinelAI
 
 
