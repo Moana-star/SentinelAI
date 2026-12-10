@@ -174,7 +174,7 @@ def revoke_user_session(request, session_id):
         return Response({"detail": "Session was not found."}, status=status.HTTP_404_NOT_FOUND)
     for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
         identifier = hashlib.sha256(session.session_key.encode("utf-8")).hexdigest()
-        if not identifier == session_id:
+        if identifier != session_id:
             continue
         try:
             data = session.get_decoded()
