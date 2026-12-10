@@ -15,7 +15,7 @@ class HealthCheckTests(TestCase):
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APIClient, APITestCase
-from .models import Alert, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase
+from .models import Alert, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase, UserNotification
 
 
 class InvestigationTimelineTests(APITestCase):
@@ -250,6 +250,7 @@ class CaseManagementTests(APITestCase):
         case = SecurityCase.objects.get(pk=response.data["id"])
         self.assertEqual(case.alerts.count(), 2)
         self.assertEqual(CaseEvent.objects.filter(case=case, event_type=CaseEvent.EventType.CREATED).count(), 1)
+        self.assertTrue(UserNotification.objects.filter(user=self.owner, category=UserNotification.Category.CASE).exists())
 
         update = self.client.patch(
             f"/api/cases/{case.pk}/", {"status": SecurityCase.Status.INVESTIGATING},
@@ -347,3 +348,44 @@ class UserSessionManagementTests(APITestCase):
         denied = other_client.delete(f"/api/auth/sessions/{owner_session['id']}/")
         self.assertEqual(denied.status_code, 404)
         self.assertTrue(self.client.get("/api/auth/session/").data["authenticated"])
+
+
+
+class UserNotificationTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = User.objects.create_user(username="notice-owner", password="test-password-123")
+        self.other = User.objects.create_user(username="notice-other", password="test-password-123")
+        self.notification = UserNotification.objects.create(
+            user=self.owner,
+            category=UserNotification.Category.SYSTEM,
+            title="Worker update",
+            message="A research worker completed a task.",
+        )
+
+    def test_notifications_are_owner_scoped_and_can_be_marked_read(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.get("/api/notifications/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        updated = self.client.patch(
+            f"/api/notifications/{self.notification.pk}/",
+            {"is_read": True}, format="json",
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.notification.refresh_from_db()
+        self.assertTrue(self.notification.is_read)
+        self.assertIsNotNone(self.notification.read_at)
+
+    def test_other_user_cannot_read_or_change_notification(self):
+        self.client.force_authenticate(self.other)
+        response = self.client.get("/api/notifications/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 0)
+        update = self.client.patch(
+            f"/api/notifications/{self.notification.pk}/",
+            {"is_read": True}, format="json",
+        )
+        self.assertEqual(update.status_code, 404)
+        self.notification.refresh_from_db()
+        self.assertFalse(self.notification.is_read)
