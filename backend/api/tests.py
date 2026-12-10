@@ -62,8 +62,12 @@ class InvestigationTimelineTests(APITestCase):
 
     def test_opening_investigation_records_created_event_and_initial_note(self):
         self.client.force_authenticate(self.owner)
+        second_alert = Alert.objects.create(
+            detection_run=self.investigation.alert.detection_run, record_reference=2,
+            predicted_label="AnotherTestAttack", severity=Alert.Severity.LOW, confidence="0.600000",
+        )
         response = self.client.post("/api/investigations/", {
-            "alert": str(self.investigation.alert_id),
+            "alert": str(second_alert.pk),
             "notes": "Check the source record and compare the feature explanation.",
         }, format="json")
         self.assertEqual(response.status_code, 201)
