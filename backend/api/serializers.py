@@ -206,7 +206,22 @@ class CrossDatasetEvaluationSerializer(serializers.ModelSerializer):
         return value
 
     def validate_configuration(self, value):
-        return DetectionRunSerializer().validate_configuration(value)
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Configuration must be a JSON object.")
+        target_provenance = value.get("target_provenance")
+        source_configuration = {
+            key: item for key, item in value.items() if key != "target_provenance"
+        }
+        validated = DetectionRunSerializer().validate_configuration(source_configuration)
+        if not isinstance(target_provenance, dict):
+            raise serializers.ValidationError("target_provenance is required for the external test dataset.")
+        target_probe = DetectionRunSerializer().validate_configuration({
+            "benign_label": validated["benign_label"],
+            "feature_decisions": {},
+            "provenance": target_provenance,
+        })
+        validated["target_provenance"] = target_probe["provenance"]
+        return validated
 
     def validate(self, attrs):
         request = self.context.get("request")
