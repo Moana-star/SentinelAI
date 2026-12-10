@@ -56,9 +56,13 @@ async def scan(request: Request, authorization: str = Header(default="")):
                 raise HTTPException(status_code=413, detail="File exceeds scan size limit.")
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid content length.")
-    payload = await request.body()
-    if not payload or len(payload) > MAX_SCAN_BYTES:
-        raise HTTPException(status_code=413, detail="File is empty or exceeds scan size limit.")
+    payload = bytearray()
+    async for chunk in request.stream():
+        if len(payload) + len(chunk) > MAX_SCAN_BYTES:
+            raise HTTPException(status_code=413, detail="File exceeds scan size limit.")
+        payload.extend(chunk)
+    if not payload:
+        raise HTTPException(status_code=400, detail="File is empty.")
     try:
         return scan_bytes(payload)
     except (OSError, TimeoutError, RuntimeError) as exc:
