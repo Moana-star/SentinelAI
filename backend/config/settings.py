@@ -222,6 +222,7 @@ REST_FRAMEWORK = {
 default_upload_bytes = 4 * 1024 * 1024 if os.getenv("VERCEL") else 50 * 1024 * 1024
 MAX_DATASET_UPLOAD_BYTES = int(os.getenv("MAX_DATASET_UPLOAD_BYTES", str(default_upload_bytes)))
 MAX_DATASET_FILE_BYTES = int(os.getenv("MAX_DATASET_FILE_BYTES", str(2 * 1024 * 1024 * 1024)))
+MAX_EVIDENCE_ATTACHMENT_BYTES = int(os.getenv("MAX_EVIDENCE_ATTACHMENT_BYTES", str(10 * 1024 * 1024)))
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(
     os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", str(default_upload_bytes))
 )
