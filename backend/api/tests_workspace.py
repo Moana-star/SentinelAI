@@ -63,6 +63,28 @@ class WorkspaceAndProjectTests(APITestCase):
         response = self.client.post("/api/workspaces/", {"name": "No Entitlement", "slug": "no-entitlement"}, format="json")
         self.assertEqual(response.status_code, 403)
 
+    def test_expired_or_free_researcher_can_read_but_not_mutate_workspaces(self):
+        user = get_user_model().objects.create_user(username="free-workspace-reader", password="test-password-123")
+        role, _ = Group.objects.get_or_create(name="Security Analyst")
+        user.groups.add(role)
+        self.client.force_authenticate(user)
+        listing = self.client.get("/api/workspaces/")
+        self.assertEqual(listing.status_code, 200)
+        create = self.client.post("/api/workspaces/", {"name": "Blocked Lab", "slug": "blocked-lab"}, format="json")
+        self.assertEqual(create.status_code, 403)
+
+    def test_project_membership_change_is_audited(self):
+        from .models import AuditEvent
+        project = ResearchProject.objects.create(owner=self.owner, title="Audited project", slug="audited-project")
+        self.client.force_authenticate(self.owner)
+        response = self.client.post(
+            f"/api/projects/{project.pk}/members/",
+            {"username": self.member.username, "role": "researcher"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(AuditEvent.objects.filter(entity_type="ProjectMembership", summary__icontains=self.member.username).exists())
+
     def test_project_records_are_owner_scoped(self):
         project = ResearchProject.objects.create(owner=self.owner, title="Private project", slug="private-project")
         self.client.force_authenticate(self.outsider)
