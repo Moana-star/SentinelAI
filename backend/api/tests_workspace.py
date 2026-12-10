@@ -32,7 +32,8 @@ class WorkspaceAndProjectTests(APITestCase):
         self.client.force_authenticate(self.outsider)
         listing = self.client.get("/api/workspaces/")
         self.assertEqual(listing.status_code, 200)
-        self.assertEqual(len(listing.data.get("results", listing.data)), 0)
+        records = listing.data.get("results", listing.data) if isinstance(listing.data, dict) else listing.data
+        self.assertEqual(len(records), 0)
 
     def test_workspace_member_can_read_but_viewer_cannot_create_project(self):
         workspace = InstitutionWorkspace.objects.create(name="Research Lab", slug="research-lab", owner=self.owner)
@@ -67,7 +68,8 @@ class WorkspaceAndProjectTests(APITestCase):
         self.client.force_authenticate(self.outsider)
         response = self.client.get("/api/projects/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data.get("results", response.data)), 0)
+        records = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
+        self.assertEqual(len(records), 0)
 
 
 class ThreatIndicatorValidationTests(APITestCase):
