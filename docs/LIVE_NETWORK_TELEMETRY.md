@@ -37,10 +37,10 @@ On a Linux host or VM where you are authorised to monitor traffic, configure Sur
 ```bash
 export SENTINELAI_API_URL="https://<your-production-host>"
 export SENTINELAI_SENSOR_TOKEN="<registered-one-time-token>"
-python tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json
+python tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json --follow
 ```
 
-The forwarder sends flow records in batches of 100. Keep the token in a host secret manager or protected service environment, restrict file permissions, and run the process under a dedicated unprivileged account. Do not collect traffic from networks without explicit authorisation.
+With `--follow`, the forwarder tails new EVE log entries and sends flow records in batches of 100 (or flushes a partial batch after two seconds). Without `--follow`, it forwards the existing file once and exits. Keep the token in a host secret manager or protected service environment, restrict file permissions, and run the process under a dedicated unprivileged account. Do not collect traffic from networks without explicit authorisation.
 
 ## Important processing boundary
 
