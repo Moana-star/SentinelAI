@@ -308,9 +308,10 @@ function App() {
         const data = await apiRequest("/alerts/");
         setAlerts(data.results || data);
       } else if (active === "Cases") {
-        const [caseData, alertData, eventData, evidenceData] = await Promise.all([
-          apiRequest("/cases/"), apiRequest("/alerts/"), apiRequest("/case-events/"), apiRequest("/case-evidence/"),
+        const [caseData, alertData, eventData, evidenceData, projectData] = await Promise.all([
+          apiRequest("/cases/"), apiRequest("/alerts/"), apiRequest("/case-events/"), apiRequest("/case-evidence/"), apiRequest("/projects/"),
         ]);
+        setResearchProjects(projectData.results || projectData);
         setCases(caseData.results || caseData);
         setAlerts(alertData.results || alertData);
         setCaseEvents(eventData.results || eventData);
@@ -754,7 +755,7 @@ function App() {
             ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified production detection run produces them. Repository CI benchmarks do not populate this queue." actionLabel="Open detection runs" onAction={() => navigateTo("Detection runs")} />
           </section>}
 
-          {active === "Cases" && <CasesPage cases={cases} alerts={alerts} events={caseEvents} evidence={caseEvidence} busy={busy} readOnly={isResearchEvaluator} currentUserId={user.user_id} onCreate={createCase} onPatch={patchCase} onNote={addCaseNote} onUpload={uploadCaseEvidence} />}
+          {active === "Cases" && <CasesPage cases={cases} alerts={alerts} events={caseEvents} evidence={caseEvidence} projects={researchProjects} busy={busy} readOnly={isResearchEvaluator} currentUserId={user.user_id} onCreate={createCase} onPatch={patchCase} onNote={addCaseNote} onUpload={uploadCaseEvidence} />}
           {active === "Investigations" && <section className="content-panel">
             <div className="panel-heading"><div><h3>Incident investigations</h3><p>Record analyst notes, status and review outcomes.</p></div></div>
             {!isResearchEvaluator && <form className="workflow-form compact-form" onSubmit={submitInvestigation}>
@@ -1581,10 +1582,11 @@ function ThreatIntelligencePage({ records, workspaces, onRefresh, busy }) {
   </section>;
 }
 
-function CasesPage({ cases, alerts, events, evidence, busy, readOnly, currentUserId, onCreate, onPatch, onNote, onUpload }) {
+function CasesPage({ cases, alerts, events, evidence, projects, busy, readOnly, currentUserId, onCreate, onPatch, onNote, onUpload }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("medium");
+  const [project, setProject] = useState("");
   const [selectedAlerts, setSelectedAlerts] = useState([]);
   const [selectedCase, setSelectedCase] = useState("");
   const [note, setNote] = useState("");
@@ -1596,8 +1598,8 @@ function CasesPage({ cases, alerts, events, evidence, busy, readOnly, currentUse
   async function create(event) {
     event.preventDefault();
     if (!title.trim()) return;
-    await onCreate({ title: title.trim(), description, priority, alerts: selectedAlerts });
-    setTitle(""); setDescription(""); setPriority("medium"); setSelectedAlerts([]);
+    await onCreate({ title: title.trim(), description, priority, alerts: selectedAlerts, project: project || null });
+    setTitle(""); setDescription(""); setPriority("medium"); setProject(""); setSelectedAlerts([]);
   }
   async function addNote(event) {
     event.preventDefault();
