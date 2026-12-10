@@ -711,6 +711,7 @@ function App() {
               <label>Source<select value={datasetForm.source} onChange={(e) => setDatasetForm({ ...datasetForm, source: e.target.value })}><option>CICIDS2017</option><option>UNSW-NB15</option><option>Other</option></select></label>
               <label className="wide-field">Labelled CSV file<input key={datasetFile?.name || "no-file"} required type="file" accept=".csv,text/csv" onChange={(e) => setDatasetFile(e.target.files?.[0] || null)} /></label>
               <label>Target column<input required value={datasetForm.target_column} onChange={(e) => setDatasetForm({ ...datasetForm, target_column: e.target.value })} /></label>
+              <label>Research project<select value={datasetForm.project} onChange={(e) => setDatasetForm({ ...datasetForm, project: e.target.value })}><option value="">Personal dataset</option>{researchProjects.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
               <span className="upload-hint">CSV files upload directly to private Blob storage. SentinelAI automatically inspects the file and records row counts, feature counts, labels and schema review flags. Research approval remains a separate human-reviewed step.</span>
               <label className="wide-field">Notes<textarea value={datasetForm.notes} onChange={(e) => setDatasetForm({ ...datasetForm, notes: e.target.value })} rows="2" placeholder="Source URL, acquisition date, provenance…" /></label>
               <button className="primary-button" disabled={busy} type="submit">{busy ? "Uploading…" : "Upload and inspect CSV"} <span>→</span></button>
@@ -1618,6 +1619,7 @@ function CasesPage({ cases, alerts, events, evidence, projects, busy, readOnly, 
     {!readOnly && <form className="workflow-form compact-form" onSubmit={create}>
       <label>Case title<input required maxLength="200" value={title} onChange={e=>setTitle(e.target.value)} /></label>
       <label>Priority<select value={priority} onChange={e=>setPriority(e.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label>
+      <label>Research project<select value={project} onChange={e=>setProject(e.target.value)}><option value="">Personal case</option>{projects.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       <label className="wide-field">Description<textarea rows="2" maxLength="5000" value={description} onChange={e=>setDescription(e.target.value)} /></label>
       <fieldset className="wide-field"><legend>Link alerts (optional)</legend><div className="status-list">{alerts.map(a=><label key={a.id}><input type="checkbox" checked={selectedAlerts.includes(a.id)} onChange={e=>setSelectedAlerts(current=>e.target.checked?[...current,a.id]:current.filter(id=>id!==a.id))} /> {a.predicted_label} · {a.severity} · {String(a.id).slice(0,8)}</label>)}</div></fieldset>
       <button className="primary-button" disabled={busy || !title.trim()}>Open case →</button>
