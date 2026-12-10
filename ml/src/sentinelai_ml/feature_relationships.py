@@ -136,10 +136,11 @@ def audit_feature_relationships(
             "feature_b_type": right_kind,
             "metric": metric,
             "score": round(float(score), 6),
-            "strong_association": bool(
-                score >= strong_association_threshold
-                if metric != "mutual_information_nats"
-                else score >= strong_association_threshold
+            # Cramer's V and eta are bounded [0, 1]; mutual information is
+            # unbounded and must not share the same fixed threshold.
+            "strong_association": (
+                bool(score >= strong_association_threshold)
+                if metric != "mutual_information_nats" else None
             ),
             "interpretation": interpretation,
         })
@@ -155,9 +156,10 @@ def audit_feature_relationships(
         "feature_count_analyzed": len(prepared),
         "excluded_features": excluded,
         "strong_association_threshold": strong_association_threshold,
+        "threshold_applies_to": ["bias_corrected_cramers_v", "correlation_ratio_eta"],
         "pair_count": len(results),
         "top_relationships": results[:100],
-        "strong_associations": [item for item in results if item["strong_association"]],
+        "strong_associations": [item for item in results if item["strong_association"] is True],
         "limitations": [
             "Association is not proof of leakage, causality or feature redundancy.",
             "Mutual information is reported in nats and is sample-size/distribution dependent.",
