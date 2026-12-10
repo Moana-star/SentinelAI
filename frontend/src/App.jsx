@@ -866,6 +866,7 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
   const audit = dataset?.validation_report?.research_audit;
   const findings = audit?.findings || [];
   const numeric = audit?.numeric_missing_and_infinite || [];
+  const numericRedundancy = audit?.numeric_feature_redundancy || {};
   const [numericQuery, setNumericQuery] = useState("");
   const [showAllNumeric, setShowAllNumeric] = useState(false);
   const flaggedNumeric = numeric.filter((item) => Number(item.missing_values || 0) > 0 || Number(item.infinite_values || 0) > 0);
@@ -932,6 +933,25 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
             { key: "port", label: "Port" }, { key: "rows", label: "Rows" },
             { key: "labels", label: "Label counts", render: (item) => Object.entries(item.label_counts || {}).map(([label, count]) => label + ": " + count.toLocaleString()).join(" · ") },
           ]} rows={(audit.destination_port_analysis.most_frequent_ports_by_label || []).map((item, index) => ({ ...item, id: String(index) }))} emptyTitle="No destination-port values" />
+        </div>}
+        {numericRedundancy.method && <div className="analytics-card">
+          <h3>Numeric feature redundancy</h3>
+          <p className="upload-hint">Pearson correlation is calculated on a deterministic reservoir sample. Highly correlated pairs are review signals only; no feature is removed automatically.</p>
+          <div className="status-list">
+            <div><span>Numeric features examined</span><b>{Number(numericRedundancy.numeric_features_examined || 0).toLocaleString()}</b></div>
+            <div><span>Rows sampled</span><b>{Number(numericRedundancy.sample_size || 0).toLocaleString()}</b></div>
+            <div><span>High-correlation pairs</span><b>{Number(numericRedundancy.high_correlation_pair_count || 0).toLocaleString()}</b></div>
+            <div><span>Threshold</span><b>{numericRedundancy.threshold}</b></div>
+            <div><span>Feature list truncated</span><b>{numericRedundancy.numeric_features_truncated ? "Yes" : "No"}</b></div>
+          </div>
+          <DataTable columns={[
+            {key:"left_column",label:"Feature A"},
+            {key:"right_column",label:"Feature B"},
+            {key:"pearson_correlation",label:"Pearson r"},
+            {key:"sample_rows_compared",label:"Rows compared"},
+            {key:"severity",label:"Review"},
+          ]} rows={(numericRedundancy.high_correlation_pairs || []).map((item,index)=>({...item,id:String(index)}))} emptyTitle="No high-correlation numeric pairs detected" emptyDetail="This does not rule out categorical, nonlinear or target-derived leakage." />
+          {(numericRedundancy.limitations || []).map((item,index)=><p className="upload-hint" key={index}>{item}</p>)}
         </div>}
         <div className="section-title-row"><div><h3>Numeric data quality</h3><p>{numeric.length} numeric columns checked · {flaggedNumeric.length} columns contain missing or infinite values.</p></div><span className="section-note">CSV INSPECTION</span></div>
         <div className="audit-table-controls"><label>Find a numeric column<input value={numericQuery} onChange={(event) => setNumericQuery(event.target.value)} placeholder="Search column names…" /></label><button className="secondary-button" type="button" onClick={() => setShowAllNumeric((value) => !value)}>{showAllNumeric ? "Show flagged only" : `Show all ${numeric.length} columns`}</button></div>
