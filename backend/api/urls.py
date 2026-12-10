@@ -1,6 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from .mpesa import billing_summary, initiate_mpesa_payment, mpesa_callback, payment_status
 from .views import (
     AlertViewSet,
     AuditEventViewSet,
@@ -35,5 +36,9 @@ urlpatterns = [
     path("auth/password-reset/request/", request_password_reset, name="auth-password-reset-request"),
     path("auth/password-reset/confirm/", confirm_password_reset, name="auth-password-reset-confirm"),
     path("auth/logout/", session_logout, name="auth-logout"),
+    path("billing/", billing_summary, name="billing-summary"),
+    path("payments/mpesa/stk-push/", initiate_mpesa_payment, name="mpesa-stk-push"),
+    path("payments/mpesa/callback/<str:token>/", mpesa_callback, name="mpesa-callback"),
+    path("payments/<uuid:payment_id>/", payment_status, name="payment-status"),
     path("", include(router.urls)),
 ]
