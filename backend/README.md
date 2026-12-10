@@ -1,6 +1,6 @@
 # SentinelAI backend
 
-Django REST Framework API for SentinelAI. The backend includes authenticated dataset registration, research approval, queued experiment runs, model artifact storage, SHAP-backed test-split alerts, investigations and an append-only audit trail.
+Django REST Framework API for SentinelAI. The backend includes authenticated dataset registration, research approval, queued experiment runs, model artifact storage, SHAP-backed test-split alerts, investigations, an append-only audit trail, and authenticated ingestion from registered network sensors.
 
 **Execution boundary:** HTTP requests only queue research work. Model fitting and SHAP calculations run in the separate Django management-command worker, never inside an API request. The worker evaluates held-out rows from an approved labelled CSV; this is benchmark analysis, not live network monitoring or automated blocking.
 
@@ -141,7 +141,7 @@ Only datasets with an administrator-approved research review can be queued. Basi
 
 Alerts are created only from model predictions on the held-out test split of the labelled dataset. Each alert stores its original one-based data-row reference, predicted attack class, uncalibrated `1 - P(benign)` score, transparent severity band and top SHAP feature contributions. The score is not calibrated confidence, SHAP is not causal evidence, and severity bands are triage heuristics—not validated incident impact. At most 100 highest-scoring alerts are stored per run; truncation is recorded in the run summary. No raw feature values are copied into audit events.
 
-No real benchmark metrics are claimed until a real, documented dataset is uploaded and processed. Synthetic fixtures in CI verify software behaviour only. The current split is stratified by row and does not establish duplicate-flow, capture-group or temporal independence. The application is not a live packet sensor and does not block traffic.
+No real benchmark metrics are claimed until a real, documented dataset is uploaded and processed. Synthetic fixtures in CI verify software behaviour only. The current split is stratified by row and does not establish duplicate-flow, capture-group or temporal independence. The application does not capture packets itself and does not block traffic. Registered Suricata sensors can forward flow telemetry to `/api/sensors/ingest/`; this currently stores and deduplicates events but does not yet run live model inference or create live threat verdicts. See `docs/LIVE_NETWORK_TELEMETRY.md`.
 
 ## Tests and migrations
 
@@ -161,3 +161,8 @@ Set environment variables in the hosting platform. Use a newly generated, high-e
 SQLite is the local default. PostgreSQL can be configured with `DB_ENGINE=postgres` and the `DB_*` variables. The deployed Vercel project serves the React frontend and Django API through Vercel's frontend and Python serverless-function runtimes; the production API and database health checks have been verified on the existing deployment. Keep Django settings, database credentials and the Vercel Blob token in the appropriate encrypted Vercel environment variables. The default local `MEDIA_ROOT` is private and non-served; production uploads and model artifacts must remain in private object storage. **Do not start `process_detection_runs --watch` or `validate_pending_datasets` inside a Vercel Function or during Django web-process startup.** Vercel Functions are request/job execution environments, not persistent worker processes. The repository now includes `.github/workflows/sentinelai-worker.yml`, a bounded GitHub Actions runner scheduled every 15 minutes and available for manual dispatch. It validates at most one pending private CSV and processes at most one approved research run per invocation. Vercel continues to host the React frontend and Django API; GitHub Actions is only the separate job runner. This is not a continuously running daemon, and it is not Railway.
 
 Before the runner can access production data, add these secrets directly to the GitHub Actions environment named `SENTINELAI_DATABASE_URL`: `SENTINELAI_DATABASE_URL`, `DJANGO_SECRET_KEY`, and `BLOB_READ_WRITE_TOKEN`. The Blob token must be added to GitHub by the project owner; it is not copied automatically from Vercel. The workflow checks for missing secrets without printing their values and skips processing until all three exist. After configuring them, manually dispatch the workflow once and verify successful Neon/Blob access, dataset validation, queued-run execution and stored results. Until a successful run is observed, do not claim that automatic production queue processing is operational.
+
+
+## Live network telemetry
+
+See `docs/LIVE_NETWORK_TELEMETRY.md` for the registered-sensor API, one-time sensor-token registration command, and Suricata EVE JSON forwarder. This is a flow-ingestion integration, not yet a validated real-time detection engine.
