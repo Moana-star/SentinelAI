@@ -3,7 +3,7 @@ from pathlib import Path
 from django.conf import settings
 from rest_framework import serializers
 
-from .models import Alert, AuditEvent, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase
+from .models import Alert, AuditEvent, CaseEvent, CrossDatasetEvaluation, DatasetRecord, DetectionRun, EvidenceAttachment, Investigation, InvestigationEvent, SecurityCase, UserNotification
 
 
 class DatasetRecordSerializer(serializers.ModelSerializer):
@@ -404,4 +404,17 @@ class EvidenceAttachmentSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id", "file_name", "content_type", "file_size", "sha256",
             "uploaded_by", "download_url", "created_at",
+        )
+
+
+class UserNotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserNotification
+        fields = (
+            "id", "category", "title", "message", "action_url",
+            "is_read", "created_at", "read_at",
+        )
+        read_only_fields = (
+            "id", "category", "title", "message", "action_url",
+            "created_at", "read_at",
         )
