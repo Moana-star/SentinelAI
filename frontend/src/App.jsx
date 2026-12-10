@@ -678,7 +678,27 @@ function App() {
         method: "POST",
         body: JSON.stringify({ plan: "researcher_monthly", phone_number: phoneNumber }),
       });
-      setNotice(result.message || "M-Pesa payment prompt sent. Complete the prompt on your phone.");
+      if (!result.payment_id) throw new Error("The payment request was accepted without a payment reference. Refresh billing before trying again.");
+      setNotice("M-Pesa prompt sent. Enter your PIN on your phone; SentinelAI is checking the payment status.");
+      await loadWorkspace();
+
+      let latest = null;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        latest = await apiRequest(`/payments/${result.payment_id}/`);
+        if (latest.status === "paid" || latest.status === "failed") break;
+      }
+
+      await loadWorkspace();
+      if (latest?.status === "paid") {
+        setNotice(latest.receipt
+          ? `Payment verified by Safaricom. Receipt: ${latest.receipt}. Your Researcher access is being refreshed.`
+          : "Payment verified by Safaricom. Your Researcher access is being refreshed.");
+      } else if (latest?.status === "failed") {
+        setError(latest.result_description || "Safaricom did not confirm this payment. You can review the payment history before trying again.");
+      } else {
+        setNotice("The payment is still awaiting Safaricom confirmation. Use Refresh status in Billing; do not initiate another payment unless the first request has failed.");
+      }
       await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
