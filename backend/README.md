@@ -132,6 +132,7 @@ This is an illustrative payload only. Replace the sample columns, benign label, 
 | GET, POST | `/api/runs/` | List/queue configured research runs |
 | GET, PATCH | `/api/alerts/` | Review and update model-generated alert records |
 | GET, POST, PATCH | `/api/investigations/` | Create and update investigations |
+| GET, POST | `/api/investigation-events/` | Read scoped timeline events and append analyst notes; events cannot be edited or deleted |
 | GET | `/api/audit-events/` | Read audit history |
 | GET | `/api/health/` | Public service health check |
 
