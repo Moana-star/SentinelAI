@@ -1,10 +1,20 @@
 # SentinelAI submission readiness
 
-**Verification date:** 9 December 2026  
+**Verification date:** 10 December 2026  
 **Repository:** `Moana-star/SentinelAI`  
 **Production branch:** `main`  
 **Repository state:** current changes are tracked on the `main` branch; see the repository commit history for the exact revision.  
 **Latest verified Vercel Production application commit:** `1d819336e6eaa3aad372019b48a07187dba4a836`
+
+
+
+## Repository and deployment update — 10 December 2026
+
+- Current `main` HEAD: `cbfa936229f37141d5aadceb4e7b080840f0c0b1` (telemetry JSON field aligned with the initial migration).
+- Latest full CI run for that commit: [run 48561140777](https://github.com/Moana-star/SentinelAI/actions/runs/48561140777) — backend security/dependency checks, Django API tests, ML data-validation tests, and React production build all passed.
+- The existing Vercel Production deployment is behind the current `main` commit. The deployment attempt for the latest revision was rejected because the account had exceeded its daily deployment quota. Do not claim that the latest sensor-ingestion changes are deployed until a new READY production deployment is verified against the intended commit.
+- The repository now includes a registered-sensor Suricata flow-ingestion endpoint and forwarder. This integration stores and deduplicates authorised flow events; it does not perform streaming model inference, produce live threat verdicts, or block traffic.
+- Repository presentation was refreshed with a rewritten README, contribution guidance, and a security reporting policy. The repository still has no selected software licence.
 
 ## 1. Production deployment and access
 
