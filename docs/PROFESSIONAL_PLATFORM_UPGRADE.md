@@ -51,16 +51,17 @@ The following items are not represented as complete by this release and require 
 
 ### Research quality and scientific credibility
 
-1. **Feature redundancy and leakage diagnostics**
-   - Add measured correlation/redundancy summaries with documented handling for categorical and high-cardinality columns.
-   - Add capture/session/time-group leakage checks where dataset metadata supports them.
-   - Keep every finding advisory until a reviewer records a decision.
+1. **Feature redundancy and leakage diagnostics — partially implemented**
+   - The ML runner already records duplicate full-row/feature fingerprints, cross-split duplicate overlap, and optional group/timestamp overlap when those columns are explicitly supplied.
+   - The default worker split groups identical model-feature fingerprints to avoid placing exact duplicate feature rows in separate partitions.
+   - Remaining: measured numeric feature redundancy/correlation, categorical association, automatic discovery of capture/session/time columns, and a reviewer-facing display of the full leakage report. Findings remain advisory; no automatic feature exclusions are made.
 
-2. **Cross-dataset evaluation**
-   - Build an explicit source-dataset/target-dataset experiment protocol.
-   - Require a documented feature mapping, label mapping, preprocessing fit policy and compatible target semantics.
-   - Fit transformations on the source training partition only.
-   - Report target-domain performance separately; never silently coerce incompatible columns or labels.
+2. **Cross-dataset evaluation — first strict release implemented on the feature branch**
+   - `POST /api/cross-dataset-evaluations/` queues a source/target dataset pair; `GET` lists the owner-scoped evaluation history.
+   - `process_cross_dataset_evaluations` runs outside HTTP requests, verifies both private-file SHA-256 values, and stores the model artifact privately.
+   - The first release requires both datasets to be approved and owned by the same workspace, with exact column names/order, target-column name and reviewed class-label set. It deliberately performs no feature or label mapping.
+   - Model fitting and threshold selection use only the source dataset; the target dataset remains an external test set. Results and limitations are stored separately from ordinary single-dataset runs.
+   - Remaining: explicit, reviewer-authored feature/label mapping for compatible-but-different schemas, domain-shift summaries, and end-to-end execution verification on a deployed worker.
 
 3. **Reproducibility manifest**
    - A Research Reports JSON export now bundles each completed run's stored configuration and summary with available dataset identity, SHA-256, provenance and validation report.
