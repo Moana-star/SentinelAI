@@ -190,7 +190,7 @@ class MpesaPayment(TimestampedModel):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["user", "status", "created_at"])]
+        indexes = [models.Index(fields=["user", "status", "created_at"], name="api_mpesa_user_status_idx")]
 
     def __str__(self):
         return f"{self.plan_code} · {self.status} · KSh {self.amount}"
