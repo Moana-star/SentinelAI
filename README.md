@@ -9,7 +9,7 @@ SentinelAI is a full-stack cybersecurity research platform for inspecting labell
 **Research title:** *Design and Implementation of an Explainable and Resource-Efficient Machine Learning-Based Network Intrusion Detection System for Reducing False Security Alerts.*
 
 - **Repository:** [Moana-star/SentinelAI](https://github.com/Moana-star/SentinelAI)
-- **Application:** [SentinelAI production URL](https://sentinelai-ruddy-pi.vercel.app)
+- **Application preview:** [Open SentinelAI]( https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app )
 - **Default branch:** `main`
 - **Primary languages:** Python and JavaScript
 
