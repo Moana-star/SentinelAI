@@ -1,0 +1,134 @@
+# SentinelAI professional platform upgrade
+
+This document tracks the implementation of the professional research and analyst capabilities requested for SentinelAI. It is deliberately status-based: a navigation label or design mock-up is not evidence that a backend workflow is implemented.
+
+## Release principles
+
+- Preserve the current Security Operations, Research & Evaluation, Governance and Account navigation structure.
+- Build on persisted dataset, run, alert, investigation and audit records.
+- Keep research approval human-reviewed.
+- Never manufacture detection metrics, threat intelligence, alert activity or licence permissions.
+- Keep the original uploaded dataset unchanged; preprocessing decisions belong to a versioned experiment.
+- Treat the current product as a research and analyst decision-support environment, not a live packet sensor or automated blocking system.
+- Ship changes through a feature branch, CI and review before production deployment.
+
+## Work delivered in this branch
+
+### Dataset quality evidence profile
+
+The Dataset Research Audit page now adds:
+- Observed class distribution from the uploaded CSV inspection record.
+- A descriptive majority-to-minority class ratio where the counts permit calculation.
+- Aggregated missing and infinite values from the numeric-column audit.
+- An explicit statement that licence review is not independently verified by the application.
+- Existing duplicate-row, repeated-feature, conflicting-label, feature-schema and destination-port evidence remains visible.
+
+There is intentionally no single weighted "dataset quality score". Such a score would hide the research trade-offs and imply a validated weighting scheme that SentinelAI does not yet have.
+
+### False-alert intelligence
+
+A new False-alert analysis workspace is added. It reads only completed persisted experiment summaries and presents:
+- Selected alert threshold.
+- Validation false-positive rate.
+- Held-out test false-positive rate.
+- Benign test rows and false alerts.
+- False alerts per 10,000 benign records.
+- False alerts by predicted attack category when class labels and a confusion matrix are present.
+
+The page warns that a validation FPR target is not a guarantee on an external test partition. Pooled counts are labelled descriptive and are not presented as a cross-dataset benchmark. Missing metrics remain unavailable.
+
+## Remaining implementation work
+
+The following items are not represented as complete by this release and require separate code, schema, workflow and security validation.
+
+### Research quality and scientific credibility
+
+1. **Feature redundancy and leakage diagnostics**
+   - Add measured correlation/redundancy summaries with documented handling for categorical and high-cardinality columns.
+   - Add capture/session/time-group leakage checks where dataset metadata supports them.
+   - Keep every finding advisory until a reviewer records a decision.
+
+2. **Cross-dataset evaluation**
+   - Build an explicit source-dataset/target-dataset experiment protocol.
+   - Require a documented feature mapping, label mapping, preprocessing fit policy and compatible target semantics.
+   - Fit transformations on the source training partition only.
+   - Report target-domain performance separately; never silently coerce incompatible columns or labels.
+
+3. **Reproducibility manifest**
+   - Snapshot dataset SHA-256, source/provenance, licence review state, feature decisions, preprocessing, random seed, model parameters, split strategy, threshold policy, code commit and package versions for every run.
+   - Make the manifest immutable after a run starts and include it in exported reports.
+
+4. **Expanded false-positive analysis**
+   - Preserve per-run and per-dataset results.
+   - Add threshold curves and confidence intervals only when raw prediction scores and suitable sampling assumptions are available.
+   - Avoid averaging unlike datasets or runs without a documented statistical protocol.
+
+### Analyst workflows
+
+5. **Threat-intelligence enrichment**
+   - Add a provider-backed, rate-limited and opt-in enrichment adapter.
+   - Store provider, retrieval time, source URL, indicator type, response provenance and expiry.
+   - Clearly separate third-party intelligence from SentinelAI model output.
+   - Do not scrape or query private systems without explicit authorisation.
+
+6. **Investigation timeline and evidence**
+   - Add append-only investigation events for notes, status changes, assignment changes and evidence references.
+   - Store attachments only in private object storage with owner/role checks, size/type validation and retention controls.
+   - Record actor and timestamp for every event.
+
+7. **Case management**
+   - Add case reference, priority, assignment, status, outcome and resolution notes.
+   - Support multiple alerts per case only after the data model and access rules are explicitly migrated and tested.
+
+8. **Advanced explainability**
+   - Compare local SHAP explanations with global feature importance using the same model and documented evaluation sample.
+   - Show explanation method, sample size, model version and limitations.
+   - Do not describe feature contributions as causal explanations.
+
+### Professional platform capabilities
+
+9. **Research projects**
+   - Add project records and owner/member roles.
+   - Scope datasets, runs, reports and investigations to a project only after object-level permission tests cover owners, members, evaluators and administrators.
+
+10. **Institutional workspaces**
+    - Add institution/team membership, administrator controls, invitations, project permissions and audit events.
+    - Keep institutional subscriptions unavailable until tenant isolation is independently tested.
+
+11. **Professional reports**
+    - Include provenance, licence status, audit findings, methodology, split strategy, metrics, confusion matrices, thresholds, SHAP method, limitations and reproducibility manifest.
+    - Include source links and distinguish production workspace runs from repository CI benchmarks.
+
+12. **Notifications**
+    - Add persisted in-app notifications for upload, worker, investigation and subscription events.
+    - Add read/unread state, user scoping and notification retention.
+    - Email delivery requires verified sender configuration and retry handling.
+
+13. **Account security**
+    - Verify email ownership before enabling account recovery.
+    - Add session listing/revocation, login throttling, security event logging and administrator role-change audit.
+    - Preserve the existing least-privilege Research Evaluator default.
+
+### Production readiness
+
+- Test upload -> private storage -> inspection -> human approval -> worker -> metrics/artifacts -> alerts -> investigation -> report export.
+- Test two-user isolation for every object and every nested file/download endpoint.
+- Test background worker retry, idempotency and failure recovery.
+- Test private object retention and full file recovery, not only database backup/restore.
+- Complete M-Pesa sandbox callback and subscription activation tests before enabling paid entitlements.
+- Enforce subscription entitlements in backend permissions/services; frontend hiding is not an access control.
+- Complete independent security and usability reviews before accepting institutional or sensitive production data.
+
+## Acceptance criteria
+
+A capability is complete only when:
+1. Its persisted data model and API are implemented where required.
+2. Object-level permissions and negative tests are in place.
+3. The user interface is connected to real API data and has meaningful empty/error states.
+4. Automated tests and production build pass.
+5. Documentation states limitations and operational configuration.
+6. A deployed end-to-end test confirms the workflow.
+
+## Current release boundary
+
+This branch contains the first user-facing research-quality and false-alert analysis improvements. It does not complete all remaining items above. Cross-dataset evaluation, institutional tenancy, threat-intelligence provider integrations, notifications, new case-management schema and production email verification must not be advertised as available until their acceptance criteria pass.
