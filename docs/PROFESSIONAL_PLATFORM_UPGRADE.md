@@ -112,7 +112,7 @@ The following items are not represented as complete by this release and require 
 10. **Institutional workspaces — initial API and UI implemented**
     - Adds workspace ownership and explicit owner/admin/analyst/researcher/viewer membership roles.
     - Owners/admins can add active existing accounts as members; membership changes are audit logged.
-    - Workspace lists and project visibility are membership-scoped. Workspace deletion is blocked while projects remain.
+    - Workspace lists and project visibility are membership-scoped. Workspace deletion is blocked while projects remain. Project membership uses the explicit `ProjectMembership` join model; no redundant many-to-many field is exposed.
     - Workspace/project creation and provider enrichment require the active Researcher entitlement; administrators can bypass.
     - Remaining: invitation and email verification flows, member removal/role-change UX, institution-level billing, tenant-scoped datasets/runs/cases/evidence, and independent two-tenant penetration testing.
 
