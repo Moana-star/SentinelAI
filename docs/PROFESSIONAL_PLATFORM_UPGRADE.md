@@ -77,11 +77,12 @@ The following items are not represented as complete by this release and require 
 
 ### Analyst workflows
 
-5. **Threat-intelligence enrichment**
-   - Add a provider-backed, rate-limited and opt-in enrichment adapter.
-   - Store provider, retrieval time, source URL, indicator type, response provenance and expiry.
-   - Clearly separate third-party intelligence from SentinelAI model output.
-   - Do not scrape or query private systems without explicit authorisation.
+5. **Threat-intelligence enrichment — first provider adapter implemented**
+   - Adds a provider-neutral record model and an opt-in VirusTotal adapter for public IPv4, domain, URL and file-hash indicators.
+   - Uses a fixed HTTPS provider host, validated indicator formats, a 12-second request timeout and a dedicated 10-requests-per-minute authenticated-user throttle.
+   - Persists provider, source URL, retrieval time, 24-hour expiry, indicator type, derived provider-analysis ratio and a bounded summary of provider statistics.
+   - Missing VIRUSTOTAL_API_KEY returns an explicit configuration error; it never fabricates a result. Provider HTTP 429 and upstream failures are surfaced.
+   - Remaining: configure the provider key, verify live sandbox/provider behaviour and terms, add a second provider, scheduled refresh/expiry handling, and incident-to-indicator correlation. No private IP ranges are queried.
 
 6. **Investigation timeline and evidence — partially implemented**
    - The existing investigation timeline records creation, notes, status changes and assignment changes.
@@ -102,13 +103,18 @@ The following items are not represented as complete by this release and require 
 
 ### Professional platform capabilities
 
-9. **Research projects**
-   - Add project records and owner/member roles.
-   - Scope datasets, runs, reports and investigations to a project only after object-level permission tests cover owners, members, evaluators and administrators.
+9. **Research projects — initial API and UI implemented**
+   - Adds personal or workspace-linked project records, project membership roles and owner/manager permissions.
+   - Adds a Research Projects UI for creating and listing projects.
+   - Project and workspace records are owner/member scoped; viewer membership is read-only for project creation.
+   - Remaining: link existing datasets, runs, reports, cases and evidence to projects, and prove all related object access is tenant-scoped before moving existing records.
 
-10. **Institutional workspaces**
-    - Add institution/team membership, administrator controls, invitations, project permissions and audit events.
-    - Keep institutional subscriptions unavailable until tenant isolation is independently tested.
+10. **Institutional workspaces — initial API and UI implemented**
+    - Adds workspace ownership and explicit owner/admin/analyst/researcher/viewer membership roles.
+    - Owners/admins can add active existing accounts as members; membership changes are audit logged.
+    - Workspace lists and project visibility are membership-scoped. Workspace deletion is blocked while projects remain.
+    - Workspace/project creation and provider enrichment require the active Researcher entitlement; administrators can bypass.
+    - Remaining: invitation and email verification flows, member removal/role-change UX, institution-level billing, tenant-scoped datasets/runs/cases/evidence, and independent two-tenant penetration testing.
 
 11. **Professional reports**
     - Include provenance, licence status, audit findings, methodology, split strategy, metrics, confusion matrices, thresholds, SHAP method, limitations and reproducibility manifest.
@@ -133,7 +139,8 @@ The following items are not represented as complete by this release and require 
 - Test background worker retry, idempotency and failure recovery.
 - Test private object retention and full file recovery, not only database backup/restore.
 - Complete M-Pesa sandbox callback and subscription activation tests before enabling paid entitlements.
-- Enforce subscription entitlements in backend permissions/services; frontend hiding is not an access control.
+- Backend paid gates now cover cross-dataset evaluation, research project/workspace mutations and threat-intelligence enrichment; free/expired accounts are denied and administrators can bypass. This is not yet a complete feature/usage quota matrix or institutional billing tier.
+- Complete M-Pesa callback, idempotency, receipt, renewal and expiry acceptance tests before treating payment activation as production-ready.
 - Complete independent security and usability reviews before accepting institutional or sensitive production data.
 
 ## Acceptance criteria
