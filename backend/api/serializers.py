@@ -372,20 +372,45 @@ class SecurityCaseSerializer(serializers.ModelSerializer):
             user.is_staff or user.is_superuser
             or user.groups.filter(name="Administrator").exists()
         ))
-        alerts = attrs.get("alerts")
         project = attrs.get("project", self.instance.project if self.instance else None)
-        if project and user and not _can_access_project(user, project, write=True) and not (
-            self.instance and self.instance.assigned_to_id == user.pk
+        alerts_were_supplied = "alerts" in attrs
+        alerts = attrs.get("alerts")
+        if alerts is None and self.instance is not None:
+            alerts = list(self.instance.alerts.select_related("detection_run__dataset").all())
+        alerts = alerts or []
+
+        assigned_case = bool(
+            self.instance and user and self.instance.assigned_to_id == user.pk
+        )
+        if project and user and not _can_access_project(user, project, write=True):
+            if not assigned_case or "project" in attrs or alerts_were_supplied:
+                raise serializers.ValidationError({
+                    "project": "You do not have permission to add cases to or change this research project."
+                })
+        if assigned_case and not is_admin and (
+            "project" in attrs or alerts_were_supplied
         ):
-            raise serializers.ValidationError({"project": "You do not have permission to add cases to this research project."})
-        if alerts is not None and user and user.is_authenticated and not is_admin:
-            if project and any(alert.detection_run.dataset.project_id != project.pk for alert in alerts):
-                raise serializers.ValidationError("A project case can include only alerts generated from datasets in that same project.")
-            if not project and any(alert.detection_run.created_by_id != user.pk for alert in alerts):
-                raise serializers.ValidationError("A personal case can include only alerts from your own workspace.")
+            raise serializers.ValidationError(
+                "Assigned analysts may update case progress but cannot change project scope or linked alerts."
+            )
+
+        if user and user.is_authenticated and not is_admin:
+            case_owner_id = self.instance.created_by_id if self.instance else user.pk
+            if project:
+                if any(alert.detection_run.dataset.project_id != project.pk for alert in alerts):
+                    raise serializers.ValidationError(
+                        "A project case can include only alerts generated from datasets in that same project."
+                    )
+            elif any(alert.detection_run.created_by_id != case_owner_id for alert in alerts):
+                raise serializers.ValidationError(
+                    "A personal case can include only alerts generated from the case owner's datasets."
+                )
+
             assignee = attrs.get("assigned_to", self.instance.assigned_to if self.instance else None)
             if assignee and assignee.pk != user.pk:
-                raise serializers.ValidationError("You can assign a case only to yourself; administrators manage other assignments.")
+                raise serializers.ValidationError(
+                    "You can assign a case only to yourself; administrators manage other assignments."
+                )
         return attrs
 
     class Meta:
