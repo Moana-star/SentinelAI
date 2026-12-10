@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import permissions, serializers, status, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -94,7 +95,7 @@ class InstitutionWorkspaceViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         workspace = self.get_object()
         if not _admin(self.request.user) and not WorkspaceMembership.objects.filter(workspace=workspace, user=self.request.user, role__in=["owner", "admin"]).exists():
-            raise permissions.PermissionDenied("Only workspace owners or administrators can change workspace settings.")
+            raise PermissionDenied("Only workspace owners or administrators can change workspace settings.")
         serializer.save()
 
     def perform_destroy(self, instance):
