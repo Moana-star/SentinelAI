@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 
@@ -13,7 +14,7 @@ class HealthCheckTests(TestCase):
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APITestCase
-from .models import Alert, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
+from .models import Alert, CrossDatasetEvaluation, DatasetRecord, DetectionRun, Investigation, InvestigationEvent
 
 
 class InvestigationTimelineTests(APITestCase):
@@ -100,3 +101,98 @@ class InvestigationTimelineTests(APITestCase):
         self.assertEqual(delete.status_code, 405)
         event.refresh_from_db()
         self.assertEqual(event.message, "Original note")
+
+
+
+class CrossDatasetEvaluationApiTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = User.objects.create_user(username="cross-owner", password="test-password-123")
+        self.other = User.objects.create_user(username="cross-other", password="test-password-123")
+        analyst, _ = Group.objects.get_or_create(name="Security Analyst")
+        self.owner.groups.add(analyst)
+        self.other.groups.add(analyst)
+        self.source = self.make_dataset(self.owner, "Source", "source.csv")
+        self.target = self.make_dataset(self.owner, "Target", "target.csv")
+
+    def make_dataset(self, owner, name, filename, target_column="label"):
+        csv_bytes = b"duration,label\n1,BENIGN\n2,DoS\n3,BENIGN\n4,DoS\n5,BENIGN\n6,DoS\n"
+        return DatasetRecord.objects.create(
+            name=name,
+            source="test",
+            file_name=filename,
+            source_file=SimpleUploadedFile(filename, csv_bytes, content_type="text/csv"),
+            sha256="a" * 64,
+            row_count=6,
+            feature_count=1,
+            target_column=target_column,
+            validation_report={
+                "columns": ["duration", "label"],
+                "class_distribution": {"BENIGN": 3, "DoS": 3},
+                "basic_checks_passed": True,
+            },
+            status=DatasetRecord.Status.APPROVED,
+            created_by=owner,
+        )
+
+    def config(self):
+        return {
+            "benign_label": "BENIGN",
+            "feature_decisions": {},
+            "provenance": {
+                "dataset_version": "test-v1",
+                "source_url": "https://example.org/dataset",
+                "licence": "Test-only fixture; no licence claim",
+                "download_date": "2026-12-10",
+            },
+        }
+
+    def test_owner_can_queue_cross_dataset_evaluation(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/cross-dataset-evaluations/", {
+            "source_dataset": str(self.source.pk),
+            "target_dataset": str(self.target.pk),
+            "model_version": "sentinelai-baseline-v1",
+            "configuration": self.config(),
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        evaluation = CrossDatasetEvaluation.objects.get(pk=response.data["id"])
+        self.assertEqual(evaluation.status, CrossDatasetEvaluation.Status.QUEUED)
+        self.assertEqual(evaluation.created_by, self.owner)
+
+    def test_user_cannot_evaluate_another_users_datasets(self):
+        foreign_source = self.make_dataset(self.other, "Foreign source", "foreign-source.csv")
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/cross-dataset-evaluations/", {
+            "source_dataset": str(foreign_source.pk),
+            "target_dataset": str(self.target.pk),
+            "model_version": "sentinelai-baseline-v1",
+            "configuration": self.config(),
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("own workspace", str(response.data))
+
+    def test_same_dataset_cannot_be_source_and_target(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/cross-dataset-evaluations/", {
+            "source_dataset": str(self.source.pk),
+            "target_dataset": str(self.source.pk),
+            "model_version": "sentinelai-baseline-v1",
+            "configuration": self.config(),
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("different datasets", str(response.data))
+
+    def test_target_column_must_match_exactly(self):
+        mismatched = self.make_dataset(
+            self.owner, "Mismatched target", "mismatch.csv", target_column="class"
+        )
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/cross-dataset-evaluations/", {
+            "source_dataset": str(self.source.pk),
+            "target_dataset": str(mismatched.pk),
+            "model_version": "sentinelai-baseline-v1",
+            "configuration": self.config(),
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("same exact target-column name", str(response.data))
