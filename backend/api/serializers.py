@@ -380,9 +380,9 @@ class EvidenceAttachmentSerializer(serializers.ModelSerializer):
         uploaded.seek(0)
         if suffix == ".pdf" and not header.startswith(b"%PDF-"):
             raise serializers.ValidationError("The uploaded file does not have a valid PDF signature.")
-        if suffix == ".png" and not header.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        if suffix == ".png" and not header.startswith(b"\x89PNG\r\n\x1a\n"):
             raise serializers.ValidationError("The uploaded file does not have a valid PNG signature.")
-        if suffix in {".jpg", ".jpeg"} and not header.startswith(b"\\xff\\xd8\\xff"):
+        if suffix in {".jpg", ".jpeg"} and not header.startswith(b"\xff\xd8\xff"):
             raise serializers.ValidationError("The uploaded file does not have a valid JPEG signature.")
         if suffix in {".csv", ".txt", ".json"}:
             sample = uploaded.read(4096)
