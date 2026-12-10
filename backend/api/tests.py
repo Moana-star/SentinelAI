@@ -191,7 +191,7 @@ class CrossDatasetEvaluationApiTests(APITestCase):
             "configuration": self.config(),
         }, format="json")
         self.assertEqual(response.status_code, 400)
-        self.assertIn("own workspace", str(response.data))
+        self.assertIn("research project", str(response.data))
 
     def test_same_dataset_cannot_be_source_and_target(self):
         self.client.force_authenticate(self.owner)
