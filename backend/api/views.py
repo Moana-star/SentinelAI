@@ -26,6 +26,7 @@ from .permissions import (
     IsAdministrator,
     IsAnalystOrAdmin,
     IsAnalystOrAdminOrReadOnlyResearch,
+    HasResearcherEntitlement,
     IsResearchRole,
     RESEARCH_GROUPS,
 )
@@ -766,7 +767,7 @@ class CrossDatasetEvaluationViewSet(viewsets.ModelViewSet):
     """Queue and inspect evaluations trained on one dataset and tested on another."""
 
     serializer_class = CrossDatasetEvaluationSerializer
-    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch]
+    permission_classes = [IsAnalystOrAdminOrReadOnlyResearch, HasResearcherEntitlement]
     queryset = CrossDatasetEvaluation.objects.select_related(
         "source_dataset", "target_dataset", "created_by"
     ).all()
