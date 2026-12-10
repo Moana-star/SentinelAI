@@ -140,8 +140,14 @@ class CrossDatasetEvaluationApiTests(APITestCase):
             "benign_label": "BENIGN",
             "feature_decisions": {},
             "provenance": {
-                "dataset_version": "test-v1",
-                "source_url": "https://example.org/dataset",
+                "dataset_version": "source-test-v1",
+                "source_url": "https://example.org/source",
+                "licence": "Test-only fixture; no licence claim",
+                "download_date": "2026-12-10",
+            },
+            "target_provenance": {
+                "dataset_version": "target-test-v1",
+                "source_url": "https://example.org/target",
                 "licence": "Test-only fixture; no licence claim",
                 "download_date": "2026-12-10",
             },
