@@ -9,7 +9,7 @@
 ## Production state verified before this pull request
 
 - Vercel production deployment for `main`: READY.
-- Primary URL: https://sentinelai-ruddy-pi.vercel.app
+- Primary URL: https://https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app
 - API health and PostgreSQL connection were previously verified.
 - PostgreSQL/Neon production schema and migration workflow were verified on 4 December.
 - Private Blob token, database connection, Django secret, secure-cookie and HTTPS settings are present in Vercel configuration.
