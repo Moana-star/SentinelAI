@@ -37,6 +37,10 @@ A new False-alert analysis workspace is added. It reads only completed persisted
 
 The page warns that a validation FPR target is not a guarantee on an external test partition. Pooled counts are labelled descriptive and are not presented as a cross-dataset benchmark. Missing metrics remain unavailable.
 
+### Reproducibility report export
+
+The Research Reports page now exports a versioned JSON snapshot for each completed persisted run. Where the dataset record is available, each manifest includes its identifier, source, file name, SHA-256, dimensions, target column, approval state and stored validation report, alongside the run configuration, timestamps, model version and experiment summary. The export explicitly identifies itself as a portable snapshot rather than a signed or immutable attestation.
+
 ## Remaining implementation work
 
 The following items are not represented as complete by this release and require separate code, schema, workflow and security validation.
