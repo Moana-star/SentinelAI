@@ -9,9 +9,10 @@
 - Work on `feat/professional-research-platform` and deploy only to Preview.
 - Keep the preview project's SSO protection enabled while testing.
 - Do not promote a preview deployment to Production until CI, browser acceptance and the independent review are complete.
-- **Current feature-branch preview (11 December 2026):** Vercel reports READY for `feat/professional-research-platform` commit `10f66183c458e96003a0ea73b41b06cb97261f5f`, deployment `dpl_3M3aPnF6aeWsjJ3eML9kyP8J2Der`, URL https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app. Preview SSO remains enabled. This proves the current branch head built; it does not prove the external integrations or authenticated workflow passed.
+- **Last confirmed READY feature-branch preview (11 December 2026):** commit `10f66183c458e96003a0ea73b41b06cb97261f5f`, deployment `dpl_3M3aPnF6aeWsjJ3eML9kyP8J2Der`, URL https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app. Preview SSO remains enabled.
+- The newest documentation head `774ba835e5b7ea192ca0c487df0dcb3ccd038903` had deployment `dpl_HraqyKZiWpnEuCCHZemk6zCPe4ck` in BUILDING state at the last check. Verify READY for the exact SHA before calling this updated documentation deployed. A successful build does not prove external integrations or authenticated workflow acceptance.
 - **Current public production:** Vercel reports READY for `main` commit `a0db69a028bc677b3955d60970d94f6564683722`, URL https://sentinelai-naom6083-2980.vercel.app. PR #9 is still unmerged and must not be represented as deployed to production.
-- PR #9 is 255 commits ahead and 55 behind `main`, and GitHub reports it is not mergeable. Reconcile and review the branch history before any merge or production promotion. Confirm each deployment's commit SHA; a READY deployment for an older SHA is not sufficient.
+- PR #9 is 260 commits ahead and 55 behind `main`, and GitHub reports it is not mergeable. Reconcile and review the branch history before any merge or production promotion. Confirm each deployment's commit SHA; a READY deployment for an older SHA is not sufficient.
 
 The preview project's non-secret Gmail transport configuration is set to `smtp.gmail.com:587` with STARTTLS, and its `FRONTEND_BASE_URL` points to the preview domain. Actual mail delivery is not configured until the owner supplies a sender address and Gmail App Password.
 
