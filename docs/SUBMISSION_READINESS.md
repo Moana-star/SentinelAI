@@ -1,130 +1,156 @@
-# SentinelAI submission readiness
+# SentinelAI — submission readiness and release audit
 
-**Verification date:** 9 December 2026  
+**Verification date:** 11 December 2026  
 **Repository:** `Moana-star/SentinelAI`  
-**Production branch:** `main`  
-**Repository state:** current changes are tracked on the `main` branch; see the repository commit history for the exact revision.  
-**Latest verified Vercel Production application commit:** `1d819336e6eaa3aad372019b48a07187dba4a836`
+**Default branch:** `main`  
+**Feature branch:** `feat/professional-research-platform`  
+**Assessment:** conditional submission as a research/software prototype; not verified as a production-ready security product.
 
-## 1. Production deployment and access
+## 1. Executive decision
 
-- Vercel project: `sentinelai`, linked to `Moana-star/SentinelAI`.
-- Production URL: https://https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app
-- Vercel reports a READY Production deployment for application commit `1d819336e6eaa3aad372019b48a07187dba4a836` (deployment `dpl_AZSc3P8avqUvwjbDW2RFPazkDU4E`). The production alias `https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app` includes the redesigned workspace navigation and research modules.
-- The production application includes the Dataset Research Audit page and version-2 duplicate-feature/conflicting-label summary. The 9 December workspace refresh reorganises navigation into Security Operations, Research & Evaluation and Governance; removes the duplicate Notifications page; adds source-linked exploratory CI evidence to evaluation/comparison/explainability; improves audit filtering and provenance; adds audit/benchmark exports; and gives empty operational pages explicit next steps. Empty production alerts and runs remain empty rather than being populated with fabricated records.
-- On 8 December 2026, Vercel SSO protection was changed to apply to preview deployments only. The production `.vercel.app` URL is configured for public evaluator access; preview deployments remain protected.
-- No custom domain is attached. The application must enforce its own authentication and role permissions; do not rely on Vercel SSO as application authorization.
+SentinelAI has a substantial research-platform implementation, a passing automated test record for the latest application-code checkpoint, a READY feature-preview deployment for the current feature-branch head, and a READY public production deployment for a different `main` commit.
 
-## 2. Verified infrastructure and recovery
+**Do not describe the entire feature branch as live in production.** PR #9 is open and unmerged. Its branch has diverged from `main` (255 commits ahead and 55 behind), and GitHub currently reports the pull request as not mergeable. No merge, production promotion, or production data change was performed during this audit.
 
-| Component | Evidence | Result |
-|---|---|---|
-| Django API / Neon PostgreSQL | Production connection and migrations verified previously | Verified previously |
-| Database migrations | 23 Django migration records on isolated restored branch | Verified |
-| Encrypted PostgreSQL backup | Run `47831758332`; encrypted custom-format dump, SHA-256 manifest and artifact upload | Passed |
-| Isolated PostgreSQL restore | Run `48058430047`; checksum, GPG decryption, archive validation, restore, 15 public tables and 23 migration rows | Passed |
-| Scheduled worker | Run `48241965884`; validated the worker environment, completed production research audit v2 for the registered CICIDS2017 dataset, and found no approved run to process | Passed; audit report and event saved |
-| Private Vercel Blob | Private store active and connected; last observed object count 0 | Configured, no existing object to recover |
-| Private Blob recovery canary | Run `48063471546`; both upload/encrypt and restore/verify jobs succeeded; both canary objects deleted | Passed synthetic object recovery |
+If the competition accepts a prototype, the project can be submitted with accurate scope and limitations, using the publicly deployed `main` version and only demonstrating capabilities verified in that version. Do not claim all PR #9 features are publicly deployed or fully operational. If the competition requires a complete production-verified user workflow, the project is not yet ready.
 
-The successful PostgreSQL restore was performed into an isolated verification branch. It did not overwrite production. It does not include Vercel Blob objects and therefore does not establish full disaster recovery.
+## 2. Repository and branch state
 
-## 3. New private Blob recovery test
+| Item | Verified state |
+|---|---|
+| Repository visibility | Public |
+| Default branch | `main` |
+| PR #9 | Open, unmerged |
+| PR #9 head | `10f66183c458e96003a0ea73b41b06cb97261f5f` |
+| PR #9 divergence | 255 commits ahead, 55 behind `main` |
+| PR #9 mergeability | GitHub currently reports not mergeable |
+| PR #10 | Separate open PR for overview operational insights |
+| PR #10 head | `7d5b4e6c8a4a231fb3fd7723c4ce297283094472` |
+| PR #10 mergeability | GitHub currently reports mergeable |
+| PR #10 CI | Run `48776272702` completed successfully |
 
-The repository now contains:
-- `.github/workflows/sentinelai-blob-recovery-verify.yml`
-- `scripts/verify_private_blob_recovery.py`
+PR #10 is on `feature/overview-operational-insights`; it is not included in PR #9. Do not treat the two pull requests as one release. Reconcile the branch history and review the combined diff before any merge decision. The 255-commit/55-commit divergence is a release-management blocker, not a reason to force-merge or reset branches.
 
-The workflow ran successfully on 8 December 2026 (run `48063471546`). It used a disposable synthetic CSV, wrote it to the private Blob store, verified authenticated read-back, created an AES-256 encrypted backup, transferred the encrypted artifact between two GitHub Actions jobs, restored to a second private object path, verified size and SHA-256, then deleted both canary objects. This proves the canary recovery path only.
+## 3. Deployment identity and public access
 
-Required GitHub environment secrets in `SENTINELAI_DATABASE_URL`:
-- `BLOB_READ_WRITE_TOKEN`
-- `BACKUP_ENCRYPTION_PASSPHRASE`
+### Public production deployment
 
-This is a recovery canary, not a backup of every dataset or model artifact. The canary test passed. The last observed Blob inventory contained zero objects, so no pre-existing user dataset object was available to restore.
+- Vercel project: `sentinelai`
+- Public URL: https://sentinelai-naom6083-2980.vercel.app
+- Latest checked READY production deployment: `dpl_5VyH8KjNJCwhuxna2KXMGcqxypkh`
+- Deployed branch: `main`
+- Deployed commit: `a0db69a028bc677b3955d60970d94f6564683722`
+- Additional production alias: https://sentinelai-ruddy-pi.vercel.app
 
-## 4. Application workflow still requiring production evidence
+This is the public production release currently reported READY by Vercel. A READY deployment confirms the deployment state in Vercel; it does not by itself prove that sign-in, uploads, background jobs, email or the full research workflow work end to end.
 
-The codebase contains authentication, owner-scoped permissions, CSV validation, approval gates, a scheduled worker, model evaluation, SHAP explanations, alert review and audit history. CI passes 50 Django tests, including a complete synthetic backend integration test from upload through administrator approval, worker execution, alert review, investigation and audit. This is local test storage, not proof of the production browser/Blob workflow.
+### Current feature-branch preview
 
-However, a complete authenticated production journey has not yet been verified:
-1. registration and sign-in with a real browser session;
-2. private Blob upload and Django finalize;
-3. background validation and stored validation report;
-4. administrator feature/leakage review and approval;
-5. queued experiment and worker processing;
-6. persisted metrics, held-out predictions, model artifact and SHAP explanations;
-7. alert triage, investigation, report export and audit trail;
-8. owner-isolation checks using a second account.
+- Vercel project: `sentinelai-platform-preview`
+- Preview URL: https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app
+- Deployment: `dpl_3M3aPnF6aeWsjJ3eML9kyP8J2Der`
+- Deployed branch: `feat/professional-research-platform`
+- Exact deployed commit: `10f66183c458e96003a0ea73b41b06cb97261f5f`
+- Vercel state: READY
+- Preview protection: enabled; use for authorised internal acceptance, not as an unauthenticated public judging URL.
 
-A small synthetic demonstration CSV is available in the repository for a software smoke test. It is not a benchmark and must never be used to claim accuracy, generalisation or real network detection performance. A real research dataset must be admitted only after provenance, licence, permission, feature semantics and leakage review.
+The previously supplied URL https://sentinelai-878qe681p-naom6083-2980.vercel.app is also a READY deployment, but it belongs to the separate `feature/overview-operational-insights` branch at commit `dbc0cb6a593316506955756961cb1f031c5c97fc`. It is not the latest `main` production deployment and is not the current PR #9 preview. Do not use it as evidence that PR #9 is deployed.
 
-### Production CICIDS2017 intake audit — 9 December 2026
+## 4. CI and build evidence
 
-The scheduled production worker completed research audit version 2 against the private file for **CICIDS2017 — Friday Afternoon DDoS**. The report is saved in the dataset's production validation report and an audit event records completion.
+### PR #9 feature branch
 
-| Check | Observed result |
-|---|---:|
-| Rows examined | 225,745 |
-| Exact duplicate full rows | 2,633 |
-| Repeated feature vectors excluding target | 2,633 |
-| Conflicting-label duplicate rows / groups | 0 / 0 |
-| `Fwd Header Length.1` equal to `Fwd Header Length` | 225,745 / 225,745 |
-| Missing numeric values | 0 |
-| Infinite values in `Flow Bytes/s` | 34 |
-| Infinite values in `Flow Packets/s` | 34 |
-| Distinct non-empty destination ports | 23,950 |
+GitHub Actions run [48555104879](https://github.com/Moana-star/SentinelAI/actions/runs/48555104879) completed successfully on application-code commit `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d). All five jobs passed:
 
-Port 80 accounted for 128,024 DDoS and 8,927 BENIGN rows. The most frequent ports 53 and 443 contained BENIGN rows only. This is a strong scenario-association warning, not proof of leakage by itself. The audit cannot establish capture-, host-, session- or temporal independence.
+- Django API tests and system/security/migration checks;
+- React production build;
+- ML data-validation tests;
+- backend dependency and static security audit;
+- malware-scanner gateway tests.
 
-**Approval state remains `validated`, not `approved`.** No feature was automatically excluded and no model was trained. Required research actions: document exclusion of the exact duplicate header; handle infinite values using training-only preprocessing; investigate the 2,633 duplicate rows before splitting; run a with/without-`Destination Port` comparison using a stronger group/time-aware split; and verify provenance and licence with the source publisher. An authorised reviewer must make the approval decision.
+The current feature-branch head is a later documentation commit, `10f66183c458e96003a0ea73b41b06cb97261f5f`. The checked GitHub Actions history returned no run for that exact documentation head. Vercel did build and report READY for that exact SHA. Describe the test evidence as passing on the preceding application-code checkpoint, not as a fresh CI run on every later documentation commit.
 
+### PR #10
 
-## 5. Authentication and email
+GitHub Actions run [48776272702](https://github.com/Moana-star/SentinelAI/actions/runs/48776272702) completed successfully on `feature/overview-operational-insights` commit `7d5b4e6c8a4a231fb3fd7723c4ce297283094472`. Its four jobs passed: Django API tests, React production build, ML tests and backend dependency/static security audit. This is separate evidence for PR #10, not PR #9.
 
-- Automated tests cover registration, sign-in, role assignment, password-reset token generation, single-use token completion and generic responses for unknown email addresses.
-- Gmail SMTP transport settings are already present in Vercel (`smtp.gmail.com`, port `587`, STARTTLS enabled, implicit SSL disabled), and `FRONTEND_BASE_URL` points to the production app. However, the production `EMAIL_HOST_USER`, sensitive `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL` values are blank, so password-reset delivery is not configured or verified.
-- The account owner must supply the Gmail sender address and create a Google App Password after enabling 2-Step Verification, then enter both privately in Vercel's encrypted Production environment settings. Set `DEFAULT_FROM_EMAIL` to a sender identity controlled by that account (for example `SentinelAI <sender@gmail.com>`). Never paste the password into chat or commit it.
-- Redeploy after changing production environment variables and verify real delivery and password-reset completion. Do not claim this is complete until a real message is received and the reset token is successfully used.
-- An earlier workspace observation showed the signed-in account as Research Evaluator, which is read-only. An authorised administrator must grant the least privilege needed for analyst testing and approve any research dataset. Do not bypass role controls for a demo.
+## 5. Infrastructure and security evidence
 
-## 6. Machine-learning evidence and limitations
+### Verified by recorded checks
 
-### CICIDS2017 Friday-afternoon DDoS subset
+- Production PostgreSQL connectivity and migrations were previously verified.
+- Encrypted PostgreSQL backup and isolated restore passed. The restore was performed in an isolated verification environment, not over production.
+- A private Vercel Blob recovery canary passed upload, authenticated read-back, encryption, separate-path restore, SHA-256 verification and cleanup for synthetic test objects.
+- Backend, ML and frontend automated tests passed at the recorded CI checkpoints.
+- Backend/ML dependency audit and high-severity/high-confidence Bandit scan passed in the PR #9 CI run.
+- Scanner gateway configuration, authentication, payload-limit and fail-closed behaviour passed isolated automated tests.
 
-- 225,745 rows; checksum-pinned acquisition and documented feature review.
-- At the validation-selected threshold, one false alert among 14,757 benign held-out records (0.0068% FPR).
-- One DDoS scenario only. Feature-fingerprint grouping is not proof of capture-, host-, session- or temporal independence. The unusually high result requires independent review and must not be generalized.
+### Not yet accepted operationally
 
-### UNSW-NB15 official partitions
+- **Private evidence storage:** the dedicated preview Blob store was recorded as unconnected and empty in the last acceptance inspection. An existing `BLOB_READ_WRITE_TOKEN` is present, but its association with the dedicated store and compatibility with the current storage adapter have not been proven. Follow the dry-run instructions in the Vercel acceptance runbook; stop if the proposed operation replaces or broadens the existing token.
+- **Malware scanning:** the scanner gateway and ClamAV integration have tests, but the separate HTTPS gateway has not passed live benign-file, EICAR and fail-closed acceptance in the selected preview environment. ClamAV port 3310 must not be exposed publicly.
+- **Threat intelligence:** the VirusTotal provider key is not configured in the isolated preview; provider response, timeout and rate-limit handling still need live acceptance.
+- **Email:** main-project SMTP environment metadata has been inspected, but successful real Gmail delivery, verification, invitation and password-reset completion have not been demonstrated. The isolated preview still needs its own sender credentials if those flows are to be tested there. Do not claim email delivery works solely because settings exist.
+- **M-Pesa:** do not run a live production payment as a test. The isolated preview needs Daraja sandbox credentials and callback configuration before STK Push, callback, STK Query, receipt persistence, cancellation/failure and entitlement expiry can be accepted.
+- **Access control:** two-account workspace/project/dataset/case/evidence isolation, viewer write-denial and session revocation still require controlled browser acceptance.
+- **Independent review:** an independent security/penetration review has not been completed.
+- **Worker observability:** scheduled GitHub Actions worker execution has completed prior production audit work, but the application health view must not be described as reporting a verified worker heartbeat unless it actually displays a current heartbeat or equivalent evidence.
 
-- 175,341 training rows and 82,332 official test rows.
-- The official test partition was preserved; exact feature overlaps were removed from the training side.
-- Test macro-F1 was 0.86926.
-- At the validation-selected alert threshold, 1,655 of 37,000 benign records were false alerts (4.473% FPR). The 1% validation cap did not transfer to the external test partition.
+A passing mocked test, configured environment variable, queued job or READY deployment is not equivalent to a successful live integration test.
 
-Both benchmark workflows are exploratory CI experiments, not independent replication, not production workspace dataset registrations and not proof of live-network effectiveness. A manual repeated-seed workflow has been added at `.github/workflows/sentinelai-repeated-benchmarks.yml`. The CICIDS2017 job completed successfully for seeds 42, 43 and 44: final held-out macro-F1 values 0.999880, 0.999880 and 0.999970. At the selected binary alert thresholds, benign false alerts were 1/14,757, 3/14,734 and 9/14,627; the raw multiclass confusion-matrix false alerts were 3, 2 and 0. UNSW-NB15 also completed: mean macro-F1 0.873037, with selected-threshold benign FPR 4.4730%, 3.3243% and 4.2135% across seeds. The selected model varied between XGBoost and Random Forest. These remain repeated runs on the same benchmark sources, not independent replications. CICIDS2017 is one DDoS subset and still needs stronger capture/session/time leakage review; UNSW false-positive rates remain above the 1% validation target. Full metrics are in `research/results/REPEATED-SEED-BENCHMARKS-20261208.md`. Duplicate/conflicting-label, feature semantics, capture/session/time leakage and controlled repeated-run reviews remain necessary.
+## 6. Dataset provenance and research integrity
 
-## 7. Security and operational review
+### CICIDS2017 Friday-afternoon DDoS
 
-Implemented controls include server-side role permissions, owner-scoped querysets, CSRF-protected session authentication, throttling, bounded CSV validation, private Blob storage and append-only audit events. Automated tests and CI provide useful evidence, but no independent penetration test has been completed.
+The production intake audit examined 225,745 rows and recorded:
 
-The frontend dependency audit workflow uses read-only repository permissions and installs from the committed lockfile. Backend and ML dependency auditing with `pip-audit` and high-severity/high-confidence Bandit scanning now pass in CI. The audit initially detected pytest 8.4.2 (`PYSEC-2026-1845`); the backend and ML test dependency constraints were raised to pytest 9.0.3 or later, and the subsequent audit passed.
+- 2,633 exact duplicate full rows and 2,633 repeated feature vectors;
+- zero conflicting-label duplicate rows/groups;
+- `Fwd Header Length.1` identical to `Fwd Header Length` in all 225,745 rows;
+- no missing numeric values;
+- 34 infinite values in each of `Flow Bytes/s` and `Flow Packets/s`;
+- a strong destination-port/label association that needs scenario/capture-leakage review.
 
-## 8. Documentation, licensing and presentation
+**Dataset state: validated, not research-approved.** The audit did not automatically remove features or train a model. Human approval, documented feature decisions, training-only handling of non-finite values, duplicate review, and stronger capture/session/time-aware evaluation remain necessary.
 
-- Architecture, security, test plan and submission readiness records have been updated to reflect the verified state and outstanding limitations.
-- The official UNB CICIDS2017 page states that the dataset is publicly available for researchers and asks users to cite the 2018 Sharafaldin, Lashkari and Ghorbani paper. The page does not identify an SPDX licence or expressly grant commercial reuse/redistribution rights. Treat this as research availability plus attribution guidance, not as a verified permissive open-source licence. See https://www.unb.ca/cic/datasets/ids-2017.html and DOI `10.5220/0006639801080116`.
-- The registered file was acquired through a third-party Hugging Face mirror. Its exact repository/revision and file-level source hash must be recorded and matched to the original UNB distribution before claiming exact provenance. Prefer a fresh download from the official UNB link and compare hashes; if the hashes differ, document the transformation and do not silently relabel the mirror file as an original byte-for-byte copy.
-- Until the publisher confirms otherwise, do not redistribute the dataset or claim commercial-use permission. Request written clarification from CIC/UNB if commercial deployment or redistribution is planned.
-- The SentinelAI code repository currently has no open-source licence. The owner must choose code reuse terms separately; a dataset's terms do not license the software.
-- Prepare screenshots only from a real, authorised test session. Clearly label synthetic data and do not fabricate operational counters or benchmark claims.
-- Demonstration must state that SentinelAI analyses labelled flow datasets and supports human review; it does not monitor live networks or automatically block traffic.
+The registered production file was acquired through a third-party Hugging Face mirror. Its exact repository revision and file-level checksum have not yet been conclusively matched byte-for-byte to the original UNB distribution. Do not call it an official byte-for-byte UNB copy until that comparison is complete. Record the mirror as the source actually used and obtain the publisher's current terms/citation guidance. The UNB page requests citation but does not provide a clearly identified permissive SPDX licence or unrestricted commercial redistribution grant. Do not claim commercial reuse or redistribute the dataset without clarification.
 
-## 9. Final assessment
+### Exploratory benchmark results
 
-**Status: not yet final-submission ready.**
+- **CICIDS2017 Friday DDoS subset:** repeated-seed mean held-out macro-F1 was 0.999910. At the selected binary alert thresholds, 13 of 44,118 benign records were false alerts (0.0295% aggregate FPR). This is one DDoS scenario and one family of splitting protocols; it does not establish capture/session/time independence or broad generalisation.
+- **UNSW-NB15 official test partition:** repeated-seed mean macro-F1 was 0.873037. Mean thresholded benign false-positive rate was 4.0036%, above the 1% validation target. Do not tune on the already-used official test partition.
 
-The production alias `https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app` resolves to a READY deployment for commit `1d819336e6eaa3aad372019b48a07187dba4a836`. The refreshed workspace UI and source-linked benchmark evidence are deployed. The public landing-page HTML was successfully fetched without Vercel team authentication. Later commits update documentation, dependency constraints, CI workflows and automated integration tests without changing the product interface. Latest full CI run `48263036587` (run #441) passed all four jobs; the final follow-up commit adds direct links to detailed benchmark run records and also built successfully on Vercel. Interactive sign-in and the authenticated browser workflow still require a controlled user session. Vercel SSO protects preview deployments only; production is configured for public evaluator access. Production HTTPS redirection and one-year HSTS are configured. Encrypted PostgreSQL backup and isolated restore have passed. The synthetic private-Blob recovery canary has also passed. Remaining blockers are real authenticated end-to-end application testing, production email credentials/sender and delivery verification, independent security review, exact mirror-to-official-source provenance and any commercial-use clarification, stronger capture/session/time leakage evaluation, and a final interactive sign-in check from an unaffiliated browser. The production CICIDS2017 intake audit is complete, but its findings are not an approval decision.
+These are exploratory CI experiments, not independent replications, not production workspace runs and not evidence of live-network effectiveness. Do not compare the two dataset scores as a direct model contest because the datasets and evaluation protocols differ.
 
-The most valuable next proof is a complete synthetic software smoke test through the actual production UI, followed by the same lifecycle with a properly sourced and approved research dataset. Synthetic results must remain separate from scientific findings. The exact leakage experiment protocol is recorded in `docs/RESEARCH_REVIEW_PLAN.md`.
+## 7. Demo readiness
+
+The repository's [4–5 minute demo script](DEMO_SCRIPT.md) is suitable as a presentation plan, subject to the following release boundary:
+
+1. Use the public production URL for a public evaluator unless the evaluator has authorised access to the protected preview.
+2. Demonstrate only capabilities present in the exact deployment being shown. PR #9-only features must not be described as live on `main` until the branch has been safely integrated and deployed.
+3. Use the labelled synthetic CSV for a software workflow demonstration unless a real dataset has documented provenance, terms, feature review and research approval.
+4. Public registration creates a read-only Research Evaluator account. An authorised administrator must provision a separate analyst account and, where required, an administrator account for approval. Do not bypass role controls.
+5. If a real browser workflow has not been completed in advance, do not improvise it during judging. Use genuine screenshots or CI evidence and clearly state which are software-test evidence.
+6. Do not demonstrate password reset as a working email feature until a real email is received and the reset token is successfully used.
+7. Do not initiate real M-Pesa payments or expose credentials, tokens, private files or personal network identifiers.
+
+The production UI's authenticated, complete dataset-to-alert journey and the PR #9 preview's external integrations still need acceptance testing. Therefore the demo is **conditionally ready as a carefully scoped prototype presentation**, not certified as a fully verified operational product.
+
+## 8. Final checklist before submission
+
+- [ ] Confirm the competition accepts a research/software prototype rather than requiring production certification.
+- [ ] Choose one target deployment and state its exact branch, commit and URL in the submission.
+- [ ] Ensure screenshots and video show the same deployed version being described.
+- [ ] Do not claim PR #9 changes are live on public production while PR #9 remains unmerged.
+- [ ] Run a controlled browser smoke test with authorised analyst and administrator accounts.
+- [ ] Clearly label synthetic demo data and separate it from benchmark evidence.
+- [ ] Include benchmark limitations, dataset source and licence caveats.
+- [ ] Remove secrets and personal/sensitive data from screenshots and exported reports.
+- [ ] Keep production payments, evidence purge and deployment promotion out of the demo.
+- [ ] Decide and add a software licence if the competition requires one.
+
+## 9. Recommended submission wording
+
+> SentinelAI is an explainable, dataset-driven network intrusion-detection research platform. It validates labelled network-flow datasets, supports controlled machine-learning evaluation, provides SHAP-based model explanations, and helps analysts review model-generated alerts through an auditable workflow. Current benchmark results are exploratory and dataset-specific. The platform is intended for authorised offline research and human-led analysis; it is not a live network sensor or automated blocking system.
+
+**Final status:** conditional go for submission as a research prototype if the competition permits the stated scope. No-go for claims of full production readiness, live network protection, independently validated generalisation, or complete operational acceptance.
