@@ -9,7 +9,8 @@
 ## Release identity — 11 December 2026
 
 - Public production URL: https://sentinelai-naom6083-2980.vercel.app — READY on `main` commit `a0db69a028bc677b3955d60970d94f6564683722`.
-- Current PR #9 preview: https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app — READY on `feat/professional-research-platform` commit `10f66183c458e96003a0ea73b41b06cb97261f5f`; preview SSO remains enabled.
+- Last confirmed READY PR #9 preview: https://sentinelai-platform-preview-5n2xug1za-naom6083-2980.vercel.app — READY on commit `774ba835e5b7ea192ca0c487df0dcb3ccd038903`; preview SSO remains enabled.
+- The current PR #9 head is `774f2bc31297cc0bdea0da14237c58e524c85a6f`. It contains documentation-only changes after the last confirmed READY preview and has no matching Vercel deployment record or GitHub Actions run in the checked history. Verify a READY deployment for the exact latest SHA before presenting that version.
 - PR #9 is open, unmerged and currently not mergeable; its branch is substantially diverged from `main`. Do not present PR #9-only capabilities as part of public production.
 - The previously shared URL `https://sentinelai-878qe681p-naom6083-2980.vercel.app` points to a different, older preview commit on `feature/overview-operational-insights`. It is not the current production or PR #9 release.
 
