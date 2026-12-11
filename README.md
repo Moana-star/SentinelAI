@@ -1,45 +1,98 @@
 # SentinelAI
 
-**Explainable machine-learning research and analyst workflow for network intrusion detection.**
+**Explainable network-intrusion research, built around reproducible evidence and human review.**
 
-SentinelAI is a full-stack cybersecurity research platform for inspecting labelled network-flow datasets, running reproducible machine-learning experiments, reviewing model-generated alerts, and recording analyst decisions. It combines a React dashboard, Django REST API, PostgreSQL persistence, a Python ML workspace, private object storage, and bounded background jobs.
+SentinelAI is a cybersecurity research platform for examining labelled network-flow data, evaluating machine-learning models, understanding model decisions, and giving analysts a structured way to review alerts. It brings together a React interface, Django REST API, PostgreSQL, a Python machine-learning workspace, private object storage, and bounded background processing.
 
-> **Research and operational boundary:** SentinelAI supports offline analysis of labelled flow data. Registered Suricata sensors can currently forward and persist authorised flow telemetry, but that telemetry is not yet passed through a validated streaming inference pipeline. SentinelAI is not a firewall, packet-capture engine, automated response system, or live threat-blocking service.
+The project focuses on a practical research question: **can resource-conscious, explainable machine learning help analysts identify suspicious network activity while making false alerts easier to measure, investigate, and challenge?**
 
-**Research title:** *Design and Implementation of an Explainable and Resource-Efficient Machine Learning-Based Network Intrusion Detection System for Reducing False Security Alerts.*
+[Open the SentinelAI evaluator preview](https://sentinelai-platform-preview-git-main-naom6083-2980.vercel.app) · [View the source code](https://github.com/Moana-star/SentinelAI) · [Read the submission-readiness report](docs/SUBMISSION_READINESS.md)
 
-- **Repository:** [Moana-star/SentinelAI](https://github.com/Moana-star/SentinelAI)
-- **Application preview:** [Open SentinelAI](https://sentinelai-platform-preview-git-main-naom6083-2980.vercel.app)
-- **Default branch:** `main`
-- **Primary languages:** Python and JavaScript
+> **What SentinelAI does today:** it supports offline analysis of labelled flow datasets and human-led review of model outputs. Registered Suricata sensors can forward authorised flow telemetry for storage and deduplication. That telemetry is **not** currently processed by a validated streaming-inference pipeline. SentinelAI is not a firewall, packet-capture engine, automated response system, or live threat-blocking service.
 
-## Project goals
+---
 
-The project investigates whether explainable and resource-conscious machine-learning methods can support network intrusion analysis while managing false security alerts. Its objectives are to:
+## Why this project matters
 
-1. Build a reproducible data inspection, preparation, training, and evaluation workflow.
-2. Compare baseline classifiers on documented, labelled network-flow datasets.
-3. Examine class imbalance, threshold selection, duplicate records, and potential feature leakage.
-4. Provide bounded SHAP explanations for selected model predictions.
-5. Present model outputs through an analyst workflow with review and audit history.
-6. Measure detection quality and computational cost under documented experimental conditions.
+Intrusion-detection models are often presented through a single accuracy score. That is not enough for a security analyst. Class imbalance, data leakage, changing network conditions, and false positives can make impressive benchmark numbers misleading.
 
-## Capabilities
+SentinelAI approaches the problem as a research and analyst workflow rather than a model leaderboard. It is designed to make the steps around a prediction visible:
 
-| Area | Current implementation |
+- where a dataset came from and how it was checked;
+- which features were considered and what risks were identified;
+- how an experiment was configured and evaluated;
+- what the model predicted and how it behaved on held-out data;
+- what explanation is available for a selected prediction; and
+- how an analyst reviewed the resulting alert and recorded a decision.
+
+The goal is not to replace security professionals. It is to make model-assisted analysis more transparent, reproducible, and accountable.
+
+## At a glance
+
+| | |
 |---|---|
-| Dataset intake | Authenticated CSV registration, private storage, checksums, schema inspection, provenance, and validation reports |
+| **Project** | SentinelAI |
+| **Research area** | Explainable machine learning for network intrusion detection |
+| **Research title** | *Design and Implementation of an Explainable and Resource-Efficient Machine Learning-Based Network Intrusion Detection System for Reducing False Security Alerts* |
+| **Application** | [SentinelAI evaluator preview](https://sentinelai-platform-preview-git-main-naom6083-2980.vercel.app) |
+| **Repository** | [Moana-star/SentinelAI](https://github.com/Moana-star/SentinelAI) |
+| **Primary languages** | Python and JavaScript |
+| **Core stack** | React, Django REST Framework, PostgreSQL, scikit-learn, SHAP |
+| **Deployment and automation** | Vercel and GitHub Actions |
+
+## How the workflow fits together
+
+1. **Register a dataset.** An authenticated user submits a CSV for private storage, checksum recording, schema inspection, provenance tracking, and validation.
+2. **Inspect data quality.** Validation checks cover duplicate records and feature vectors, conflicting labels, duplicate headers, numeric validity, and advisory feature risks.
+3. **Review before training.** Research governance includes an administrator approval gate and documented feature/leakage review. A validation result is not automatic approval.
+4. **Run a controlled experiment.** Supported baseline models include Logistic Regression, Decision Tree, and Random Forest, with optional XGBoost.
+5. **Evaluate beyond accuracy.** The workflow records held-out predictions, per-class metrics, confusion matrices, ROC-AUC and PR-AUC where valid, and throughput measurements.
+6. **Inspect model behaviour.** Bounded SHAP explanations are available for selected held-out predictions.
+7. **Review and record.** Analysts can review alerts, manage investigations, export reports, and retain an audit history of decisions.
+
+## Implemented capabilities
+
+| Area | What is implemented |
+|---|---|
+| Dataset intake | Authenticated CSV registration, private object storage, checksums, schema inspection, provenance, and validation reports |
+| Data-quality review | Duplicate-row and feature-vector checks, conflicting-label checks, duplicate-header detection, numeric validity checks, and advisory feature-risk findings |
 | Research governance | Administrator approval gate and documented feature/leakage review |
-| Data quality | Duplicate-row and feature-vector checks, conflicting-label checks, duplicate-header detection, numeric validity checks, and advisory feature-risk findings |
 | Model experiments | Logistic Regression, Decision Tree, and Random Forest baselines; optional XGBoost |
-| Evaluation | Held-out predictions, per-class metrics, confusion matrices, ROC-AUC/PR-AUC where valid, and throughput measurements |
+| Model evaluation | Held-out predictions, per-class metrics, confusion matrices, ROC-AUC/PR-AUC where valid, and throughput measurements |
 | Explainability | Bounded SHAP explanations for selected held-out predictions |
 | Analyst workflow | Alert review, investigations, report exports, and audit history |
 | Access control | Django authentication, server-side role permissions, and owner-scoped workspace records |
 | Background processing | Separate bounded worker commands and a scheduled GitHub Actions runner |
-| Sensor integration | Registered-sensor ingestion for authorised Suricata EVE flow events; storage and deduplication only, not live inference |
+| Sensor integration | Registered-sensor ingestion for authorised Suricata EVE flow events, with storage and deduplication; no live model inference |
 
-Capabilities listed here describe repository implementation. Production configuration and end-to-end operation must be verified separately; see [submission readiness](docs/SUBMISSION_READINESS.md).
+These are repository-level capabilities. Their presence in the codebase should not be confused with proof that every workflow has been completed successfully in the deployed application. See the [submission-readiness report](docs/SUBMISSION_READINESS.md) for the verified state and outstanding checks.
+
+## Research evidence
+
+SentinelAI includes documented exploratory workflows for two established network-flow datasets. The results below are tied to their stated data splits and experimental conditions; they are not claims of production detection performance.
+
+### CICIDS2017 — Friday-afternoon DDoS subset
+
+- The documented subset contains 225,745 labelled flow records.
+- At the validation-selected alert threshold, the reported held-out result included one false alert among 14,757 benign records (approximately 0.0068%).
+- Repeated runs on the same source subset produced high scores, but repeated seeds do not provide independent evidence of generalisation.
+- A subsequent data audit identified 2,633 exact duplicate rows, 34 infinite values in each of two rate features, a duplicated header, and a strong destination-port association that warrants further investigation.
+- The dataset remains subject to feature, provenance, licence, and capture/session/time leakage review. The audited dataset was **validated, not approved**, and the audit did not automatically train a model.
+
+### UNSW-NB15 — official train/test partitions
+
+- The workflow preserves the supplied official training and testing partitions.
+- The recorded external-test macro-F1 was 0.86926.
+- At the validation-selected alert threshold, 1,655 of 37,000 benign test records were false alerts (approximately 4.473%).
+- The validation-selected false-positive target did not transfer unchanged to the official test partition. This limitation is reported rather than hidden.
+
+### How to interpret these results
+
+These are exploratory benchmark experiments, not independent replications and not proof of effectiveness on unseen networks. A high score on one capture or scenario should not be generalised to other traffic. Stronger capture-, host-, session-, and time-aware evaluation remains important.
+
+A model score is not automatically a calibrated probability. SHAP describes how a model behaves; it does not establish causality. An alert is a decision-support signal that requires human review. Synthetic fixtures are used to test software behaviour and must never be presented as benchmark evidence.
+
+See [research results](research/results/), the [research plan](docs/RESEARCH_PLAN.md), and the [benchmark acquisition guide](docs/BENCHMARK_ACQUISITION.md) for methods, source details, and limitations.
 
 ## Architecture
 
@@ -66,20 +119,11 @@ Neon PostgreSQL <--------- Flow telemetry
                  +-- Persisted alerts and audit events
 ```
 
-The web/API layer is separate from model training and scheduled processing. Vercel Functions are not used as persistent workers or packet collectors. See [system architecture](docs/ARCHITECTURE.md) for the component boundaries and deployment model.
+The web/API layer is separate from model training and scheduled processing. Vercel Functions are not used as persistent workers or packet collectors. Registered sensor events are stored and deduplicated; they are not yet passed into a validated streaming model pipeline.
 
-## Research datasets and evidence
+For component boundaries and deployment details, see [system architecture](docs/ARCHITECTURE.md).
 
-The repository contains documented exploratory workflows for:
-
-- **CICIDS2017 — Friday-afternoon DDoS subset.** The experiment uses the labelled flow CSV and a documented feature review. Results are specific to this scenario; unusually high scores must not be generalised to other captures or live networks.
-- **UNSW-NB15.** The workflow preserves the supplied official training and testing partitions and records external-test performance. The validation-selected false-positive target did not transfer unchanged to the official test partition.
-
-Detailed metrics, source revisions, checksums, limitations, and interpretation are recorded in the [research results](research/results/). The [benchmark acquisition guide](docs/BENCHMARK_ACQUISITION.md) explains source handling.
-
-**Research integrity:** these are exploratory benchmark experiments, not independent replications or proof of production effectiveness. Repeated seeds on the same source data do not establish independent generalisation. Capture-, host-, session-, and time-aware leakage analysis remains important. A model score is not a calibrated probability; SHAP describes model behaviour, not causality; and an alert is a decision-support signal that requires human review. Synthetic test fixtures verify software behaviour only and must never be reported as benchmark evidence.
-
-## Technology stack
+## Technology
 
 | Layer | Technologies |
 |---|---|
@@ -90,47 +134,61 @@ Detailed metrics, source revisions, checksums, limitations, and interpretation a
 | Database | PostgreSQL; SQLite for suitable local development |
 | Object storage | Private Vercel Blob integration |
 | Deployment and jobs | Vercel, GitHub Actions |
-| Quality and security checks | Django tests, ML tests, frontend production build, dependency audits, Bandit |
+| Quality and security | Django tests, ML tests, frontend production build, dependency audits, Bandit |
 
-## Repository layout
+## Repository structure
 
 ```text
 SentinelAI/
-├── backend/                 # Django API, models, permissions, workers
-├── frontend/                # React analyst dashboard
-├── ml/                      # Data inspection, experiments, evaluation, tests
-├── docs/                    # Architecture, operations, security, research guides
+├── .github/workflows/   # CI, benchmark, and operational workflows
+├── api/                 # API integration and supporting code
+├── backend/             # Django API, models, permissions, workers
+├── docs/                # Architecture, operations, security, research guides
+├── frontend/            # React analyst dashboard
+├── ml/                  # Data inspection, experiments, evaluation, tests
 ├── research/
-│   ├── results/              # Experiment records and interpretation
-│   ├── artifacts/            # Local generated artifacts; do not commit private data
-│   └── experiment_logs/      # Local experiment outputs
-├── scripts/                 # Operational and verification scripts
-├── tools/                   # Sensor integration utilities
-├── .github/workflows/       # CI, benchmark, and operational workflows
-├── .env.example             # Safe local configuration template
+│   ├── results/         # Experiment records and interpretation
+│   ├── artifacts/       # Local generated artifacts; do not commit private data
+│   └── experiment_logs/ # Local experiment outputs
+├── scripts/             # Operational and verification scripts
+├── tools/               # Sensor integration utilities
+├── .env.example         # Safe local configuration template
+├── requirements.txt
 └── README.md
 ```
 
-## Getting started
+## Run locally
 
-Use the detailed setup guides rather than copying production settings into a local environment:
+Use the component-specific guides for complete setup instructions:
 
-1. Review the [backend setup and worker guide](backend/README.md).
-2. Follow the [frontend setup guide](frontend/README.md).
-3. Install the ML workspace using [ml/README.md](ml/README.md).
-4. Copy `.env.example` to a local environment file and replace development-only values. Never commit real credentials.
-5. Run database migrations and automated tests before starting the application.
+1. Review [backend setup](backend/README.md) and the worker guide.
+2. Follow [frontend setup](frontend/README.md).
+3. Set up the machine-learning workspace using [ml/README.md](ml/README.md).
+4. Copy `.env.example` to a local environment file and provide appropriate development values.
+5. Apply database migrations and run the automated tests before starting the application.
 
-The ML workspace documents dataset inspection, feature decisions, experiment execution, and artifact handling. Large datasets and generated model files are intentionally kept out of Git.
+Never copy production credentials into a local file that may be committed. Large datasets, private uploads, and generated model files are intentionally excluded from Git.
+
+## Verification and deployment status
+
+The latest recorded full CI run for commit `cbfa936229f37141d5aadceb4e7b080840f0c0b1` completed successfully on 10 December 2026. It covered backend security and dependency checks, Django API tests, ML data-validation tests, and the React production build. [View the GitHub Actions run](https://github.com/Moana-star/SentinelAI/actions/runs/48561140777).
+
+The stable evaluator preview is available at:
+
+**[https://sentinelai-platform-preview-git-main-naom6083-2980.vercel.app](https://sentinelai-platform-preview-git-main-naom6083-2980.vercel.app)**
+
+The separate production deployment was behind the latest `main` revision in the last recorded readiness check. A newer deployment attempt was rejected after the Vercel account reached its daily deployment quota. Do not assume that the newest repository changes are present in production until a deployment for the intended commit is confirmed as READY.
+
+The following still require direct production verification: a complete authenticated browser journey, real password-reset email delivery, cross-account isolation, and an approved research-dataset run through persisted metrics, explanations, alerts, and audit history. The [submission-readiness report](docs/SUBMISSION_READINESS.md) records the evidence, deployment distinction, and remaining work.
 
 ## Documentation
 
-| Document | Purpose |
+| Guide | What it covers |
 |---|---|
 | [System architecture](docs/ARCHITECTURE.md) | Components, data flow, workers, storage, and deployment |
 | [Security and privacy](docs/SECURITY_AND_PRIVACY.md) | Security controls, data handling, and limitations |
 | [Production operations](docs/PRODUCTION_OPERATIONS.md) | Hosting and operational procedures |
-| [Submission readiness](docs/SUBMISSION_READINESS.md) | Verified state, evidence, and remaining checks |
+| [Submission readiness](docs/SUBMISSION_READINESS.md) | Verified state, evidence, and outstanding checks |
 | [Test plan](docs/TEST_PLAN.md) | Automated test coverage and verification records |
 | [Research plan](docs/RESEARCH_PLAN.md) | Research objectives and methodology |
 | [Dataset sources](docs/DATASET_SOURCES.md) | Dataset provenance and source references |
@@ -140,33 +198,27 @@ The ML workspace documents dataset inspection, feature decisions, experiment exe
 | [Competition submission brief](docs/COMPETITION_SUBMISSION.md) | Project summary and submission framing |
 | [Backup and restore](docs/BACKUP_AND_RESTORE.md) | Database and private-object recovery procedures |
 
-## Verification snapshot
+## Security, privacy, and responsible use
 
-**Repository CI:** the latest recorded full CI run for commit `cbfa936229f37141d5aadceb4e7b080840f0c0b1` completed successfully on 10 December 2026. The run covered backend security/dependency checks, Django API tests, ML data-validation tests, and the React production build. [View the run](https://github.com/Moana-star/SentinelAI/actions/runs/48561140777).
+- Use public datasets only in accordance with their applicable terms, or use network traffic collected with explicit authorisation.
+- Never monitor a network without permission.
+- Treat uploaded files as untrusted input and keep datasets and evidence in private storage.
+- Keep database URLs, Django secret keys, SMTP credentials, payment credentials, Blob tokens, and sensor tokens in encrypted environment settings or an appropriate secret manager.
+- Never commit credentials, private datasets, local environment files, or private model artifacts.
+- Do not treat a model prediction as proof of malicious activity or as an instruction to block traffic.
 
-**Production deployment:** the existing Vercel production deployment is behind the current `main` commit. A deployment attempt for the newer revision was rejected because the Vercel account had reached its daily deployment quota. Therefore, the latest repository changes—including the registered-sensor ingestion integration—must not be assumed to be present in the live application until a new production deployment is confirmed.
-
-**Remaining production checks:** a complete authenticated browser workflow, real production email delivery, cross-account isolation, and an approved-dataset run through persisted metrics, explanations, alerts, and audit history still require direct verification. See [submission readiness](docs/SUBMISSION_READINESS.md) for the current checklist.
-
-## Security, privacy, and authorised use
-
-- Use only public datasets under their applicable terms or network traffic collected with explicit authorisation.
-- Do not monitor networks without permission.
-- Keep database URLs, Django secret keys, SMTP credentials, payment credentials, Blob tokens, and sensor tokens in secret managers or encrypted environment settings.
-- Do not commit private datasets, credentials, local environment files, or model artifacts.
-- Treat uploaded files as untrusted input and keep evidence and dataset objects private.
-- Do not interpret a model prediction as proof of malicious activity or as an instruction to block traffic.
-
-Report security concerns privately through the repository owner's GitHub contact route. Do not publish secrets or sensitive production data in issues.
+For security concerns, use the repository's [security policy](SECURITY.md) and report them privately rather than publishing secrets or sensitive production information in an issue.
 
 ## Contributing
 
-Bug reports, reproducible test cases, documentation improvements, and carefully scoped pull requests are welcome. Before proposing a model or data-pipeline change, include the dataset provenance, feature rationale, split strategy, random seed, and evaluation limitations. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports, reproducible test cases, documentation improvements, and carefully scoped pull requests are welcome. Changes to the data or model pipeline should document dataset provenance, feature rationale, split strategy, random seed, and evaluation limitations. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## License
+## Licence and dataset terms
 
-This repository is proprietary and does not grant an open-source licence. See [LICENSE](LICENSE) for the project’s viewing and evaluation terms. Third-party libraries, frameworks, and datasets remain subject to their own licences and terms.
+The repository is proprietary and does not currently grant an open-source software licence. See [LICENSE](LICENSE) for the project's viewing and evaluation terms. Third-party libraries, frameworks, and datasets remain subject to their own terms.
+
+Public research availability does not automatically grant permission to redistribute a dataset or use it commercially. Dataset provenance and licence conditions must be checked independently; see [submission readiness](docs/SUBMISSION_READINESS.md).
 
 ---
 
-**SentinelAI — explainable network-flow analysis with research transparency and human-led review.**
+**SentinelAI is built on a simple principle: a useful security model should be measurable, explainable, and open to human review.**
