@@ -22,7 +22,7 @@ The workspace screenshot used during release review showed the signed-in account
 3. Open **Actions → Bootstrap SentinelAI production administrator**.
 4. Select the `vercel-neon-deployment` branch, run the workflow, and enter `BOOTSTRAP_ADMIN` in its confirmation input.
 5. Confirm that the job succeeds. It creates the three SentinelAI role groups and creates the first superuser only if that username does not already exist. It does not reset an existing user's password or automatically elevate an existing Research Evaluator account.
-6. After the preview deployment is updated, sign in at https://sentinelai-platform-preview-jkdj8bpki-naom6083-2980.vercel.app and verify the authenticated workspace.
+6. After the preview deployment is updated, sign in at https://sentinelai-platform-preview-git-main-naom6083-2980.vercel.app and verify the authenticated workspace.
 
 The workflow reuses the existing `SENTINELAI_DATABASE_URL` and `DJANGO_SECRET_KEY` environment secrets. It does not print secret values. Never enable public self-registration for the administrator account.
 
