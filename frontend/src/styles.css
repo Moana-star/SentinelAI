@@ -851,3 +851,49 @@ h1, .page-heading h1 { color: #fff; }
 .billing-plan-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 980px) { .billing-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .billing-plan-grid { grid-template-columns: 1fr; } }
+
+
+/* Evidence-led overview: navigation, progress and live record snapshots */
+.status-card-button{display:block;width:100%;text-align:left;color:inherit;cursor:pointer;font:inherit;transition:border-color .18s ease,transform .18s ease,background .18s ease}
+.status-card-button:hover,.status-card-button:focus-visible{border-color:#52698d;background:#14243a;transform:translateY(-2px);outline:none}
+.status-card-button:focus-visible{box-shadow:0 0 0 2px #7c8ef0}
+.metric-open{font-size:11px;color:#6f829e;opacity:0;transition:opacity .18s ease}
+.status-card-button:hover .metric-open,.status-card-button:focus-visible .metric-open{opacity:1}
+.workflow-progress-panel{background:#101c2e;border:1px solid #203149;border-radius:10px;padding:18px;margin-top:14px}
+.workflow-progress-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;color:#dce5f4;font-size:11px}
+.workflow-progress-heading span{font:9px 'DM Mono',monospace;color:#92a4bd}
+.progress-track,.mini-chart-track{height:8px;border-radius:20px;background:#26364d;overflow:hidden}
+.progress-track{margin-top:12px}
+.progress-track>span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#6477d9,#2dd4bf);transition:width .25s ease}
+.workflow-progress-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.workflow-progress-stats>div{display:grid;grid-template-columns:8px 1fr auto;gap:7px;align-items:center;color:#91a3bd}
+.workflow-progress-stats small{font-size:9px}
+.workflow-progress-stats b{font:600 11px 'DM Mono',monospace;color:#e2eaf7}
+.progress-dot{width:7px;height:7px;border-radius:50%;background:#7485a4}
+.progress-dot.blue,.mini-chart-track .blue{background:#60a5fa}.progress-dot.violet,.mini-chart-track .violet{background:#a78bfa}.progress-dot.green,.mini-chart-track .green{background:#66d7b6}.progress-dot.amber,.mini-chart-track .amber{background:#e6bd75}.progress-dot.red,.mini-chart-track .red{background:#e78b8b}
+.approval-explanation{font-size:10px;line-height:1.65;color:#e6bd75;background:#3b3020;border:1px solid #695333;border-radius:7px;padding:10px 12px;margin:13px 0 0}
+.workflow-progress-panel .workflow-steps{margin-top:18px}
+.overview-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:14px}
+.overview-data-card{margin-top:0;min-width:0}
+.overview-data-card .panel-heading{gap:12px}
+.overview-data-card .panel-heading .text-link{white-space:nowrap;align-self:flex-start}
+.overview-record-list{display:grid;margin-top:12px}
+.overview-record{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #24354d;min-width:0}
+.overview-record>div{display:grid;gap:4px;min-width:0}
+.overview-record strong{font-size:10px;color:#dce5f4;font-weight:600;overflow-wrap:anywhere}
+.overview-record small{font-size:9px;color:#8193ad;line-height:1.5}
+.overview-record .state-pill{flex-shrink:0;max-width:48%;white-space:normal;text-align:center}
+.state-pill.state-good{color:#8de0c4;border-color:#315f55;background:#173e3c}
+.state-pill.state-bad{color:#f0a1a1;border-color:#704343;background:#3c2528}
+.overview-inline-empty,.overview-alert-empty{margin-top:13px;padding:14px;border:1px dashed #344760;border-radius:8px;color:#8fa1bb;font-size:10px;line-height:1.65}
+.overview-alert-empty strong{color:#dce5f4;font-size:11px}
+.overview-alert-empty p{margin:6px 0 10px}
+.mini-chart-list{display:grid;gap:11px;margin:15px 0}
+.mini-chart-row>div:first-child{display:flex;justify-content:space-between;gap:10px;margin-bottom:5px;color:#92a4bd;font-size:9px}
+.mini-chart-row b{font:500 9px 'DM Mono',monospace;color:#dce5f4}
+.mini-chart-track{height:6px}
+.mini-chart-track span{display:block;height:100%;border-radius:20px;min-width:0;transition:width .25s ease}
+.overview-data-card .upload-hint{margin-top:12px}
+@media(max-width:900px){.overview-detail-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.workflow-progress-panel{padding:13px}.workflow-progress-heading{align-items:flex-start;flex-direction:column}.workflow-progress-stats{grid-template-columns:1fr}.workflow-progress-stats>div{grid-template-columns:8px 1fr auto}.overview-record{align-items:flex-start}.overview-record .state-pill{font-size:8px}.overview-detail-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.status-card-button,.progress-track>span,.mini-chart-track span{transition:none}}
