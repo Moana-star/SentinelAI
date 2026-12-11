@@ -164,6 +164,198 @@ See:
 **Research boundary:** SentinelAI analyses labelled network-flow datasets and supports human analyst review. It is not a live network sensor or an automated blocking system. Synthetic demonstration data is for software testing only and must not be presented as benchmark evidence.
 
 
+
+## First practical research walkthrough — CICIDS2017 Friday DDoS
+
+This is the recommended first end-to-end exercise for a new researcher. Complete the stages in order. Do not skip dataset review or approval, and do not interpret a model prediction as proof of an attack.
+
+**Research question:** Can SentinelAI distinguish benign network flows from DDoS-labelled flows in the selected CICIDS2017 Friday-afternoon scenario?
+
+**Scope:** This exercise uses one labelled CSV file only: `Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv`. It is a focused benchmark scenario, not the entire CICIDS2017 dataset and not a live-network deployment.
+
+### Stage 1 — Obtain the dataset
+
+1. Open the [official CICIDS2017 dataset page at the University of New Brunswick](https://www.unb.ca/cic/datasets/ids-2017.html).
+2. Locate the machine-learning CSV release, commonly named `MachineLearningCSV.zip`.
+3. Download only the official archive if your connection and available storage permit. The archive contains multiple CSV files; this exercise needs only the Friday-afternoon DDoS CSV.
+4. Extract the archive locally and locate exactly `Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv`.
+5. If the official download is unavailable, do not silently treat a third-party mirror as the publisher. Any mirror copy must be recorded as a mirror, pinned to its exact revision/file, and independently checked against a trusted checksum or source copy before research use.
+6. Do not download raw PCAP files for this CSV-based exercise. Do not commit dataset files to Git or upload them to a public repository.
+
+The publisher describes CICIDS2017 as labelled network-flow data and requests citation of the dataset paper. Review the publisher's current terms and citation requirements before use. The official page does not expressly grant unrestricted commercial redistribution rights.
+
+### Stage 2 — Preserve and verify the source file
+
+1. Keep an untouched copy of the downloaded CSV in a local `raw` folder.
+2. Do not rename, edit, clean, deduplicate, or overwrite the original.
+3. Record the download date, publisher URL, archive/file name, dataset version or source revision, and any mirror details.
+4. In Windows PowerShell, calculate the file checksum:
+
+   ```powershell
+   Get-FileHash .\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv -Algorithm SHA256
+   ```
+
+5. Save the complete SHA-256 value with the research notes. A checksum identifies the exact file; it does not by itself prove that the file came from the official publisher.
+6. Record the local file size and preserve the original archive until the intake review is complete.
+
+Suggested local layout (keep this outside the public Git repository):
+
+```text
+sentinelai-research/
+└── CICIDS2017/
+    ├── raw/
+    │   └── Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv
+    └── notes/
+        └── source-and-checksum.txt
+```
+
+### Stage 3 — Inspect the CSV before upload
+
+1. Confirm that the file opens as a CSV and that its header row is readable.
+2. Confirm the target column exists. CICIDS2017 machine-learning CSVs commonly use `Label`, but verify the actual file rather than assuming.
+3. Inspect the distinct label values and their counts. Confirm which exact value represents benign traffic and which represents DDoS traffic. Preserve the original label spelling and case in your notes.
+4. Check the row count, column count, duplicate column names, blank values, non-numeric values in numeric fields, and positive/negative infinity values.
+5. Review fields that may identify the scenario or leak information, including destination port, flow identifiers, timestamps, IP addresses, and duplicated or derived columns. Do not automatically remove features; document each keep/exclude decision and its rationale.
+6. Do not assume the number of rows or columns in another copy will match yours. Record the actual values found in your file.
+7. If the file is malformed, truncated, unexpectedly different, or its target labels cannot be confirmed, stop and resolve the source issue before upload.
+
+### Stage 4 — Sign in and register the dataset
+
+1. Open the deployed SentinelAI application and sign in with your own account. If you are new, register an account; new accounts receive the Research Evaluator role until an authorised administrator grants additional privileges.
+2. Open **Datasets**.
+3. Start a new dataset registration and select the CSV file.
+4. Enter the dataset name as CICIDS2017 — Friday Working Hours Afternoon DDoS.
+5. Enter the original publisher, official source URL, download date, source/archive version, file name, and SHA-256 checksum.
+6. Enter the verified target column and exact benign/attack label values when the form requests them.
+7. Complete the upload and wait for the structural inspection to finish. Do not start a detection run at this stage.
+
+### Stage 5 — Review Dataset Research Audit
+
+1. Open **Dataset Research Audit** for the newly registered dataset.
+2. Review the full audit, including row and column counts, duplicate rows, repeated feature vectors, conflicting labels, duplicate headers, missing values, infinities, and feature/label relationships.
+3. Review any flagged columns individually. For each feature, record whether it is retained or excluded and why.
+4. Pay particular attention to duplicated features and scenario-specific identifiers or fields that could make the task artificially easy.
+5. Save the audit version and findings. Do not treat the audit as automatic approval or automatic cleaning.
+6. If the audit identifies unresolved leakage, data-quality, provenance, or label problems, stop and document the remediation plan before proceeding.
+
+### Stage 6 — Obtain human research approval
+
+1. Ask an authorised administrator or research approver to review the source, licence/terms, checksum, label mapping, audit findings, and feature decisions.
+2. Ensure the approval is recorded against the correct dataset version.
+3. Do not attempt to bypass the approval gate. If your account cannot approve datasets, request review from an authorised person.
+4. Continue only when the dataset is explicitly marked approved for the intended research.
+
+### Stage 7 — Verify the worker and system health
+
+1. Open **System Health**.
+2. Confirm the API and PostgreSQL checks are healthy.
+3. Confirm that the ML/background worker has a current verified heartbeat or other documented operational check.
+4. If the worker is reported as unverified, do not queue a run. A healthy API or a successful page load does not prove that a background worker is available.
+5. Confirm private artifact/evidence storage and required environment integrations have been tested in the target environment. Do not expose credentials in screenshots, logs, or documentation.
+
+### Stage 8 — Configure and submit one detection run
+
+1. Open **Detection Runs**.
+2. Select the approved CICIDS2017 dataset version.
+3. Select an available model/version supported by the deployed application.
+4. Enter the exact verified target column and benign label.
+5. Confirm the DDoS label mapping and the documented feature review decisions.
+6. Record the dataset source, version, licence/terms review, and any required experiment notes.
+7. Review the training/validation/test split and leakage controls. Fit preprocessing only on training data; keep resampling inside training data; select thresholds using validation data; reserve the final test set for final evaluation.
+8. Submit one run and record its run ID. Queueing means the request was accepted; it does not mean training or evaluation succeeded.
+
+### Stage 9 — Monitor the run
+
+1. Return to **Detection Runs** and open the submitted run.
+2. Monitor its status and worker messages until it reaches a terminal state.
+3. If it fails, preserve the error and run ID, fix the underlying issue, and retry only after checking whether a partial run or artifact was created.
+4. Do not describe a queued, running, or failed experiment as completed.
+
+### Stage 10 — Evaluate the model
+
+1. Open **Model Evaluation** and select the completed run.
+2. Review the confusion matrix, precision, recall, F1-score, false-positive rate, ROC-AUC/PR-AUC where valid, and per-class results.
+3. Pay particular attention to benign false positives: a high aggregate score can hide an unacceptable alert burden.
+4. Record the threshold-selection method, split strategy, random seed, and dataset limitations.
+5. Do not compare results across different datasets as if they were a controlled head-to-head test unless the evaluation design supports that comparison.
+
+### Stage 11 — Compare models
+
+1. Open **Model Comparison**.
+2. Compare only models evaluated on the same dataset version and compatible splits/metrics.
+3. Consider false-positive rate, recall, precision, inference speed, and resource use—not accuracy alone.
+4. Record why a model is preferred and the trade-offs involved. Do not select a model solely because it has the highest headline score.
+
+### Stage 12 — Explain model behaviour
+
+1. Open **Explainability** for the completed run.
+2. Review the available global and per-record SHAP explanations.
+3. Check whether important features are plausible and whether they reflect leakage or dataset-specific shortcuts.
+4. Treat SHAP as an explanation of model behaviour, not proof of causation or proof that a flow is malicious.
+5. Save the explanation context alongside the experiment record.
+
+### Stage 13 — Review alerts and investigations
+
+1. Open **Threat Alerts** and filter to the completed run.
+2. Review each alert's prediction, confidence/score where available, and supporting explanation.
+3. Validate suspicious records against the dataset context. A labelled benchmark prediction is not a live security incident.
+4. Create an **Investigation** only when there is a reason to document analyst review.
+5. Add notes, evidence references, disposition, and timeline updates supported by the available data. Do not invent missing evidence or claim containment actions that SentinelAI did not perform.
+
+### Stage 14 — Review threat analytics
+
+1. Open **Threat Analytics**.
+2. Confirm that its charts and counts correspond to persisted runs, alerts, and investigations.
+3. Use filters to examine the selected dataset/run where supported.
+4. Explain empty charts accurately: no persisted records or no matching records may be the reason. Empty analytics do not demonstrate that a network is secure.
+
+### Stage 15 — Verify the audit trail
+
+1. Open **Audit Trail**.
+2. Confirm that dataset registration, audit, approval, run submission/completion, alert review, and investigation actions appear where applicable.
+3. Check actor, timestamp, resource, and action details.
+4. Report missing or inconsistent events as a verification issue; do not manually describe an action as audited unless the event is present.
+
+### Stage 16 — Produce the research report
+
+1. Open **Research Reports**.
+2. Export the experiment metrics, alert register, audit records, and relevant numeric audit findings.
+3. Use the full audit JSON or CI benchmark summary only when relevant, and clearly distinguish CI benchmark artifacts from production workspace experiments.
+4. Use print/save PDF for a readable report if required.
+5. Include the research question, source/provenance, checksum, dataset version, feature decisions, split design, model configuration, metrics, false-positive analysis, limitations, and conclusion.
+6. Remove secrets and sensitive personal information before sharing any report.
+
+### Stage 17 — Review Billing without confusing it with data access
+
+1. Open **Billing** to inspect the current plan and entitlement information.
+2. Public dataset downloads come from their publishers; SentinelAI Billing does not sell or supply CICIDS2017, TON_IoT, or UNSW-NB15.
+3. Do not pay for a plan simply to download a public dataset. Check the application's current plan terms for any platform-specific features or usage limits.
+4. Do not initiate a real payment during a research walkthrough. Use a properly isolated sandbox for payment testing.
+5. Never share an M-Pesa PIN, one-time password, or payment secret. A displayed payment status is not proof of entitlement unless the backend has verified it.
+
+### Completion checklist
+
+A first experiment is ready to report only when all applicable items are evidenced:
+
+- [ ] Source and dataset terms reviewed; citation recorded.
+- [ ] Original CSV preserved and SHA-256 recorded.
+- [ ] Target column and exact label values verified.
+- [ ] Dataset inspection and research audit reviewed.
+- [ ] Feature keep/exclude decisions documented.
+- [ ] Human approval recorded for the exact dataset version.
+- [ ] Background worker and required storage verified.
+- [ ] Detection run completed successfully and run ID recorded.
+- [ ] Held-out evaluation and false-positive analysis reviewed.
+- [ ] Model comparison and explainability interpreted cautiously.
+- [ ] Alerts and investigations reviewed by a human.
+- [ ] Audit trail and report exports checked.
+- [ ] Limitations and reproducibility details included in the report.
+
+**Stop conditions:** Do not proceed to training if provenance or label mapping is uncertain, the audit has unresolved critical findings, research approval is absent, or the background worker is unverified. Do not claim live monitoring, automatic blocking, incident containment, or generalisation from this single DDoS scenario.
+
+**Expected outcome:** a reproducible, human-reviewed experiment record that shows what SentinelAI did, what the model measured, what analysts reviewed, and what remains uncertain. A successful benchmark is evidence about this dataset and protocol—not proof of production network protection.
+
+
 ## Documentation map
 
 - [User guide](docs/USER_GUIDE.md) — complete step-by-step journey through every application page, from account setup and CSV registration to alerts, investigations, reports and Billing.
