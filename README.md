@@ -35,7 +35,7 @@ The feature branch contains the following application and research capabilities.
 | Account controls | Least-privilege registration, role permissions, login throttling, notifications and session-management functionality |
 | Evidence and threat intelligence | Private evidence attachment workflows, malware-scan state handling and indicator-enrichment integration code; live provider/scanner acceptance remains outstanding |
 | Reporting | Research exports, audit reports, analytics and print-to-PDF support |
-| Billing | Backend entitlement checks and M-Pesa/Daraja integration code; payment-provider acceptance is environment-dependent |
+| Billing | Community and Researcher plan definitions, backend entitlement checks and M-Pesa/Daraja integration code; live payment-provider acceptance remains outstanding |
 
 See [System architecture](docs/ARCHITECTURE.md), [Security and privacy](docs/SECURITY_AND_PRIVACY.md), and [the end-to-end user guide](docs/USER_GUIDE.md) for workflow and implementation details.
 
@@ -58,6 +58,42 @@ The recommended workflow is deliberately gated:
 **Do not skip approval or worker checks.** A queued run is not a completed experiment, and a healthy API does not prove that the ML worker is available.
 
 The [User Guide](docs/USER_GUIDE.md) documents the complete application journey. The [CICIDS2017 practical walkthrough](docs/DATASET_SOURCES.md) and [research plan](docs/RESEARCH_PLAN.md) provide additional dataset and methodology context.
+
+## Billing and subscriptions
+
+SentinelAI's feature implementation includes a Community tier, paid Researcher subscriptions and backend entitlement checks. The prices below are the configured plan prices recorded for this project; confirm the live Billing page before relying on them.
+
+| Plan | Price | Billing period | Status and intended use |
+|---|---:|---|---|
+| Community | Free | No charge | Free entry-level workspace tier |
+| Researcher — Monthly | KSh 500 | 30 days | Paid Researcher subscription |
+| Researcher — Annual | KSh 5,000 | 1 year | Paid Researcher subscription with annual billing |
+| Institutional | Not published | Not available | No institutional price or purchasable plan is currently confirmed |
+
+### M-Pesa payment flow
+
+The feature implementation integrates with Safaricom Daraja for M-Pesa STK Push. The intended payment lifecycle is:
+
+1. A signed-in user selects an available subscription in the Billing area.
+2. The backend initiates the STK Push request using server-side Daraja credentials.
+3. The user authorises the prompt on their phone.
+4. The backend validates the callback and verifies the transaction status with Daraja's STK Query flow.
+5. Subscription activation and entitlement changes are performed server-side only after successful verification.
+6. The resulting payment and subscription state is recorded for the account.
+
+A successful STK prompt, browser redirect or unverified callback must not be treated as proof of payment. The application must not grant paid access based only on client-side input.
+
+### Billing implementation and limitations
+
+- Backend subscription entitlement enforcement is implemented in the feature branch; access decisions are intended to be checked by the API, not trusted to the frontend.
+- Daraja STK Push, callback validation, STK Query verification and server-side activation integration code are present in the feature implementation.
+- No real-money payment test is claimed. The payment lifecycle still requires controlled Daraja sandbox acceptance, including successful, cancelled, failed, delayed and duplicate-callback scenarios.
+- Payment records previously observed in the project included pending/failed states; these are not evidence of a successful paid subscription.
+- Automatic recurring deductions are not implemented or claimed. A subscription period should not be described as auto-renewing unless a verified renewal mechanism is added.
+- The institutional tier is not currently a confirmed purchasable plan.
+- Do not publish payment credentials, consumer secrets, passkeys or callback secrets in source control or frontend environment variables.
+
+Billing features on the feature branch are not automatically part of the public production release. Verify the exact deployed commit and complete payment acceptance before advertising paid-plan availability.
 
 ## Research datasets and evidence
 
