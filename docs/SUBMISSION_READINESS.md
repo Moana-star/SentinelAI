@@ -50,7 +50,7 @@ This is the public production release currently reported READY by Vercel. A READ
 - Last confirmed READY preview URL: https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app
 - Last confirmed READY deployment: `dpl_3M3aPnF6aeWsjJ3eML9kyP8J2Der`
 - Last confirmed READY commit: `10f66183c458e96003a0ea73b41b06cb97261f5f`
-- Newest documentation head: `774ba835e5b7ea192ca0c487df0dcb3ccd038903`; deployment `dpl_HraqyKZiWpnEuCCHZemk6zCPe4ck` was **BUILDING** at the last status check. Do not call this newest head deployed until Vercel reports READY for the exact SHA.
+- Last confirmed READY documentation preview: commit `774ba835e5b7ea192ca0c487df0dcb3ccd038903`, deployment `dpl_HraqyKZiWpnEuCCHZemk6zCPe4ck`, URL https://sentinelai-platform-preview-5n2xug1za-naom6083-2980.vercel.app. Subsequent documentation-only commits updated the release notes and readiness audit. The latest branch head has no matching Vercel deployment record or GitHub Actions run in the checked history; do not call that newest head deployed until Vercel reports READY for its exact SHA.
 - Preview protection: enabled; use for authorised internal acceptance, not as an unauthenticated public judging URL.
 
 The previously supplied URL https://sentinelai-878qe681p-naom6083-2980.vercel.app is also a READY deployment, but it belongs to the separate `feature/overview-operational-insights` branch at commit `dbc0cb6a593316506955756961cb1f031c5c97fc`. It is not the latest `main` production deployment and is not the current PR #9 preview. Do not use it as evidence that PR #9 is deployed.
