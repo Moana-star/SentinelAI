@@ -131,6 +131,10 @@ The two results are not a direct head-to-head model comparison: the datasets, la
 
 Full methods, per-seed results and limitations are recorded in [Repeated-seed benchmark results](research/results/REPEATED-SEED-BENCHMARKS-20261208.md), [CICIDS2017 run records](research/results/), and the [UNSW-NB15 run record](research/results/UNSW-NB15-20261207.md).
 
+### Resource-efficiency evidence
+
+The ML workflow records prediction duration, prediction time per row and rows per second. These measurements are useful starting points, but they are not yet a controlled resource-efficiency benchmark. A defensible claim will need repeatable inference-latency, throughput, peak-memory and model-size measurements, with hardware, software versions and test conditions recorded. Until then, resource efficiency remains a research objective rather than a demonstrated result.
+
 ### Research safeguards
 
 - Split before fitting learned preprocessing.
@@ -268,7 +272,7 @@ The public sign-in entry page was checked. A complete authenticated journey thro
 
 - Branch: `feat/professional-research-platform`
 - Pull request: [PR #9](https://github.com/Moana-star/SentinelAI/pull/9)
-- Latest checked commit at the time of this documentation update: `223904f98a0c6f1f1758406fb6db5648896b01a2`
+- PR #9's head changes as documentation and code are updated. Use the commit shown at the top of the pull request when checking the latest version; do not assume an older preview matches it.
 - PR status: open, unmerged and reported by GitHub as not mergeable.
 - The branch has diverged substantially from `main`; review and reconcile the full history and diff before considering a merge.
 - The exact latest commit has no matching GitHub Actions run or Vercel deployment in the checks performed for this update.
