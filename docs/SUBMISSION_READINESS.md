@@ -10,7 +10,7 @@
 
 SentinelAI has a substantial research-platform implementation, a passing automated test record for the latest application-code checkpoint, a READY feature-preview deployment for the current feature-branch head, and a READY public production deployment for a different `main` commit.
 
-**Do not describe the entire feature branch as live in production.** PR #9 is open and unmerged. Its branch has diverged from `main` (260 commits ahead and 55 behind), and GitHub currently reports the pull request as not mergeable. No merge, production promotion, or production data change was performed during this audit.
+**Do not describe the entire feature branch as live in production.** PR #9 is open and unmerged. Its branch has diverged substantially from `main`, and GitHub currently reports the pull request as not mergeable. No merge, production promotion, or production data change was performed during this audit.
 
 If the competition accepts a prototype, the project can be submitted with accurate scope and limitations, using the publicly deployed `main` version and only demonstrating capabilities verified in that version. Do not claim all PR #9 features are publicly deployed or fully operational. If the competition requires a complete production-verified user workflow, the project is not yet ready.
 
@@ -22,7 +22,7 @@ If the competition accepts a prototype, the project can be submitted with accura
 | Default branch | `main` |
 | PR #9 | Open, unmerged |
 | PR #9 head | `10f66183c458e96003a0ea73b41b06cb97261f5f` |
-| PR #9 divergence | 255 commits ahead, 55 behind `main` |
+| PR #9 divergence | Substantially diverged from `main` |
 | PR #9 mergeability | GitHub currently reports not mergeable |
 | PR #10 | Separate open PR for overview operational insights |
 | PR #10 head | `7d5b4e6c8a4a231fb3fd7723c4ce297283094472` |
