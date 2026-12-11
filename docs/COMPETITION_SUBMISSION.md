@@ -1,5 +1,13 @@
 # SentinelAI — Competition Submission Brief
 
+## Release identity and evidence boundary — 11 December 2026
+
+The public production deployment is https://sentinelai-naom6083-2980.vercel.app on `main` commit `a0db69a028bc677b3955d60970d94f6564683722`. The current research-platform feature branch has a separate READY preview at https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app on commit `10f66183c458e96003a0ea73b41b06cb97261f5f`; preview SSO is enabled.
+
+PR #9 is open and unmerged. Its branch is 255 commits ahead and 55 behind `main`, and GitHub reports it as not mergeable. Therefore this brief must not imply that every feature in PR #9 is present in the public production deployment. Use the public production app for judging and describe only capabilities verified in that deployment. Use the protected feature preview for authorised internal review. A READY deployment means Vercel completed its build; it is not evidence that every external integration or authenticated workflow passed acceptance.
+
+SentinelAI is suitable to describe as a research/software prototype with explicit limitations. It is not certified as a production-ready live network protection service. The production CICIDS2017 intake dataset remains validated, not research-approved, and the benchmark evidence remains exploratory and dataset-specific.
+
 ## Project title
 
 **SentinelAI: An Explainable AI Research Platform for Network Intrusion Detection**
