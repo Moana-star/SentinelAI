@@ -146,24 +146,20 @@ Large datasets, credentials, local virtual environments, and generated model bin
 
 No open-source license has been selected yet. Until one is added, normal copyright restrictions apply.
 
-## Production verification status — 8 December 2026
+## Release verification status — 11 December 2026
 
-The application has a READY Vercel Production deployment, and the encrypted PostgreSQL backup has passed an isolated restore test. The private Vercel Blob recovery canary also passed: encrypted synthetic object backup, separate-path restore, SHA-256 verification and cleanup. The last observed Blob inventory was empty, so this does not prove recovery of existing user files. Backend and ML dependency audits plus high-severity Bandit scanning pass in CI. Production SMTP credentials are not yet configured, and a complete authenticated production dataset-to-alert workflow still requires a controlled smoke test.
+The repository has separate production and feature-preview releases. Do not treat them as the same build.
 
-Vercel SSO protection is now limited to preview deployments; the production `.vercel.app` address is configured for public evaluator access. Application accounts and server-side role permissions still control access to research records. Production HTTPS redirection and one-year HSTS are configured.
+- **Public production:** [https://sentinelai-naom6083-2980.vercel.app](https://sentinelai-naom6083-2980.vercel.app) — Vercel reports READY for `main` commit `a0db69a028bc677b3955d60970d94f6564683722`.
+- **Current research-platform preview:** [https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app](https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app) — Vercel reports READY for `feat/professional-research-platform` commit `10f66183c458e96003a0ea73b41b06cb97261f5f`. Preview access remains protected; this is not the public production release.
+- **Integration status:** PR [#9](https://github.com/Moana-star/SentinelAI/pull/9) is still open and unmerged. Its branch is 255 commits ahead and 55 behind `main`, and GitHub currently reports it as not mergeable. Do not merge or promote it until the histories and changes are reconciled and revalidated.
+- **CI evidence:** run [48555104879](https://github.com/Moana-star/SentinelAI/actions/runs/48555104879) passed all five jobs on the preceding application-code commit `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d`. The current README-only branch head has no matching GitHub Actions run in the checked event history; its exact Vercel preview build is READY. A separate overview PR #10 has its own passing CI and preview, but it is not part of PR #9.
+- **Infrastructure evidence:** the encrypted PostgreSQL backup and isolated restore passed; the private Blob recovery canary passed for synthetic test objects only. This does not prove recovery of user files.
+- **Important operational limits:** live email delivery, preview ClamAV gateway and private evidence-store acceptance, VirusTotal provider acceptance, Daraja sandbox lifecycle, two-account isolation/session revocation and independent security review remain incomplete or unverified. Presence of environment-variable metadata is not proof that an integration works.
+- **Dataset status:** the production CICIDS2017 Friday DDoS intake audit is complete, but the dataset remains **validated, not research-approved**. Its third-party mirror provenance has not yet been conclusively matched byte-for-byte to the original UNB distribution. The benchmark results remain exploratory and require stronger capture/session/time leakage review.
+- **Research boundary:** SentinelAI analyses labelled network-flow datasets and supports human analyst review. It is not a live network sensor or an automated blocking system. Synthetic CI fixtures are software tests, not benchmark evidence.
 
-See:
-- [System architecture](docs/ARCHITECTURE.md)
-- [Security and privacy](docs/SECURITY_AND_PRIVACY.md)
-- [Test plan and verification record](docs/TEST_PLAN.md)
-- [Submission readiness](docs/SUBMISSION_READINESS.md)
-- [Competition demonstration and judge Q&A](docs/DEMO_SCRIPT.md)
-- [Competition submission brief](docs/COMPETITION_SUBMISSION.md)
-- [Database backup and restore](docs/BACKUP_AND_RESTORE.md)
-
-**Research boundary:** SentinelAI analyses labelled network-flow datasets and supports human analyst review. It is not a live network sensor or an automated blocking system. Synthetic demonstration data is for software testing only and must not be presented as benchmark evidence.
-
-
+See [Submission readiness](docs/SUBMISSION_READINESS.md), [Vercel acceptance runbook](docs/VERCEL_ACCEPTANCE_RUNBOOK.md) and [Competition demonstration](docs/DEMO_SCRIPT.md) before presenting or promoting a release.
 
 ## First practical research walkthrough — CICIDS2017 Friday DDoS
 
