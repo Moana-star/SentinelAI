@@ -219,6 +219,7 @@ function DataTable({ columns, rows, emptyTitle = "Nothing here yet", emptyDetail
 
 function App() {
   const [active, setActive] = useState("Overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [apiStatus, setApiStatus] = useState("checking");
@@ -495,11 +496,21 @@ function App() {
     : isResearchEvaluator ? "Research evaluator" : "Workspace user";
   const pageTitle = active === "Overview" ? "Security overview" : active;
   const pageSection = visibleNavigation.find((item) => item.label === active)?.section || "GOVERNANCE";
-  const navigateTo = (label) => { setActive(label); setError(""); setNotice(""); };
+  const navigateTo = (label) => { setActive(label); setError(""); setNotice(""); setMobileMenuOpen(false); };
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      {mobileMenuOpen && <button className="mobile-menu-backdrop" type="button" aria-label="Close navigation menu" onClick={() => setMobileMenuOpen(false)} />}
+      <aside id="sentinelai-mobile-navigation" className={`sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
         <a className="brand" href="/" aria-label="SentinelAI home">
           <span className="brand-mark">S</span>
           <span>sentinel<span className="brand-light">ai</span><small>NETWORK INTELLIGENCE</small></span>
@@ -513,7 +524,7 @@ function App() {
             return groups;
           }, []).map((group) => <div className="nav-section" key={group.section}>
             <div className="nav-section-label">{group.section}</div>
-            {group.items.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => { setActive(item.label); setError(""); setNotice(""); }} type="button">
+            {group.items.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => navigateTo(item.label)} type="button">
               <span className="nav-icon">{item.icon}</span>{item.label}
             </button>)}
           </div>)}
@@ -526,6 +537,18 @@ function App() {
 
       <main className="main-area">
         <header className="topbar">
+          <button
+            className="mobile-menu-toggle"
+            type="button"
+            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="sentinelai-mobile-navigation"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
           <div className="breadcrumb">Workspace <span>/</span> {active}</div>
           <div className="topbar-right">
             <span className={`api-indicator ${apiStatus}`}><i /> API {apiStatus}</span>
