@@ -2,7 +2,7 @@ import { upload } from "@vercel/blob/client";
 import { useCallback, useEffect, useState } from "react";
 import { researchBenchmarks } from "./researchBenchmarks.js";
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 const navigation = [
   { section: "SECURITY OPERATIONS", label: "Overview", icon: "◫" },
   { section: "SECURITY OPERATIONS", label: "Datasets", icon: "▤" },
@@ -198,12 +198,12 @@ function LoginScreen({ onLogin }) {
   );
 }
 
-function MetricCard({ label, value, detail, tone = "violet" }) {
-  return <article className="status-card">
-    <div className="status-card-top"><span className={`status-icon ${tone}`}>◈</span><span className="status-label">{label}</span></div>
+function MetricCard({ label, value, detail, tone = "violet", onClick }) {
+  return <button className="status-card status-card-button" type="button" onClick={onClick} aria-label={`Open ${label.toLowerCase()} page`}>
+    <div className="status-card-top"><span className={`status-icon ${tone}`}>◈</span><span className="status-label">{label}</span><span className="metric-open" aria-hidden="true">↗</span></div>
     <strong className="status-value">{value ?? "—"}</strong>
     <span className="status-detail">{detail}</span>
-  </article>;
+  </button>;
 }
 
 function EmptyState({ title, detail, actionLabel, onAction }) {
@@ -219,6 +219,7 @@ function DataTable({ columns, rows, emptyTitle = "Nothing here yet", emptyDetail
 
 function App() {
   const [active, setActive] = useState("Overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [apiStatus, setApiStatus] = useState("checking");
@@ -247,8 +248,18 @@ function App() {
         const data = await apiRequest("/billing/");
         setBillingData(data);
       } else if (active === "Overview") {
-        const data = await apiRequest("/overview/");
+        const [data, datasetData, runData, alertData, healthData] = await Promise.all([
+          apiRequest("/overview/"),
+          apiRequest("/datasets/"),
+          apiRequest("/runs/"),
+          apiRequest("/alerts/"),
+          apiRequest("/health/"),
+        ]);
         setOverview(data);
+        setDatasets(datasetData.results || datasetData);
+        setRuns(runData.results || runData);
+        setAlerts(alertData.results || alertData);
+        setSystemHealth(healthData);
       } else if (active === "Datasets") {
         let data = await apiRequest("/datasets/");
         let records = data.results || data;
@@ -471,6 +482,15 @@ function App() {
     setUser(null); setOverview(null); setNotice(""); setError("");
   }
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
+
   if (!authReady) return <main className="auth-screen"><div className="auth-loading">Connecting to SentinelAI securely…</div></main>;
   if (!user) return <LoginScreen onLogin={setUser} />;
 
@@ -485,11 +505,12 @@ function App() {
     : isResearchEvaluator ? "Research evaluator" : "Workspace user";
   const pageTitle = active === "Overview" ? "Security overview" : active;
   const pageSection = visibleNavigation.find((item) => item.label === active)?.section || "GOVERNANCE";
-  const navigateTo = (label) => { setActive(label); setError(""); setNotice(""); };
+  const navigateTo = (label) => { setActive(label); setError(""); setNotice(""); setMobileMenuOpen(false); };
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      {mobileMenuOpen && <button className="mobile-menu-backdrop" type="button" aria-label="Close navigation menu" onClick={() => setMobileMenuOpen(false)} />}
+      <aside id="sentinelai-mobile-navigation" className={`sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
         <a className="brand" href="/" aria-label="SentinelAI home">
           <span className="brand-mark">S</span>
           <span>sentinel<span className="brand-light">ai</span><small>NETWORK INTELLIGENCE</small></span>
@@ -503,7 +524,7 @@ function App() {
             return groups;
           }, []).map((group) => <div className="nav-section" key={group.section}>
             <div className="nav-section-label">{group.section}</div>
-            {group.items.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => { setActive(item.label); setError(""); setNotice(""); }} type="button">
+            {group.items.map((item) => <button className={`nav-item ${active === item.label ? "active" : ""}`} key={item.label} onClick={() => navigateTo(item.label)} type="button">
               <span className="nav-icon">{item.icon}</span>{item.label}
             </button>)}
           </div>)}
@@ -516,6 +537,18 @@ function App() {
 
       <main className="main-area">
         <header className="topbar">
+          <button
+            className="mobile-menu-toggle"
+            type="button"
+            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="sentinelai-mobile-navigation"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
           <div className="breadcrumb">Workspace <span>/</span> {active}</div>
           <div className="topbar-right">
             <span className={`api-indicator ${apiStatus}`}><i /> API {apiStatus}</span>
@@ -530,7 +563,7 @@ function App() {
           {error && <div className="notice error-notice" role="alert">{error}</div>}
           {notice && <div className="notice success-notice" role="status">{notice}</div>}
 
-          {active === "Overview" && <OverviewPage overview={overview} apiStatus={apiStatus} onNavigate={navigateTo} />}
+          {active === "Overview" && <OverviewPage overview={overview} apiStatus={apiStatus} datasets={datasets} runs={runs} alerts={alerts} systemHealth={systemHealth} onNavigate={navigateTo} />}
           {active === "Datasets" && <section className="content-panel">
             <div className="panel-heading"><div><h3>Dataset registry</h3><p>Upload a labelled CSV for private storage, structural inspection and provenance recording. An administrator must approve the feature/leakage review before it can be used in a run.</p></div></div>
             {!isResearchEvaluator && <form className="workflow-form" onSubmit={submitDataset}>
@@ -1014,30 +1047,104 @@ function formatMetric(value) {
   return typeof value === "number" && Number.isFinite(value) ? value.toFixed(4) : "—";
 }
 
-function OverviewPage({ overview, apiStatus, onNavigate }) {
+function OverviewPage({ overview, apiStatus, datasets = [], runs = [], alerts = [], systemHealth, onNavigate }) {
+  const totalDatasets = Number(overview?.datasets || 0);
+  const validatedDatasets = Number(overview?.validated_datasets || 0);
+  const approvedDatasets = Number(overview?.approved_datasets || 0);
+  const pendingReview = Math.max(0, validatedDatasets - approvedDatasets);
+  const completedRuns = runs.filter((run) => run.status === "completed").length;
+  const queuedRuns = runs.filter((run) => run.status === "queued").length;
+  const runningRuns = runs.filter((run) => run.status === "running").length;
+  const failedRuns = runs.filter((run) => run.status === "failed").length;
+  const latestRuns = [...runs].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)).slice(0, 4);
+  const latestDatasets = [...datasets].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)).slice(0, 4);
+  const latestHeartbeat = systemHealth?.worker?.last_heartbeat || systemHealth?.worker_last_heartbeat || null;
+  const lastSuccessfulJob = systemHealth?.worker?.last_successful_job || systemHealth?.last_successful_job || null;
+  const workerConfigured = Boolean(latestHeartbeat || lastSuccessfulJob || systemHealth?.worker?.configured);
+  const datasetStages = [
+    { label: "Registered", value: totalDatasets, tone: "blue" },
+    { label: "Basic checks passed", value: validatedDatasets, tone: "violet" },
+    { label: "Research approved", value: approvedDatasets, tone: "green" },
+  ];
+  const runStages = [
+    { label: "Completed", value: completedRuns, tone: "green" },
+    { label: "Queued", value: queuedRuns, tone: "amber" },
+    { label: "Running", value: runningRuns, tone: "blue" },
+    { label: "Failed", value: failedRuns, tone: "red" },
+  ];
+  const percent = (value, total) => total > 0 ? Math.round((value / total) * 100) : 0;
+  const datasetStatus = (dataset) => {
+    const inspection = dataset.validation_report?.validation_state;
+    if (inspection === "pending") return "Inspection pending";
+    if (inspection === "failed") return "Inspection failed";
+    if (dataset.status === "approved") return "Research approved";
+    if (dataset.status === "validated") return "Awaiting research approval";
+    if (dataset.status === "rejected") return "Rejected";
+    return dataset.status || "Not verified";
+  };
+  const workerLabel = latestHeartbeat ? "Heartbeat recorded" : workerConfigured ? "Configured · activity recorded" : "Not verified";
+  const workerDetail = latestHeartbeat
+    ? `Last heartbeat: ${new Date(latestHeartbeat).toLocaleString()}`
+    : "No worker heartbeat is configured. A queued run does not prove that the worker is online.";
   return <>
     <div className="welcome-panel">
       <div className="welcome-copy"><div className="welcome-kicker">EVIDENCE-LED NETWORK SECURITY</div><h2>Clarity behind<br />every security signal.</h2><p>Register datasets, track detection runs, review alerts and document investigations with an auditable analyst workflow.</p><div className="welcome-actions"><span className="quiet-label">No live network monitoring or automated blocking enabled</span></div></div>
       <div className="signal-visual" aria-hidden="true"><div className="signal-ring ring-one" /><div className="signal-ring ring-two" /><div className="signal-ring ring-three" /><div className="signal-core"><span>◎</span></div><span className="signal-point point-one" /><span className="signal-point point-two" /><span className="signal-point point-three" /><span className="signal-caption">MODEL INSIGHT<br /><b>AWAITING VERIFIED DATA</b></span></div>
     </div>
     <div className="overview-quick-actions"><button className="secondary-button" type="button" onClick={() => onNavigate("Datasets")}>Open dataset registry →</button><button className="secondary-button" type="button" onClick={() => onNavigate("Dataset Research Audit")}>Review research audit →</button><button className="secondary-button" type="button" onClick={() => onNavigate("Threat alerts")}>Review alert queue →</button></div>
-    <div className="section-title-row"><div><h3>Operational records</h3><p>Persisted workflow counts from the Django API.</p></div><span className="section-note">DATABASE SUMMARY</span></div>
+    <div className="section-title-row"><div><h3>Operational records</h3><p>Persisted workflow counts from the signed-in workspace. Select a metric to open its records.</p></div><span className="section-note">DATABASE SUMMARY</span></div>
     <div className="status-grid">
-      <MetricCard label="DATASETS" value={overview?.datasets ?? "—"} detail={`${overview?.validated_datasets ?? 0} basic checks passed · ${overview?.approved_datasets ?? 0} research approved`} tone="blue" />
-      <MetricCard label="DETECTION RUNS" value={overview?.detection_runs ?? "—"} detail={`${overview?.active_runs ?? 0} queued or running`} tone="violet" />
-      <MetricCard label="OPEN ALERTS" value={overview?.open_alerts ?? "—"} detail={`${overview?.critical_alerts ?? 0} critical unresolved`} tone="amber" />
-      <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" />
+      <MetricCard label="DATASETS" value={overview?.datasets ?? "—"} detail={`${overview?.validated_datasets ?? 0} basic checks passed · ${overview?.approved_datasets ?? 0} research approved`} tone="blue" onClick={() => onNavigate("Datasets")} />
+      <MetricCard label="DETECTION RUNS" value={overview?.detection_runs ?? "—"} detail={`${overview?.active_runs ?? 0} queued or running`} tone="violet" onClick={() => onNavigate("Detection runs")} />
+      <MetricCard label="OPEN ALERTS" value={overview?.open_alerts ?? "—"} detail={`${overview?.critical_alerts ?? 0} critical unresolved`} tone="amber" onClick={() => onNavigate("Threat alerts")} />
+      <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" onClick={() => onNavigate("Investigations")} />
     </div>
-    <div className="section-title-row"><div><h3>Research workflow</h3><p>Move through the evidence and approval gates before running an experiment.</p></div><span className="section-note">CURRENT WORKSPACE</span></div>
-    <div className="workflow-steps">
-      <button type="button" onClick={() => onNavigate("Datasets")}><span>01</span><strong>Register dataset</strong><small>{overview?.datasets ?? 0} registered</small></button>
-      <button type="button" onClick={() => onNavigate("Dataset Research Audit")}><span>02</span><strong>Validate & inspect</strong><small>{overview?.validated_datasets ?? 0} basic checks passed</small></button>
-      <button type="button" onClick={() => onNavigate("Datasets")}><span>03</span><strong>Human approval</strong><small>{overview?.approved_datasets ?? 0} approved</small></button>
-      <button type="button" onClick={() => onNavigate("Detection runs")}><span>04</span><strong>Run experiment</strong><small>{overview?.detection_runs ?? 0} recorded runs</small></button>
-      <button type="button" onClick={() => onNavigate("Threat alerts")}><span>05</span><strong>Review findings</strong><small>{overview?.open_alerts ?? 0} open alerts</small></button>
+    <div className="section-title-row"><div><h3>Research workflow</h3><p>Progress is based on saved workspace records. Validation and approval are separate gates.</p></div><span className="section-note">CURRENT WORKSPACE</span></div>
+    <div className="workflow-progress-panel">
+      <div className="workflow-progress-heading"><strong>Dataset approval progress</strong><span>{approvedDatasets} of {totalDatasets} approved</span></div>
+      <div className="progress-track" role="progressbar" aria-label="Approved datasets" aria-valuemin="0" aria-valuemax={Math.max(totalDatasets, 1)} aria-valuenow={approvedDatasets}><span style={{ width: `${percent(approvedDatasets, totalDatasets)}%` }} /></div>
+      <div className="workflow-progress-stats">
+        {datasetStages.map((stage) => <div key={stage.label}><span className={`progress-dot ${stage.tone}`} /><small>{stage.label}</small><b>{stage.value}</b></div>)}
+      </div>
+      {pendingReview > 0 && <p className="approval-explanation">{pendingReview} dataset{pendingReview === 1 ? "" : "s"} passed basic checks but still require administrator research approval. Review provenance, schema flags and feature/leakage findings in the Dataset registry before approval.</p>}
+      {totalDatasets > validatedDatasets && <p className="approval-explanation">{totalDatasets - validatedDatasets} registered dataset{totalDatasets - validatedDatasets === 1 ? "" : "s"} have not yet passed the basic validation gate. Open the registry to inspect pending or failed CSV checks.</p>}
+      <div className="workflow-steps">
+        <button type="button" onClick={() => onNavigate("Datasets")}><span>01</span><strong>Register dataset</strong><small>{totalDatasets} registered</small></button>
+        <button type="button" onClick={() => onNavigate("Dataset Research Audit")}><span>02</span><strong>Validate & inspect</strong><small>{validatedDatasets} basic checks passed</small></button>
+        <button type="button" onClick={() => onNavigate("Datasets")}><span>03</span><strong>Human approval</strong><small>{approvedDatasets} approved · {pendingReview} awaiting review</small></button>
+        <button type="button" onClick={() => onNavigate("Detection runs")}><span>04</span><strong>Run experiment</strong><small>{runs.length} recorded runs</small></button>
+        <button type="button" onClick={() => onNavigate("Threat alerts")}><span>05</span><strong>Review findings</strong><small>{overview?.open_alerts ?? 0} open alerts</small></button>
+      </div>
+    </div>
+    <div className="overview-detail-grid">
+      <section className="analytics-card overview-data-card">
+        <div className="panel-heading"><div><h3>Dataset registry snapshot</h3><p>Latest registered datasets and their recorded validation state.</p></div><button className="text-link" type="button" onClick={() => onNavigate("Datasets")}>View all →</button></div>
+        {latestDatasets.length ? <div className="overview-record-list">{latestDatasets.map((dataset) => <div className="overview-record" key={dataset.id}><div><strong>{dataset.name}</strong><small>{dataset.source || "Source not recorded"} · {Number(dataset.row_count || 0).toLocaleString()} rows · {dataset.feature_count ?? "—"} features</small></div><span className={`state-pill ${dataset.status === "approved" ? "state-good" : dataset.validation_report?.validation_state === "failed" ? "state-bad" : ""}`}>{datasetStatus(dataset)}</span></div>)}</div> : <div className="overview-inline-empty">No dataset records are registered in this workspace yet.</div>}
+      </section>
+      <section className="analytics-card overview-data-card">
+        <div className="panel-heading"><div><h3>Detection run activity</h3><p>Execution status from persisted workspace experiments.</p></div><button className="text-link" type="button" onClick={() => onNavigate("Detection runs")}>View all →</button></div>
+        <div className="mini-chart-list" aria-label="Detection run status distribution">
+          {runStages.map((stage) => <div className="mini-chart-row" key={stage.label}><div><span>{stage.label}</span><b>{stage.value}</b></div><div className="mini-chart-track"><span className={stage.tone} style={{ width: `${percent(stage.value, runs.length)}%` }} /></div></div>)}
+        </div>
+        {latestRuns.length ? <div className="overview-record-list">{latestRuns.map((run) => <div className="overview-record" key={run.id}><div><strong>{run.model_version || "Model run"}</strong><small>{run.dataset_name || datasets.find((item) => item.id === run.dataset)?.name || "Dataset reference"} · {new Date(run.updated_at || run.created_at).toLocaleString()}</small></div><span className={`state-pill ${run.status === "completed" ? "state-good" : run.status === "failed" ? "state-bad" : ""}`}>{run.status}</span></div>)}</div> : <div className="overview-inline-empty">No experiments have been queued in this workspace yet.</div>}
+      </section>
+      <section className="analytics-card overview-data-card">
+        <div className="panel-heading"><div><h3>Worker & API availability</h3><p>Separate checks for the web API and background execution process.</p></div><button className="text-link" type="button" onClick={() => onNavigate("System health")}>System health →</button></div>
+        <div className="status-list">
+          <div><span>Django API</span><b className={apiStatus === "online" && systemHealth?.status === "ok" ? "text-good" : "text-warn"}>{apiStatus === "online" && systemHealth?.status === "ok" ? "Available" : apiStatus}</b></div>
+          <div><span>PostgreSQL</span><b className={systemHealth?.database === "connected" ? "text-good" : "text-warn"}>{systemHealth?.database || "Not verified"}</b></div>
+          <div><span>ML worker</span><b className="text-warn">{workerLabel}</b></div>
+          <div><span>Last successful job</span><b>{lastSuccessfulJob ? new Date(lastSuccessfulJob).toLocaleString() : "Not recorded"}</b></div>
+        </div>
+        <p className="upload-hint">{workerDetail}</p>
+      </section>
+      <section className="analytics-card overview-data-card">
+        <div className="panel-heading"><div><h3>Threat alert queue</h3><p>Human-reviewed signals generated by completed detection runs.</p></div><button className="text-link" type="button" onClick={() => onNavigate("Threat alerts")}>Open alerts →</button></div>
+        {alerts.length ? <div className="overview-record-list">{alerts.slice(0, 4).map((alert) => <div className="overview-record" key={alert.id}><div><strong>{alert.predicted_label}</strong><small>{alert.severity} severity · {new Date(alert.created_at).toLocaleString()}</small></div><span className="state-pill">{alert.status}</span></div>)}</div> : <div className="overview-alert-empty"><strong>No alerts have been recorded.</strong><p>Alerts will appear after a completed detection run stores model-generated findings. CI benchmark results and incoming telemetry do not automatically create production alerts.</p><button className="text-link" type="button" onClick={() => onNavigate("Detection runs")}>Review detection runs →</button></div>}
+      </section>
     </div>
     <div className="lower-grid">
-      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>What is connected today.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>ML worker availability</span><b>Heartbeat not configured</b></div><div><span>SHAP explanations</span><b>Worker-integrated</b></div><div><span>CSV file storage</span><b>Private storage configured</b></div></div></section>
+      <section className="empty-panel"><div className="panel-heading"><div><h3>Research status</h3><p>Connected services and execution state.</p></div><span className="panel-menu">●</span></div><div className="status-list"><div><span>API service</span><b className={apiStatus === "online" ? "text-good" : "text-warn"}>{apiStatus}</b></div><div><span>Dataset metadata registry</span><b>Connected</b></div><div><span>ML worker availability</span><b className="text-warn">{workerLabel}</b></div><div><span>SHAP explanations</span><b>Worker-integrated · execution not verified</b></div><div><span>CSV file storage</span><b>Private storage configured · access not re-tested here</b></div></div></section>
       <section className="principle-panel"><div className="principle-top"><span className="principle-icon">✳</span><span>OUR PRINCIPLE</span></div><h3>Evidence first.<br />Explanations always.</h3><p>Model predictions are signals for investigation, not proof of malicious activity. Human review remains central to every decision.</p><div className="principle-rule" /><div className="principle-foot"><span>01</span> HUMAN-IN-THE-LOOP BY DESIGN</div></section>
     </div>
   </>;
