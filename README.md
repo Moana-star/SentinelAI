@@ -1,362 +1,265 @@
 # SentinelAI
 
-**Explainable and resource-efficient machine-learning network intrusion detection.**
+**Explainable, dataset-driven network intrusion detection research.**
 
-> Detect smarter. Explain every alert. Prioritise what matters.
+> Detect smarter. Explain model behaviour. Keep analysts in control.
 
-SentinelAI is a research-led network intrusion detection project. It is intended to analyse labelled network-flow records, identify potentially malicious activity, explain model predictions, and help a human analyst review and document alerts.
+SentinelAI is a research platform for analysing labelled network-flow datasets with machine learning. It supports dataset provenance and quality review, controlled experiments, held-out evaluation, SHAP-based explanations, alert triage, investigations and audit reporting.
 
-**Research title:** Design and Implementation of an Explainable and Resource-Efficient Machine Learning-Based Network Intrusion Detection System for Reducing False Security Alerts.
+**Research title:** *Design and Implementation of an Explainable and Resource-Efficient Machine Learning-Based Network Intrusion Detection System for Reducing False Security Alerts.*
 
-## Start here: user and researcher guide
+[Open the public application](https://sentinelai-naom6083-2980.vercel.app/) · [Source code](https://github.com/Moana-star/SentinelAI) · [User guide](docs/USER_GUIDE.md) · [Submission readiness](docs/SUBMISSION_READINESS.md)
 
-New users should follow the [SentinelAI end-to-end user guide](docs/USER_GUIDE.md). It explains where to obtain legitimate public CSV datasets from their original publishers, how to preserve provenance and checksums, and how to use every application page in the correct order—from Overview and dataset registration through research approval, worker checks, detection, evaluation, explainability, alert triage, investigations, analytics, audit history and report exports. It also explains Billing, plan entitlements and M-Pesa payment safety.
+---
 
-**Important:** Billing does not supply datasets. Download CICIDS2017, TON_IoT or UNSW-NB15 from the official publisher pages linked in the guide. A paid plan is not a substitute for dataset provenance, research approval or a verified ML worker. Start with one dataset and complete its review before registering another.
+## What SentinelAI is — and is not
 
-## Research question
+SentinelAI analyses **labelled CSV network-flow records** and helps a human analyst interpret model-generated signals. It is designed for controlled research and batch analysis.
 
-Can an explainable, resource-efficient intrusion detection system reduce false security alerts while maintaining strong detection performance across different network intrusion datasets?
+It is **not** a live packet-capture sensor, firewall, endpoint protection product, SOC monitoring service or automated blocking system. A prediction is not proof that a host or flow is malicious. SHAP describes model behaviour; it does not establish causation.
 
-## Project objectives
+## Core capabilities
 
-1. Review relevant intrusion-detection, class-imbalance, threshold-selection, and explainable-AI research.
-2. Build a reproducible data-processing and model-evaluation pipeline.
-3. Compare suitable machine-learning baselines on public labelled network-flow datasets.
-4. Investigate validation-based threshold selection and class-imbalance strategies to manage false alerts.
-5. Provide per-prediction and global explanations using SHAP where technically appropriate.
-6. Measure inference latency, throughput, and resource use on documented hardware.
-7. Build a dashboard and analyst workflow that presents predictions as decision support, not proof of malicious activity.
+The feature branch contains the following application and research capabilities. Their code/test status must be distinguished from live external-service acceptance and public production availability.
 
-## Planned technology
+| Area | Capability |
+|---|---|
+| Dataset management | Private CSV upload, structural inspection, SHA-256 recording, provenance metadata and versioned dataset audits |
+| Research governance | Human approval gate, feature keep/exclude decisions and auditable approval history |
+| Data-quality review | Duplicate rows and feature vectors, conflicting-label groups, duplicate headers, missing values, numeric infinities and feature/label relationship checks |
+| Machine learning | Logistic Regression, Decision Tree and Random Forest baselines, with optional XGBoost |
+| Evaluation | Held-out metrics, confusion matrices, per-class results, threshold-based false-alert analysis and model comparison |
+| Explainability | Bounded SHAP explanations for model predictions and feature-contribution summaries |
+| Security operations | Model-generated alerts, analyst investigations, case timelines and audit records |
+| Research workspace | Project/workspace membership and role-scoped access in the feature implementation |
+| Account controls | Least-privilege registration, role permissions, login throttling, notifications and session-management functionality |
+| Reporting | Research exports, audit reports, analytics and print-to-PDF support |
+| Billing | Backend entitlement checks and M-Pesa/Daraja integration code; payment-provider acceptance is environment-dependent |
+
+See [System architecture](docs/ARCHITECTURE.md), [Security and privacy](docs/SECURITY_AND_PRIVACY.md), and [the end-to-end user guide](docs/USER_GUIDE.md) for workflow and implementation details.
+
+## Research workflow
+
+The recommended workflow is deliberately gated:
+
+1. Obtain one labelled CSV from its original publisher and review the applicable terms.
+2. Preserve the original file and record its source, version, download date and SHA-256 checksum.
+3. Register the dataset and complete structural inspection.
+4. Review the dataset audit, feature semantics, duplicates, labels and possible leakage.
+5. Obtain human research approval for the exact dataset version.
+6. Verify the API, database, private storage and background worker.
+7. Configure and submit a reproducible detection run.
+8. Monitor the asynchronous worker until the run reaches a terminal state.
+9. Evaluate held-out predictions, false-positive burden and per-class metrics.
+10. Review model explanations, alerts and investigations.
+11. Check the audit trail and export the research report.
+
+**Do not skip approval or worker checks.** A queued run is not a completed experiment, and a healthy API does not prove that the ML worker is available.
+
+The [User Guide](docs/USER_GUIDE.md) documents the complete application journey. The [CICIDS2017 practical walkthrough](docs/DATASET_SOURCES.md) and [research plan](docs/RESEARCH_PLAN.md) provide additional dataset and methodology context.
+
+## Research datasets and evidence
+
+The project uses public labelled benchmark datasets. Obtain source files from the original publisher and follow the publisher's current citation and licence/terms requirements. A third-party mirror is a transport source, not the original publisher; record its exact revision and verify the file independently.
+
+| Dataset | Role in this project | Evidence and limitation |
+|---|---|---|
+| CICIDS2017 — Friday afternoon DDoS CSV | Focused primary scenario | 225,745-row intake audit completed. Dataset remains **validated, not research-approved**. The registered file came through a third-party mirror; byte-for-byte provenance against the original UNB distribution remains unresolved. |
+| UNSW-NB15 | Independent benchmark | Exploratory run used supplied training and official testing partitions. The validation-selected false-positive-rate cap did not transfer unchanged to the official test partition. |
+| TON_IoT | Additional dataset registered for research review | A registered network CSV has been inspected; it remains awaiting research approval. |
+
+Official publisher resources:
+
+- [CICIDS2017 — Canadian Institute for Cybersecurity, University of New Brunswick](https://www.unb.ca/cic/datasets/ids-2017.html)
+- [UNSW-NB15 — UNSW Canberra](https://research.unsw.edu.au/projects/unsw-nb15-dataset)
+- [TON_IoT — UNSW Canberra](https://research.unsw.edu.au/projects/toniot-datasets)
+
+Check current terms before use. The CICIDS2017 publisher requests citation but does not expressly grant unrestricted commercial redistribution rights. The UNSW-NB15 terms distinguish academic research from commercial use, which requires agreement by the authors.
+
+### Recorded exploratory benchmark results
+
+The following values are from the controlled repeated-seed workflow (seeds 42, 43 and 44). They are **exploratory CI benchmark results**, not production workspace runs or independent scientific replications.
+
+| Benchmark | Mean held-out macro-F1 | Thresholded benign false-positive rate | Interpretation |
+|---|---:|---:|---|
+| CICIDS2017 Friday DDoS subset | 0.999910 | 13 / 44,118 (0.0295%) | Very high result on one narrow DDoS scenario; capture-, host-, session- and time-level independence is not established. |
+| UNSW-NB15 official test partition | 0.873037 | 4.0036% | Above the 1% validation target; threshold performance did not transfer unchanged to the official test data. |
+
+The two results are not a direct head-to-head model comparison: the datasets, labels and evaluation protocols differ. The CICIDS2017 result must not be generalised to other attacks or live networks. The UNSW-NB15 official test partition must not be reused for threshold tuning.
+
+Full methods, per-seed results and limitations are recorded in [Repeated-seed benchmark results](research/results/REPEATED-SEED-BENCHMARKS-20261208.md), [CICIDS2017 run records](research/results/), and the [UNSW-NB15 run record](research/results/UNSW-NB15-20261207.md).
+
+### Research safeguards
+
+- Split before fitting learned preprocessing.
+- Fit transformations on training data only.
+- Apply resampling only within training data.
+- Select thresholds using validation data, not the final test set.
+- Inspect duplicate records and possible cross-split overlap.
+- Prefer capture-, session- or time-aware grouping where source metadata permits.
+- Report per-class metrics and false alerts, not accuracy alone.
+- Preserve failed runs and limitations; do not invent results.
+
+## Architecture
+
+```text
+React dashboard
+      │ HTTPS / JSON
+      ▼
+Django REST API ─────────── Neon PostgreSQL
+      │                    users, datasets, runs,
+      │                    alerts, cases, audit events
+      │
+      ├── authenticated private file access
+      ▼
+Private Vercel Blob
+      ▲
+      │
+Bounded background worker
+(GitHub Actions scheduled job)
+      │
+      ├── validate pending dataset
+      └── process approved research run
+              ├── model training and evaluation
+              ├── held-out predictions and metrics
+              ├── bounded SHAP explanations
+              └── private model artifacts
+```
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, JavaScript, CSS |
-| API/backend | Django, Django REST Framework |
-| ML and data | Python, scikit-learn, XGBoost, Pandas, NumPy |
-| Imbalance handling | imbalanced-learn |
-| Explainability | SHAP |
-| Database | PostgreSQL |
-| Charts | Recharts |
-| Testing | pytest, Django tests, Postman |
-| Version control | Git and GitHub |
+| Frontend | React, JavaScript, Vite, CSS |
+| API | Python, Django, Django REST Framework |
+| Data and ML | Pandas, NumPy, scikit-learn, optional XGBoost |
+| Explainability | SHAP (optional ML extra) |
+| Database | PostgreSQL (Neon in deployment); SQLite may be used locally |
+| Private object storage | Vercel Blob |
+| Background processing | Bounded Django management commands via GitHub Actions |
+| Hosting | Vercel |
+| Testing | Django/pytest, ML tests, frontend production build and GitHub Actions |
 
-Local development may use SQLite where appropriate; the deployed application is configured for PostgreSQL. The production database connection and migrations have been verified separately from the ML benchmark workflows.
+Training and SHAP calculations run in a separate worker, not inside ordinary HTTP requests. The scheduled worker is bounded: it can validate at most one pending upload and process at most one approved run per invocation. It is not a persistent always-on daemon.
 
-## Benchmark datasets and acquisition
-
-- **Primary benchmark:** CICIDS2017, using the Friday afternoon DDoS labelled-flow CSV (225,745 rows). Checksum-pinned, duplicate-aware exploratory runs have completed. See the [initial CICIDS2017 run record](research/results/CICIDS2017-Friday-DDoS-20261207.md), the [latest rerun record](research/results/CICIDS2017-Friday-DDoS-20261207-rerun.md), and the [controlled repeated-seed results](research/results/REPEATED-SEED-BENCHMARKS-20261208.md).
-- **Independent benchmark:** UNSW-NB15, using the supplied training and official testing partitions. The completed exploratory run preserves the official test partition, removes exact feature overlaps from the training side, performs group-aware train/validation splitting, and evaluates the official external test partition. See the [UNSW-NB15 run record](research/results/UNSW-NB15-20261207.md).
-
-See [CICIDS2017 benchmark acquisition](docs/BENCHMARK_ACQUISITION.md). Both acquisition workflows pin source revisions and verify SHA-256 values. Raw benchmark files are not committed to Git; the UNSW workflow also excludes raw source CSVs from uploaded artifacts.
-
-For the exploratory CICIDS2017 CI benchmark, the documented feature review excludes the exact duplicate `Fwd Header Length.1` field and scenario-sensitive `Destination Port` from that experiment's primary model; the source file is preserved unchanged. This experiment is separate from the production dataset registration, which remains unapproved and has not been modified by the intake audit. The official UNB page describes CICIDS2017 as publicly available for researchers and requests citation, but does not expressly state commercial-use or redistribution rights. UNSW grants free academic research use; commercial use requires agreement by the authors.
-
-## Current platform capabilities
-
-- Private CSV upload, structural inspection, provenance and checksum recording.
-- Versioned dataset research audits for exact duplicate rows, feature-only duplicates and label conflicts, duplicate headers, numeric infinities and destination-port distributions; reports remain advisory and require human review.
-- Human-reviewed dataset approval before experiments can be queued.
-- Separate worker-driven model training, held-out inference and bounded SHAP explanations.
-- Logistic Regression, Decision Tree and Random Forest baselines, with optional XGBoost.
-- Alert review, analyst investigations and immutable application audit history.
-- Owner-scoped records; Research Evaluators have read-only access and administrators control approval and role assignment.
-- Model evaluation and comparison, ROC-AUC/PR-AUC where valid, per-class metrics, confusion matrices and throughput.
-- Threat analytics, research-report exports, browser print-to-PDF reports and system-health checks.
-- Administrator user/group management through Django admin.
-
-See [Security and privacy requirements](docs/SECURITY_AND_PRIVACY.md) and [Production operations](docs/PRODUCTION_OPERATIONS.md).
-
-## Research integrity
-
-**Production CICIDS2017 intake audit — 9 December 2026:** the registered Friday-afternoon DDoS CSV was inspected in the production worker (audit version 2). All 225,745 rows were examined. The audit found 2,633 exact duplicate full rows and 2,633 repeated feature vectors, with zero conflicting-label duplicate rows or groups. `Fwd Header Length.1` exactly matched `Fwd Header Length` in all 225,745 rows. No numeric missing values were found; `Flow Bytes/s` and `Flow Packets/s` each contained 34 infinite values. `Destination Port` showed a strong scenario association: port 80 contained 128,024 DDoS and 8,927 BENIGN rows, while the most frequent ports 53 and 443 contained BENIGN rows only. The dataset remains **validated, not research-approved**. No feature was automatically removed and the audit did not train a model. These findings require documented feature handling and stronger capture/session/time-aware evaluation before a research run.
-
-The CICIDS2017 Friday DDoS and UNSW-NB15 official-partition experiments have completed in GitHub Actions and are documented as exploratory run records. Neither is independently audited. CICIDS2017's unusually high scores must not be generalized beyond its single DDoS scenario; on UNSW-NB15, the validation false-positive cap did not transfer unchanged to the official test partition. These CI experiments are not production workspace registrations. We will not claim guaranteed protection or live-network effectiveness. Model predictions are decision-support signals; a human analyst must assess the surrounding evidence.
-
-To reduce evaluation leakage:
-- Split data before fitting preprocessing steps.
-- Keep resampling confined to training data.
-- Select thresholds using validation data, not the final test set.
-- Check for duplicate or overlapping records across splits.
-- Document the split strategy and dataset limitations.
-- Report per-class performance as well as aggregate metrics.
-
-## Account access and recovery
-
-SentinelAI supports username/password sign-in, public account registration, and email-based password recovery. New registrations receive only the **Research Evaluator** role; analyst and administrator privileges must be granted separately by an authorised administrator. Passwords are validated with Django's configured password validators and stored using Django's password hashing.
-
-Password reset uses Django's time-limited, single-use reset tokens. Configure the following secrets in the production hosting environment before enabling email recovery: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`, and `FRONTEND_BASE_URL`. Never commit SMTP credentials. The reset-request endpoint returns a generic response to avoid revealing whether an email address is registered.
-
-Optional email verification is controlled by `REQUIRE_EMAIL_VERIFICATION=true`. When enabled, new accounts remain inactive until the user follows a time-limited verification link. The API also provides a generic resend-verification endpoint. Enable this setting only after SMTP delivery has been verified in the target environment.
-
-Institution workspace invitations are email-bound, single-use and expire after seven days. Workspace owners and administrators can list, create and revoke invitations; the invited user must sign in with the matching active account email to accept. Invitation lifecycle actions are written to the audit trail.
-
-Failed sign-in attempts are recorded using keyed fingerprints rather than raw usernames or IP addresses. Login requests are throttled, successful sign-ins are audited, and a changed network fingerprint creates a security notification. These signals are monitoring aids, not proof of account compromise.
-
-See [Vercel deployment and acceptance runbook](docs/VERCEL_ACCEPTANCE_RUNBOOK.md) for preview environment variables, the authenticated ClamAV gateway, evidence purge testing, SMTP, VirusTotal, Daraja sandbox and two-account release acceptance.
-
-## Safety and authorised use
-
-Use public benchmark datasets or traffic collected in a controlled environment with explicit authorisation. Do not capture, inspect, or test networks without permission. The initial project does not automatically block traffic or execute defensive actions on external systems.
-
-## Repository structure
+## Repository layout
 
 ```text
 SentinelAI/
-├── backend/          # Django REST API and application services
-├── frontend/         # React dashboard
-├── ml/               # Data preparation, training, evaluation, inference
-├── docs/             # Research, architecture, security and user documentation
-├── research/         # Experiment records, results, figures and references
-├── scripts/          # Reproducible command-line entry points
-└── .github/workflows # Continuous integration
+├── backend/                 # Django API, permissions and worker commands
+├── frontend/                # React dashboard
+├── ml/                      # Inspection, training, evaluation and inference
+├── docs/                    # User, architecture, research and operations guides
+├── research/
+│   ├── results/             # Recorded benchmark methods and results
+│   ├── experiment_logs/     # Reproducibility records
+│   └── artifacts/           # Local generated artifacts; do not commit raw data
+├── scripts/                 # Reproducible project scripts
+└── .github/workflows/       # CI, dataset research and bounded worker workflows
 ```
 
-## Development status
+## Run locally
 
-**Current stage — connected research workflow:** authenticated dataset registry, research approval gate, reproducible ML experiment runner, separate background worker, private model artifact storage, held-out test-split prediction records, SHAP explanations, analyst review and audit trail are implemented and covered by CI.
+### Backend and ML
 
-The background worker is started separately from Django HTTP requests. The repository also includes a scheduled GitHub Actions runner that can validate one pending upload and process one approved run every 15 minutes after the production Neon, Django and Vercel Blob secrets are configured. Vercel continues to host the application and API; Railway is not used. See the [backend worker guide](backend/README.md) for the required GitHub environment secrets and verification steps.
+The backend guide contains the complete Windows PowerShell setup, role creation, database migration and worker instructions:
 
-For local one-shot worker execution:
+[Backend setup and worker guide](backend/README.md)
+
+At a high level, the backend requires Python, the packages in `backend/requirements.txt`, and the ML workspace installed with the optional SHAP dependency when explanations are needed:
 
 ```powershell
-cd backend
+pip install -r backend/requirements.txt
+pip install -e "ml[explain]"
+```
+
+Then follow the backend guide to configure `.env`, run migrations, create the SentinelAI roles and start Django. Do not place production secrets in source control.
+
+### Frontend
+
+The frontend requires Node.js 22 or later:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Available scripts are `npm run dev`, `npm run build` and `npm run preview`. Configure the local API origin using the frontend environment instructions in the repository before connecting it to a local or remote backend.
+
+### Run a one-shot research worker
+
+From the `backend` directory, with the correct Django environment and database/storage configuration:
+
+```powershell
 python manage.py process_detection_runs --max-runs 1
 ```
 
-Install the ML runtime and optional SHAP dependency with `pip install -e "ml[explain]"`. See the [backend worker guide](backend/README.md), [ML workspace guide](ml/README.md), [research plan](docs/RESEARCH_PLAN.md) and [architecture](docs/ARCHITECTURE.md).
+Only approved datasets can be processed. See [backend worker documentation](backend/README.md) for pending-upload validation, cross-dataset evaluation and production worker requirements.
 
-**Research boundary:** one real CICIDS2017 Friday DDoS CSV has been processed and evaluated with feature-fingerprint group splitting; the result is recorded but remains subject to dataset-specific review. Both benchmark workflows completed against pinned source revisions; their run manifests and model artifacts are available as short-lived GitHub Actions artifacts. Synthetic CI fixtures verify software behaviour only. The benchmark runs are exploratory and are not yet registered as approved datasets in the production workspace. The worker's alerts are predictions on labelled benchmark records—not live network monitoring or automated blocking. Capture/session/time leakage review and independent replication are still required before publishing generalisation claims.
+## Security, privacy and responsible use
+
+- Use public benchmark datasets or network traffic collected with explicit authorisation.
+- Do not upload confidential or personal network data without documented permission and an approved retention policy.
+- Keep database URLs, Django secret keys, Blob tokens, SMTP passwords and payment credentials in encrypted secret stores.
+- Private object storage must remain private; access must be authorised by the backend.
+- New public registrations receive the least-privileged Research Evaluator role. Analyst and administrator permissions are granted separately.
+- Do not expose ClamAV's internal port publicly; the scanner gateway must be isolated and use authenticated HTTPS.
+- Do not treat a successful unit test or configured environment variable as proof of a live integration.
+- Do not use model predictions as the sole basis for incident response or blocking.
+
+See [Security and privacy](docs/SECURITY_AND_PRIVACY.md), [Vercel acceptance runbook](docs/VERCEL_ACCEPTANCE_RUNBOOK.md), and [backup and restore](docs/BACKUP_AND_RESTORE.md).
+
+## Current release and verification status
+
+**Verification date: 11 December 2026.** The repository has separate public-production and feature-branch releases.
+
+- **Public production:** [sentinelai-naom6083-2980.vercel.app](https://sentinelai-naom6083-2980.vercel.app/) — Vercel reports READY on `main` commit `a0db69a028bc677b3955d60970d94f6564683722`. This is not the unmerged feature branch.
+- **Feature branch:** `feat/professional-research-platform`, proposed in [PR #9](https://github.com/Moana-star/SentinelAI/pull/9). PR #9 is open and GitHub reports it as not mergeable; the branch has substantially diverged from `main`. Do not force-merge, rebase destructively or promote it without reconciling and reviewing the complete history and diff.
+- **Latest PR head checked:** `5c833cd122b4518bde665c24dc5de0eb68051f7d`. This documentation branch head did not have a matching Vercel deployment or GitHub Actions run at the time of the check.
+- **Last confirmed READY feature preview at that check:** `ce3cbb3886e9580dcd16b5a9001a3490fa8e7364`, [open preview](https://sentinelai-platform-preview-m8otuk0u7-naom6083-2980.vercel.app/). It is one documentation commit behind the PR head; verify the exact commit shown by Vercel before presenting it.
+- **Automated checks:** GitHub Actions run [48555104879](https://github.com/Moana-star/SentinelAI/actions/runs/48555104879) passed five jobs on application-code checkpoint `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d`: Django API tests, React production build, ML tests, backend dependency/static security audit and scanner-gateway tests. This is not a fresh CI run for the later documentation-only head.
+- **Infrastructure evidence:** encrypted PostgreSQL backup and isolated restore passed. The private Blob recovery canary passed for synthetic test objects only; this does not prove recovery of existing user files.
+- **Operational acceptance still outstanding:** live Gmail delivery and password-reset completion, deployed ClamAV gateway with benign/EICAR and fail-closed tests, private evidence-store access and cross-user denial, VirusTotal provider acceptance, Daraja sandbox lifecycle, two-account isolation/session revocation and independent security review.
+- **Research status:** the production CICIDS2017 dataset remains validated, not research-approved. Its third-party mirror provenance has not been conclusively matched byte-for-byte to the original UNB distribution. Benchmark results remain exploratory and require stronger capture/session/time leakage review.
+
+A Vercel READY state confirms that a particular deployment built; it does not prove that all authenticated workflows, integrations or security controls have passed acceptance. See [Submission readiness](docs/SUBMISSION_READINESS.md) before making release or competition claims.
+
+## Documentation
+
+| Document | Purpose |
+|---|---|
+| [User guide](docs/USER_GUIDE.md) | End-to-end workflow through the application |
+| [Dataset sources](docs/DATASET_SOURCES.md) | Publisher links, acquisition, provenance and dataset terms |
+| [Benchmark acquisition](docs/BENCHMARK_ACQUISITION.md) | Reproducible dataset acquisition and checksums |
+| [Research plan](docs/RESEARCH_PLAN.md) | Research question, objectives, methodology and validity controls |
+| [Architecture](docs/ARCHITECTURE.md) | Frontend, API, database, storage and worker design |
+| [Security and privacy](docs/SECURITY_AND_PRIVACY.md) | Security controls, data boundaries and acceptance requirements |
+| [Submission readiness](docs/SUBMISSION_READINESS.md) | Evidence-backed release audit and remaining gaps |
+| [Demo script](docs/DEMO_SCRIPT.md) | Presentation flow and demonstration boundaries |
+| [Vercel acceptance runbook](docs/VERCEL_ACCEPTANCE_RUNBOOK.md) | Deployment and external-integration acceptance |
+| [Backup and restore](docs/BACKUP_AND_RESTORE.md) | Database and private object recovery procedures |
+| [Backend guide](backend/README.md) | Local API setup and background worker commands |
+| [ML guide](ml/README.md) | Dataset inspection and reproducible ML experiments |
 
 ## Reproducibility
 
-Each experiment records or should record:
-- dataset name, source, version, and selected files;
-- preprocessing and feature-selection configuration;
-- split strategy and random seed;
-- model type and hyperparameters;
-- threshold-selection procedure;
-- evaluation metrics and hardware/software environment.
+Every reported experiment should record:
 
-Large datasets, credentials, local virtual environments, and generated model binaries should not be committed by default. See `.gitignore`.
+- dataset publisher, source URL, version, selected files and applicable terms;
+- original-file SHA-256 checksum and download date;
+- target column, label mapping and feature keep/exclude decisions;
+- preprocessing, split protocol, random seed and model configuration;
+- threshold-selection method and final held-out metrics;
+- software versions, hardware, runtime and memory measurement method;
+- known limitations, failed checks and deviations from the plan.
 
-## License
+Large raw datasets, credentials, local virtual environments and generated model binaries should not be committed by default.
 
-No open-source license has been selected yet. Until one is added, normal copyright restrictions apply.
+## Citation and licence
 
-## Release verification status — 11 December 2026
+If you use the benchmark datasets, cite their original publishers and papers and follow the terms that apply to each dataset.
 
-The repository has separate production and feature-preview releases. Do not treat them as the same build.
+No open-source software licence has been selected for this repository yet. Until a licence is added, normal copyright restrictions apply; do not assume the code is licensed for reuse or redistribution.
 
-- **Public production:** [https://sentinelai-naom6083-2980.vercel.app](https://sentinelai-naom6083-2980.vercel.app) — Vercel reports READY for `main` commit `a0db69a028bc677b3955d60970d94f6564683722`.
-- **Last confirmed READY research-platform preview:** [https://sentinelai-platform-preview-5n2xug1za-naom6083-2980.vercel.app](https://sentinelai-platform-preview-5n2xug1za-naom6083-2980.vercel.app) — Vercel reported READY for `feat/professional-research-platform` commit `774ba835e5b7ea192ca0c487df0dcb3ccd038903`. Subsequent documentation-only audit updates have been committed to the branch; verify a READY deployment for the newest branch head before using it. Preview access remains protected; this is not the public production release.
-- **Integration status:** PR [#9](https://github.com/Moana-star/SentinelAI/pull/9) is still open and unmerged. Its branch is substantially diverged from `main`, and GitHub currently reports it as not mergeable. Do not merge or promote it until the histories and changes are reconciled and revalidated.
-- **CI evidence:** run [48555104879](https://github.com/Moana-star/SentinelAI/actions/runs/48555104879) passed all five jobs on the preceding application-code commit `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d`. The newest documentation-only branch head has no matching GitHub Actions run or Vercel deployment record in the checked history. The last confirmed READY preview is commit `774ba835e5b7ea192ca0c487df0dcb3ccd038903` at https://sentinelai-platform-preview-5n2xug1za-naom6083-2980.vercel.app; it predates the final documentation clean-up. Do not describe the latest branch head as deployed until Vercel reports READY for its exact SHA. A separate overview PR #10 has its own passing CI and preview, but it is not part of PR #9.
-- **Infrastructure evidence:** the encrypted PostgreSQL backup and isolated restore passed; the private Blob recovery canary passed for synthetic test objects only. This does not prove recovery of user files.
-- **Important operational limits:** live email delivery, preview ClamAV gateway and private evidence-store acceptance, VirusTotal provider acceptance, Daraja sandbox lifecycle, two-account isolation/session revocation and independent security review remain incomplete or unverified. Presence of environment-variable metadata is not proof that an integration works.
-- **Dataset status:** the production CICIDS2017 Friday DDoS intake audit is complete, but the dataset remains **validated, not research-approved**. Its third-party mirror provenance has not yet been conclusively matched byte-for-byte to the original UNB distribution. The benchmark results remain exploratory and require stronger capture/session/time leakage review.
-- **Research boundary:** SentinelAI analyses labelled network-flow datasets and supports human analyst review. It is not a live network sensor or an automated blocking system. Synthetic CI fixtures are software tests, not benchmark evidence.
+---
 
-See [Submission readiness](docs/SUBMISSION_READINESS.md), [Vercel acceptance runbook](docs/VERCEL_ACCEPTANCE_RUNBOOK.md) and [Competition demonstration](docs/DEMO_SCRIPT.md) before presenting or promoting a release.
-
-## First practical research walkthrough — CICIDS2017 Friday DDoS
-
-This is the recommended first end-to-end exercise for a new researcher. Complete the stages in order. Do not skip dataset review or approval, and do not interpret a model prediction as proof of an attack.
-
-**Research question:** Can SentinelAI distinguish benign network flows from DDoS-labelled flows in the selected CICIDS2017 Friday-afternoon scenario?
-
-**Scope:** This exercise uses one labelled CSV file only: `Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv`. It is a focused benchmark scenario, not the entire CICIDS2017 dataset and not a live-network deployment.
-
-### Stage 1 — Obtain the dataset
-
-1. Open the [official CICIDS2017 dataset page at the University of New Brunswick](https://www.unb.ca/cic/datasets/ids-2017.html).
-2. Locate the machine-learning CSV release, commonly named `MachineLearningCSV.zip`.
-3. Download only the official archive if your connection and available storage permit. The archive contains multiple CSV files; this exercise needs only the Friday-afternoon DDoS CSV.
-4. Extract the archive locally and locate exactly `Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv`.
-5. If the official download is unavailable, do not silently treat a third-party mirror as the publisher. Any mirror copy must be recorded as a mirror, pinned to its exact revision/file, and independently checked against a trusted checksum or source copy before research use.
-6. Do not download raw PCAP files for this CSV-based exercise. Do not commit dataset files to Git or upload them to a public repository.
-
-The publisher describes CICIDS2017 as labelled network-flow data and requests citation of the dataset paper. Review the publisher's current terms and citation requirements before use. The official page does not expressly grant unrestricted commercial redistribution rights.
-
-### Stage 2 — Preserve and verify the source file
-
-1. Keep an untouched copy of the downloaded CSV in a local `raw` folder.
-2. Do not rename, edit, clean, deduplicate, or overwrite the original.
-3. Record the download date, publisher URL, archive/file name, dataset version or source revision, and any mirror details.
-4. In Windows PowerShell, calculate the file checksum:
-
-   ```powershell
-   Get-FileHash .\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv -Algorithm SHA256
-   ```
-
-5. Save the complete SHA-256 value with the research notes. A checksum identifies the exact file; it does not by itself prove that the file came from the official publisher.
-6. Record the local file size and preserve the original archive until the intake review is complete.
-
-Suggested local layout (keep this outside the public Git repository):
-
-```text
-sentinelai-research/
-└── CICIDS2017/
-    ├── raw/
-    │   └── Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv
-    └── notes/
-        └── source-and-checksum.txt
-```
-
-### Stage 3 — Inspect the CSV before upload
-
-1. Confirm that the file opens as a CSV and that its header row is readable.
-2. Confirm the target column exists. CICIDS2017 machine-learning CSVs commonly use `Label`, but verify the actual file rather than assuming.
-3. Inspect the distinct label values and their counts. Confirm which exact value represents benign traffic and which represents DDoS traffic. Preserve the original label spelling and case in your notes.
-4. Check the row count, column count, duplicate column names, blank values, non-numeric values in numeric fields, and positive/negative infinity values.
-5. Review fields that may identify the scenario or leak information, including destination port, flow identifiers, timestamps, IP addresses, and duplicated or derived columns. Do not automatically remove features; document each keep/exclude decision and its rationale.
-6. Do not assume the number of rows or columns in another copy will match yours. Record the actual values found in your file.
-7. If the file is malformed, truncated, unexpectedly different, or its target labels cannot be confirmed, stop and resolve the source issue before upload.
-
-### Stage 4 — Sign in and register the dataset
-
-1. Open the deployed SentinelAI application and sign in with your own account. If you are new, register an account; new accounts receive the Research Evaluator role until an authorised administrator grants additional privileges.
-2. Open **Datasets**.
-3. Start a new dataset registration and select the CSV file.
-4. Enter the dataset name as CICIDS2017 — Friday Working Hours Afternoon DDoS.
-5. Enter the original publisher, official source URL, download date, source/archive version, file name, and SHA-256 checksum.
-6. Enter the verified target column and exact benign/attack label values when the form requests them.
-7. Complete the upload and wait for the structural inspection to finish. Do not start a detection run at this stage.
-
-### Stage 5 — Review Dataset Research Audit
-
-1. Open **Dataset Research Audit** for the newly registered dataset.
-2. Review the full audit, including row and column counts, duplicate rows, repeated feature vectors, conflicting labels, duplicate headers, missing values, infinities, and feature/label relationships.
-3. Review any flagged columns individually. For each feature, record whether it is retained or excluded and why.
-4. Pay particular attention to duplicated features and scenario-specific identifiers or fields that could make the task artificially easy.
-5. Save the audit version and findings. Do not treat the audit as automatic approval or automatic cleaning.
-6. If the audit identifies unresolved leakage, data-quality, provenance, or label problems, stop and document the remediation plan before proceeding.
-
-### Stage 6 — Obtain human research approval
-
-1. Ask an authorised administrator or research approver to review the source, licence/terms, checksum, label mapping, audit findings, and feature decisions.
-2. Ensure the approval is recorded against the correct dataset version.
-3. Do not attempt to bypass the approval gate. If your account cannot approve datasets, request review from an authorised person.
-4. Continue only when the dataset is explicitly marked approved for the intended research.
-
-### Stage 7 — Verify the worker and system health
-
-1. Open **System Health**.
-2. Confirm the API and PostgreSQL checks are healthy.
-3. Confirm that the ML/background worker has a current verified heartbeat or other documented operational check.
-4. If the worker is reported as unverified, do not queue a run. A healthy API or a successful page load does not prove that a background worker is available.
-5. Confirm private artifact/evidence storage and required environment integrations have been tested in the target environment. Do not expose credentials in screenshots, logs, or documentation.
-
-### Stage 8 — Configure and submit one detection run
-
-1. Open **Detection Runs**.
-2. Select the approved CICIDS2017 dataset version.
-3. Select an available model/version supported by the deployed application.
-4. Enter the exact verified target column and benign label.
-5. Confirm the DDoS label mapping and the documented feature review decisions.
-6. Record the dataset source, version, licence/terms review, and any required experiment notes.
-7. Review the training/validation/test split and leakage controls. Fit preprocessing only on training data; keep resampling inside training data; select thresholds using validation data; reserve the final test set for final evaluation.
-8. Submit one run and record its run ID. Queueing means the request was accepted; it does not mean training or evaluation succeeded.
-
-### Stage 9 — Monitor the run
-
-1. Return to **Detection Runs** and open the submitted run.
-2. Monitor its status and worker messages until it reaches a terminal state.
-3. If it fails, preserve the error and run ID, fix the underlying issue, and retry only after checking whether a partial run or artifact was created.
-4. Do not describe a queued, running, or failed experiment as completed.
-
-### Stage 10 — Evaluate the model
-
-1. Open **Model Evaluation** and select the completed run.
-2. Review the confusion matrix, precision, recall, F1-score, false-positive rate, ROC-AUC/PR-AUC where valid, and per-class results.
-3. Pay particular attention to benign false positives: a high aggregate score can hide an unacceptable alert burden.
-4. Record the threshold-selection method, split strategy, random seed, and dataset limitations.
-5. Do not compare results across different datasets as if they were a controlled head-to-head test unless the evaluation design supports that comparison.
-
-### Stage 11 — Compare models
-
-1. Open **Model Comparison**.
-2. Compare only models evaluated on the same dataset version and compatible splits/metrics.
-3. Consider false-positive rate, recall, precision, inference speed, and resource use—not accuracy alone.
-4. Record why a model is preferred and the trade-offs involved. Do not select a model solely because it has the highest headline score.
-
-### Stage 12 — Explain model behaviour
-
-1. Open **Explainability** for the completed run.
-2. Review the available global and per-record SHAP explanations.
-3. Check whether important features are plausible and whether they reflect leakage or dataset-specific shortcuts.
-4. Treat SHAP as an explanation of model behaviour, not proof of causation or proof that a flow is malicious.
-5. Save the explanation context alongside the experiment record.
-
-### Stage 13 — Review alerts and investigations
-
-1. Open **Threat Alerts** and filter to the completed run.
-2. Review each alert's prediction, confidence/score where available, and supporting explanation.
-3. Validate suspicious records against the dataset context. A labelled benchmark prediction is not a live security incident.
-4. Create an **Investigation** only when there is a reason to document analyst review.
-5. Add notes, evidence references, disposition, and timeline updates supported by the available data. Do not invent missing evidence or claim containment actions that SentinelAI did not perform.
-
-### Stage 14 — Review threat analytics
-
-1. Open **Threat Analytics**.
-2. Confirm that its charts and counts correspond to persisted runs, alerts, and investigations.
-3. Use filters to examine the selected dataset/run where supported.
-4. Explain empty charts accurately: no persisted records or no matching records may be the reason. Empty analytics do not demonstrate that a network is secure.
-
-### Stage 15 — Verify the audit trail
-
-1. Open **Audit Trail**.
-2. Confirm that dataset registration, audit, approval, run submission/completion, alert review, and investigation actions appear where applicable.
-3. Check actor, timestamp, resource, and action details.
-4. Report missing or inconsistent events as a verification issue; do not manually describe an action as audited unless the event is present.
-
-### Stage 16 — Produce the research report
-
-1. Open **Research Reports**.
-2. Export the experiment metrics, alert register, audit records, and relevant numeric audit findings.
-3. Use the full audit JSON or CI benchmark summary only when relevant, and clearly distinguish CI benchmark artifacts from production workspace experiments.
-4. Use print/save PDF for a readable report if required.
-5. Include the research question, source/provenance, checksum, dataset version, feature decisions, split design, model configuration, metrics, false-positive analysis, limitations, and conclusion.
-6. Remove secrets and sensitive personal information before sharing any report.
-
-### Stage 17 — Review Billing without confusing it with data access
-
-1. Open **Billing** to inspect the current plan and entitlement information.
-2. Public dataset downloads come from their publishers; SentinelAI Billing does not sell or supply CICIDS2017, TON_IoT, or UNSW-NB15.
-3. Do not pay for a plan simply to download a public dataset. Check the application's current plan terms for any platform-specific features or usage limits.
-4. Do not initiate a real payment during a research walkthrough. Use a properly isolated sandbox for payment testing.
-5. Never share an M-Pesa PIN, one-time password, or payment secret. A displayed payment status is not proof of entitlement unless the backend has verified it.
-
-### Completion checklist
-
-A first experiment is ready to report only when all applicable items are evidenced:
-
-- [ ] Source and dataset terms reviewed; citation recorded.
-- [ ] Original CSV preserved and SHA-256 recorded.
-- [ ] Target column and exact label values verified.
-- [ ] Dataset inspection and research audit reviewed.
-- [ ] Feature keep/exclude decisions documented.
-- [ ] Human approval recorded for the exact dataset version.
-- [ ] Background worker and required storage verified.
-- [ ] Detection run completed successfully and run ID recorded.
-- [ ] Held-out evaluation and false-positive analysis reviewed.
-- [ ] Model comparison and explainability interpreted cautiously.
-- [ ] Alerts and investigations reviewed by a human.
-- [ ] Audit trail and report exports checked.
-- [ ] Limitations and reproducibility details included in the report.
-
-**Stop conditions:** Do not proceed to training if provenance or label mapping is uncertain, the audit has unresolved critical findings, research approval is absent, or the background worker is unverified. Do not claim live monitoring, automatic blocking, incident containment, or generalisation from this single DDoS scenario.
-
-**Expected outcome:** a reproducible, human-reviewed experiment record that shows what SentinelAI did, what the model measured, what analysts reviewed, and what remains uncertain. A successful benchmark is evidence about this dataset and protocol—not proof of production network protection.
-
-
-## Documentation map
-
-- [User guide](docs/USER_GUIDE.md) — complete step-by-step journey through every application page, from account setup and CSV registration to alerts, investigations, reports and Billing.
-- [Dataset sources and acquisition](docs/DATASET_SOURCES.md) — official CICIDS2017, TON_IoT and UNSW-NB15 publisher sources, download guidance, provenance, checksums and plan/payment clarification.
-- [Research plan](docs/RESEARCH_PLAN.md) — research question, objectives, evaluation design and leakage controls.
-- [Security and privacy](docs/SECURITY_AND_PRIVACY.md) — implemented controls, data-handling boundaries and outstanding operational verification.
-- [Submission readiness](docs/SUBMISSION_READINESS.md) — evidence-backed release status, known limitations and remaining acceptance checks.
-
+**Project principle:** evidence before claims. SentinelAI should make its data sources, model behaviour, evaluation limits and analyst decisions traceable.
