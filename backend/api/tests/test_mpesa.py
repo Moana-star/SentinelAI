@@ -6,7 +6,7 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 
 from api.models import MpesaPayment, Subscription
-from api.mpesa import normalize_phone
+from api.mpesa import _activate_subscription, normalize_phone
 
 
 class MpesaBillingTests(TestCase):
@@ -34,6 +34,27 @@ class MpesaBillingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["subscription"]["plan"], "free")
         self.assertEqual(response.json()["plans"][1]["amount"], 500)
+        annual = next(plan for plan in response.json()["plans"] if plan["code"] == "researcher_annual")
+        self.assertEqual(annual["amount"], 5000)
+        self.assertEqual(annual["interval"], "12 months")
+        self.assertEqual(annual["savings"], 1000)
+
+
+    def test_annual_plan_grants_365_days_after_verified_payment(self):
+        payment = MpesaPayment.objects.create(
+            user=self.user,
+            plan_code="researcher_annual",
+            amount=5000,
+            phone_number="254712345678",
+            status=MpesaPayment.Status.PAID,
+            mpesa_receipt_number="ANNUAL123",
+        )
+        _activate_subscription(payment)
+        subscription = Subscription.objects.get(user=self.user)
+        self.assertEqual(subscription.plan_code, "researcher_annual")
+        self.assertEqual(subscription.status, Subscription.Status.ACTIVE)
+        self.assertEqual((subscription.expires_at - subscription.starts_at).days, 365)
+        self.assertEqual(subscription.last_payment, payment)
 
     @patch("api.mpesa._request_json")
     @patch("api.mpesa._access_token", return_value="sandbox-access-token")
