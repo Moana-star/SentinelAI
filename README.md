@@ -30,9 +30,10 @@ The feature branch contains the following application and research capabilities.
 | Machine learning | Logistic Regression, Decision Tree and Random Forest baselines, with optional XGBoost |
 | Evaluation | Held-out metrics, confusion matrices, per-class results, threshold-based false-alert analysis and model comparison |
 | Explainability | Bounded SHAP explanations for model predictions and feature-contribution summaries |
-| Security operations | Model-generated alerts, analyst investigations, case timelines and audit records |
-| Research workspace | Project/workspace membership and role-scoped access in the feature implementation |
+| Security operations | Model-generated alerts, investigations, case timelines, analyst assignment and audit records |
+| Research collaboration | Research projects, institutional workspaces, membership roles and email-bound invitations in the feature implementation |
 | Account controls | Least-privilege registration, role permissions, login throttling, notifications and session-management functionality |
+| Evidence and threat intelligence | Private evidence attachment workflows, malware-scan state handling and indicator-enrichment integration code; live provider/scanner acceptance remains outstanding |
 | Reporting | Research exports, audit reports, analytics and print-to-PDF support |
 | Billing | Backend entitlement checks and M-Pesa/Daraja integration code; payment-provider acceptance is environment-dependent |
 
@@ -183,7 +184,7 @@ npm install
 npm run dev
 ```
 
-Available scripts are `npm run dev`, `npm run build` and `npm run preview`. Configure the local API origin using the frontend environment instructions in the repository before connecting it to a local or remote backend.
+Available scripts are `npm run dev`, `npm run build` and `npm run preview`. Copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_BASE_URL` to the API base URL you intend to use. Do not place server secrets in Vite variables; values prefixed with `VITE_` are exposed to the browser.
 
 ### Run a one-shot research worker
 
@@ -214,8 +215,7 @@ See [Security and privacy](docs/SECURITY_AND_PRIVACY.md), [Vercel acceptance run
 
 - **Public production:** [sentinelai-naom6083-2980.vercel.app](https://sentinelai-naom6083-2980.vercel.app/) — Vercel reports READY on `main` commit `a0db69a028bc677b3955d60970d94f6564683722`. This is not the unmerged feature branch.
 - **Feature branch:** `feat/professional-research-platform`, proposed in [PR #9](https://github.com/Moana-star/SentinelAI/pull/9). PR #9 is open and GitHub reports it as not mergeable; the branch has substantially diverged from `main`. Do not force-merge, rebase destructively or promote it without reconciling and reviewing the complete history and diff.
-- **Latest PR head checked:** `5c833cd122b4518bde665c24dc5de0eb68051f7d`. This documentation branch head did not have a matching Vercel deployment or GitHub Actions run at the time of the check.
-- **Last confirmed READY feature preview at that check:** `ce3cbb3886e9580dcd16b5a9001a3490fa8e7364`, [open preview](https://sentinelai-platform-preview-m8otuk0u7-naom6083-2980.vercel.app/). It is one documentation commit behind the PR head; verify the exact commit shown by Vercel before presenting it.
+- **Last confirmed READY feature preview in this audit:** `ce3cbb3886e9580dcd16b5a9001a3490fa8e7364`, [open preview](https://sentinelai-platform-preview-m8otuk0u7-naom6083-2980.vercel.app/). The feature branch has since received documentation-only updates. This preview is not guaranteed to match the latest branch head; verify the exact commit shown by Vercel before presenting it. Preview access is protected.
 - **Automated checks:** GitHub Actions run [48555104879](https://github.com/Moana-star/SentinelAI/actions/runs/48555104879) passed five jobs on application-code checkpoint `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d`: Django API tests, React production build, ML tests, backend dependency/static security audit and scanner-gateway tests. This is not a fresh CI run for the later documentation-only head.
 - **Infrastructure evidence:** encrypted PostgreSQL backup and isolated restore passed. The private Blob recovery canary passed for synthetic test objects only; this does not prove recovery of existing user files.
 - **Operational acceptance still outstanding:** live Gmail delivery and password-reset completion, deployed ClamAV gateway with benign/EICAR and fail-closed tests, private evidence-store access and cross-user denial, VirusTotal provider acceptance, Daraja sandbox lifecycle, two-account isolation/session revocation and independent security review.
