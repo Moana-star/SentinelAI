@@ -482,6 +482,15 @@ function App() {
     setUser(null); setOverview(null); setNotice(""); setError("");
   }
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
+
   if (!authReady) return <main className="auth-screen"><div className="auth-loading">Connecting to SentinelAI securely…</div></main>;
   if (!user) return <LoginScreen onLogin={setUser} />;
 
@@ -497,15 +506,6 @@ function App() {
   const pageTitle = active === "Overview" ? "Security overview" : active;
   const pageSection = visibleNavigation.find((item) => item.label === active)?.section || "GOVERNANCE";
   const navigateTo = (label) => { setActive(label); setError(""); setNotice(""); setMobileMenuOpen(false); };
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return undefined;
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape") setMobileMenuOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [mobileMenuOpen]);
 
   return (
     <div className="app-shell">
