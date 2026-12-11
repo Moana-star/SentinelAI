@@ -8,6 +8,12 @@ SentinelAI is a research-led network intrusion detection project. It is intended
 
 **Research title:** Design and Implementation of an Explainable and Resource-Efficient Machine Learning-Based Network Intrusion Detection System for Reducing False Security Alerts.
 
+## Start here: user and researcher guide
+
+New users should follow the [SentinelAI end-to-end user guide](docs/USER_GUIDE.md). It explains where to obtain legitimate public CSV datasets from their original publishers, how to preserve provenance and checksums, and how to use every application page in the correct order—from Overview and dataset registration through research approval, worker checks, detection, evaluation, explainability, alert triage, investigations, analytics, audit history and report exports. It also explains Billing, plan entitlements and M-Pesa payment safety.
+
+**Important:** Billing does not supply datasets. Download CICIDS2017, TON_IoT or UNSW-NB15 from the official publisher pages linked in the guide. A paid plan is not a substitute for dataset provenance, research approval or a verified ML worker. Start with one dataset and complete its review before registering another.
+
 ## Research question
 
 Can an explainable, resource-efficient intrusion detection system reduce false security alerts while maintaining strong detection performance across different network intrusion datasets?
