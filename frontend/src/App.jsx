@@ -2,7 +2,7 @@ import { upload } from "@vercel/blob/client";
 import { useCallback, useEffect, useState } from "react";
 import { researchBenchmarks } from "./researchBenchmarks.js";
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 const navigation = [
   { section: "SECURITY OPERATIONS", label: "Overview", icon: "◫" },
   { section: "SECURITY OPERATIONS", label: "Datasets", icon: "▤" },
