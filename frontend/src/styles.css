@@ -553,3 +553,295 @@ body { font-size: 14px; }
 .billing-notice strong{font:600 11px Manrope,sans-serif;color:#dce6f7}
 .billing-notice p{font-size:10px;line-height:1.6;color:#91a2ba;margin:7px 0 0}
 @media(max-width:800px){.billing-plan-grid{grid-template-columns:1fr}.billing-current{align-items:flex-start;flex-direction:column}}
+
+
+/* =========================================================
+   SENTINELAI PREMIUM MIDNIGHT / ELECTRIC CYAN DESIGN SYSTEM
+   Functional React components and existing workflows preserved.
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --brand-primary: #00E5FF;
+  --brand-primary-hover: #06B6D4;
+  --brand-ai: #00E5FF;
+  --app-background: #0A0F1E;
+  --surface: #0D1728;
+  --surface-elevated: #0F1D33;
+  --border: rgba(148, 185, 211, .16);
+  --text-primary: #FFFFFF;
+  --text-secondary: #E2E8F0;
+  --cyan-glow: rgba(0, 229, 255, .18);
+  font-family: 'DM Sans', sans-serif;
+  color: var(--text-primary);
+  background: var(--app-background);
+}
+html { background: #0A0F1E; scroll-behavior: smooth; }
+body {
+  background:
+    radial-gradient(ellipse at 78% -12%, rgba(0,229,255,.075), transparent 34rem),
+    radial-gradient(ellipse at 4% 35%, rgba(6,182,212,.045), transparent 30rem),
+    #0A0F1E;
+  color: #FFFFFF;
+}
+::selection { background: rgba(0,229,255,.28); color: #fff; }
+button, input, select, textarea { accent-color: #00E5FF; }
+button:focus-visible, a:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #00E5FF;
+  outline-offset: 3px;
+}
+a { color: #00E5FF; }
+.app-shell { background: transparent; }
+.sidebar {
+  background: linear-gradient(180deg, #0A192F 0%, #0A0F1E 100%);
+  border-right: 1px solid rgba(0,229,255,.14);
+  box-shadow: 12px 0 42px rgba(0,0,0,.16);
+}
+.brand { color: #fff; letter-spacing: -.9px; }
+.brand-mark {
+  background: linear-gradient(145deg, #00E5FF, #06B6D4);
+  color: #071321;
+  box-shadow: 0 0 25px rgba(0,229,255,.24);
+  border: 1px solid rgba(255,255,255,.3);
+}
+.brand-light { color: #00E5FF; }
+.brand small { color: #8FA7BD; }
+.workspace-label, .nav-section-label { color: #7892A9; }
+.nav-section-label { border-bottom-color: rgba(148,185,211,.13); }
+.nav-item {
+  color: #B9C8D8;
+  border: 1px solid transparent;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.nav-item:hover {
+  background: rgba(0,229,255,.065);
+  border-color: rgba(0,229,255,.12);
+  color: #fff;
+  transform: translateX(2px);
+}
+.nav-item.active {
+  background: linear-gradient(90deg, rgba(0,229,255,.15), rgba(6,182,212,.055));
+  color: #fff;
+  border-color: rgba(0,229,255,.19);
+  box-shadow: inset 2px 0 #00E5FF, 0 5px 18px rgba(0,0,0,.12);
+}
+.nav-icon, .nav-item.active .nav-icon { color: #00E5FF; }
+.environment-card {
+  background: rgba(6,182,212,.055);
+  border-color: rgba(0,229,255,.17);
+}
+.environment-card strong { color: #F8FAFC; }
+.environment-card small, .sidebar-foot { color: #8DA3B8; }
+.main-area { background: transparent; }
+.topbar {
+  background: rgba(10,15,30,.82);
+  border-bottom-color: rgba(148,185,211,.14);
+  backdrop-filter: blur(18px);
+}
+.breadcrumb { color: #A8B7C8; }
+.breadcrumb span { color: #50677D; }
+.api-indicator { color: #C5D1DE; }
+.user-chip { color: #E2E8F0; }
+.user-avatar {
+  color: #00E5FF;
+  background: rgba(0,229,255,.12);
+  border: 1px solid rgba(0,229,255,.2);
+}
+.page-content { color: #E2E8F0; }
+.eyebrow { color: #A9BDCE; }
+.eyebrow-line { background: #00E5FF; box-shadow: 0 0 12px rgba(0,229,255,.6); }
+h1, .page-heading h1 { color: #fff; }
+.page-heading p, .welcome-copy p { color: #C1CDDA; }
+.build-tag {
+  color: #00E5FF;
+  background: rgba(0,229,255,.07);
+  border-color: rgba(0,229,255,.24);
+}
+.welcome-panel {
+  border-color: rgba(0,229,255,.25);
+  background:
+    radial-gradient(ellipse at 84% 42%, rgba(0,229,255,.17), transparent 34%),
+    radial-gradient(ellipse at 72% 110%, rgba(6,182,212,.12), transparent 42%),
+    linear-gradient(120deg, #0A192F 0%, #0D1B31 58%, #10253A 100%);
+  box-shadow: 0 18px 55px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.035);
+}
+.welcome-panel:after {
+  background: linear-gradient(105deg, rgba(10,15,30,.4), transparent 75%);
+}
+.welcome-kicker, .principle-top, .principle-foot span { color: #00E5FF; }
+.welcome-copy h2 { color: #fff; }
+.primary-button {
+  background: linear-gradient(110deg, #00E5FF, #06B6D4);
+  color: #061522;
+  box-shadow: 0 7px 22px rgba(0,229,255,.17);
+  transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+}
+.primary-button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.07);
+  box-shadow: 0 10px 28px rgba(0,229,255,.25);
+}
+.signal-ring { border-color: rgba(0,229,255,.28); }
+.signal-core {
+  border-color: rgba(0,229,255,.65);
+  background: rgba(0,229,255,.08);
+  box-shadow: 0 0 48px rgba(0,229,255,.2), inset 0 0 22px rgba(0,229,255,.1);
+}
+.signal-core span { color: #00E5FF; }
+.signal-point { background: #00E5FF; box-shadow: 0 0 14px #00E5FF; }
+.signal-caption, .signal-caption b { color: #9CB6C8; }
+.section-title-row h3, .panel-heading h3 { color: #F8FAFC; }
+.section-title-row p, .panel-heading p { color: #A8B7C8; }
+.section-note { color: #8BA2B8; }
+.status-card, .empty-panel, .principle-panel, .content-panel,
+.analytics-card, .health-card, .benchmark-card, .billing-plan,
+.billing-notice {
+  background: linear-gradient(155deg, rgba(15,29,51,.96), rgba(10,22,39,.98));
+  border-color: rgba(148,185,211,.16);
+  box-shadow: 0 10px 30px rgba(0,0,0,.12);
+}
+.status-card {
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.status-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0,229,255,.28);
+  box-shadow: 0 12px 30px rgba(0,0,0,.2), 0 0 20px rgba(0,229,255,.045);
+}
+.status-icon {
+  background: rgba(0,229,255,.1);
+  color: #00E5FF;
+}
+.violet, .blue {
+  background: rgba(0,229,255,.1);
+  color: #00E5FF;
+}
+.green { background: rgba(52,211,153,.12); color: #6EE7B7; }
+.amber { background: rgba(251,191,36,.12); color: #FCD34D; }
+.status-label { color: #9BB0C4; }
+.status-value { color: #fff; }
+.status-detail { color: #AAB9C8; }
+.empty-graphic {
+  color: #00E5FF;
+  border-color: rgba(0,229,255,.24);
+  background: rgba(0,229,255,.07);
+}
+.empty-state strong { color: #F8FAFC; }
+.empty-state span { color: #B4C2D0; }
+.empty-state button, .text-link, .admin-link { color: #00E5FF; }
+.principle-panel {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(0,229,255,.12), transparent 45%),
+    linear-gradient(145deg, #0D2037, #0A192F);
+  border-color: rgba(0,229,255,.2);
+}
+.principle-panel h3 { color: #fff; }
+.principle-panel p { color: #C0CEDB; }
+.principle-rule { background: rgba(148,185,211,.2); }
+.page-footer { border-top-color: rgba(148,185,211,.16); color: #8FA4B8; }
+.auth-screen {
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(0,229,255,.13), transparent 34rem),
+    radial-gradient(ellipse at 100% 100%, rgba(6,182,212,.08), transparent 32rem),
+    #0A0F1E;
+}
+.auth-card {
+  background: linear-gradient(155deg, rgba(15,29,51,.98), rgba(10,25,47,.98));
+  border: 1px solid rgba(0,229,255,.2);
+  box-shadow: 0 28px 90px rgba(0,0,0,.42), 0 0 45px rgba(0,229,255,.055);
+  border-radius: 18px;
+}
+.auth-card h1 { color: #fff; }
+.auth-card>p, .auth-foot { color: #B7C5D2; }
+.auth-card label, .workflow-form label { color: #D5DEE8; }
+.auth-card input, .workflow-form input, .workflow-form select,
+.workflow-form textarea, .table-wrap select, .audit-table-controls input,
+.billing-checkout input {
+  color: #fff;
+  background: #081426;
+  border: 1px solid rgba(148,185,211,.24);
+  border-radius: 8px;
+}
+.auth-card input:focus, .workflow-form input:focus, .workflow-form select:focus,
+.workflow-form textarea:focus, .billing-checkout input:focus {
+  border-color: #00E5FF;
+  box-shadow: 0 0 0 3px rgba(0,229,255,.1);
+}
+.notice { border-radius: 9px; }
+.content-panel { border-radius: 12px; }
+.table-wrap { border-color: rgba(148,185,211,.16); }
+.table-wrap th {
+  background: #0A192F;
+  color: #9FB4C7;
+  border-bottom-color: rgba(0,229,255,.16);
+}
+.table-wrap td { color: #DCE5ED; border-bottom-color: rgba(148,185,211,.1); }
+.table-wrap tr:hover td { background: rgba(0,229,255,.035); }
+.secondary-button, .small-action, .empty-action {
+  color: #DCE8F0;
+  background: rgba(0,229,255,.055);
+  border-color: rgba(0,229,255,.2);
+  border-radius: 8px;
+}
+.secondary-button:hover, .small-action:hover, .empty-action:hover {
+  color: #fff;
+  border-color: #00E5FF;
+  background: rgba(0,229,255,.1);
+}
+.workflow-steps button, .report-link-item {
+  background: rgba(8,20,38,.72);
+  border-color: rgba(148,185,211,.17);
+  border-radius: 10px;
+}
+.workflow-steps button:hover {
+  border-color: rgba(0,229,255,.45);
+  background: rgba(0,229,255,.07);
+}
+.workflow-steps button>span, .benchmark-card-heading small { color: #00E5FF; }
+.benchmark-card { border-color: rgba(0,229,255,.16); }
+.benchmark-card-heading h3, .benchmark-metrics strong { color: #fff; }
+.benchmark-metrics>div, .benchmark-feature-decisions {
+  background: rgba(8,20,38,.8);
+  border-color: rgba(148,185,211,.16);
+}
+.benchmark-metrics strong { color: #fff; }
+.benchmark-seeds { border-top-color: rgba(148,185,211,.16); }
+.benchmark-seeds>div { border-top-color: rgba(148,185,211,.1); }
+.billing-current, .billing-plan {
+  background: linear-gradient(155deg, #0F1D33, #0A192F);
+  border-color: rgba(148,185,211,.18);
+}
+.billing-plan.featured {
+  border-color: rgba(0,229,255,.55);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(0,229,255,.13), transparent 55%),
+    linear-gradient(155deg, #0F263D, #0A192F 65%);
+  box-shadow: 0 12px 34px rgba(0,0,0,.18), 0 0 24px rgba(0,229,255,.06);
+}
+.billing-plan-top span {
+  color: #00E5FF;
+  border-color: rgba(0,229,255,.3);
+  background: rgba(0,229,255,.07);
+}
+.billing-plan h3, .billing-current strong, .billing-price { color: #fff; }
+.billing-plan ul { color: #D0DBE5; }
+.billing-checkout label { color: #D4DFE8; }
+.billing-notice strong { color: #fff; }
+.billing-notice p { color: #B7C5D2; }
+.health-card strong { color: #fff; }
+.activity-item { border-bottom-color: rgba(148,185,211,.12); }
+.activity-dot { background: #00E5FF; box-shadow: 0 0 0 4px rgba(0,229,255,.12); }
+.admin-link:hover, .text-link:hover { color: #8CF5FF; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+@media (max-width: 720px) {
+  .sidebar { background: linear-gradient(180deg, #0A192F, #0A0F1E); }
+  .topbar { background: rgba(10,15,30,.94); }
+  .welcome-panel { box-shadow: 0 12px 32px rgba(0,0,0,.2); }
+}
