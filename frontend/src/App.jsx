@@ -637,8 +637,8 @@ function BillingPage({ billing, onStartPayment, onRefresh, busy }) {
   const paidPlan = monthlyActive || annualActive;
   const expiresAt = subscription.expires_at ? new Date(subscription.expires_at).toLocaleString() : null;
   const checkout = (planCode) => <div className="billing-checkout">
-    <label htmlFor="billing-phone">M-Pesa phone number</label>
-    <input id="billing-phone" type="tel" autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="0712345678" />
+    <label htmlFor={`billing-phone-${planCode}`}>M-Pesa phone number</label>
+    <input id={`billing-phone-${planCode}`} type="tel" autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="0712345678" />
     <button className="primary-button full-button" type="button" disabled={busy || !phoneNumber.trim()} onClick={() => onStartPayment(phoneNumber, planCode)}>{busy ? "Sending request…" : "Pay with M-Pesa"} <span>→</span></button>
     <small>You will receive an STK Push. Enter your M-Pesa PIN on your phone to authorise the payment.</small>
   </div>;
