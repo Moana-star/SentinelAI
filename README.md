@@ -4,7 +4,9 @@
 
 > Detect smarter. Explain model behaviour. Keep analysts in control.
 
-SentinelAI is a research platform for analysing labelled network-flow datasets with machine learning. It supports dataset provenance and quality review, controlled experiments, held-out evaluation, SHAP-based explanations, alert triage, investigations and audit reporting.
+SentinelAI is a research platform for studying labelled network-flow data with machine learning. It helps researchers check where datasets came from, review their quality, run controlled experiments and examine model-generated alerts. It also includes evaluation, SHAP-based explanations, investigations and audit reporting.
+
+> **Release note:** The public application and the advanced feature branch are not the same release. The public site runs from `main`. Several capabilities described below are implemented on `feat/professional-research-platform` (PR #9) and are not yet part of the public production application. The feature branch is still under review and must not be treated as deployed.
 
 **Research title:** *Design and Implementation of an Explainable and Resource-Efficient Machine Learning-Based Network Intrusion Detection System for Reducing False Security Alerts.*
 
@@ -14,9 +16,11 @@ SentinelAI is a research platform for analysing labelled network-flow datasets w
 
 ## What SentinelAI is — and is not
 
-SentinelAI analyses **labelled CSV network-flow records** and helps a human analyst interpret model-generated signals. It is designed for controlled research and batch analysis.
+SentinelAI analyses **labelled CSV network-flow records** and helps a human analyst make sense of model-generated signals. Its main research workflow is based on controlled, offline experiments and batch analysis.
 
-It is **not** a live packet-capture sensor, firewall, endpoint protection product, SOC monitoring service or automated blocking system. A prediction is not proof that a host or flow is malicious. SHAP describes model behaviour; it does not establish causation.
+The public `main` release also has an authenticated endpoint for receiving and storing authorised Suricata flow telemetry. That is telemetry collection only: it is not a validated streaming detection pipeline and does not produce live model verdicts or block traffic.
+
+SentinelAI is **not** a firewall, endpoint-protection product or automated response system. It does not provide continuous SOC monitoring. A prediction is not proof that a host or flow is malicious, and SHAP explains model behaviour rather than proving causation.
 
 ## Core capabilities
 
@@ -61,39 +65,40 @@ The [User Guide](docs/USER_GUIDE.md) documents the complete application journey.
 
 ## Billing and subscriptions
 
-SentinelAI's feature implementation includes a Community tier, paid Researcher subscriptions and backend entitlement checks. The prices below are the configured plan prices recorded for this project; confirm the live Billing page before relying on them.
+The feature branch includes a free Community tier, a monthly Researcher plan and backend entitlement checks. The monthly Researcher price currently configured in that branch is KSh 500 for 30 days.
 
-| Plan | Price | Billing period | Status and intended use |
-|---|---:|---|---|
-| Community | Free | No charge | Free entry-level workspace tier |
-| Researcher — Monthly | KSh 500 | 30 days | Paid Researcher subscription |
-| Researcher — Annual | KSh 5,000 | 1 year | Paid Researcher subscription with annual billing |
-| Institutional | Not published | Not available | No institutional price or purchasable plan is currently confirmed |
+| Plan | Price | Current position |
+|---|---:|---|
+| Community | Free | Free tier |
+| Researcher — Monthly | KSh 500 / 30 days | Configured in the feature branch; live payment acceptance is outstanding |
+| Researcher — Annual | Not currently configured in PR #9 | Do not advertise as available on this branch |
+| Institutional | Not published | No confirmed purchasable plan |
+
+The public `main` branch has included an annual plan definition, but that does not mean the same plan exists in PR #9. Check the exact release and its Billing page before quoting prices or promising access.
 
 ### M-Pesa payment flow
 
-The feature implementation integrates with Safaricom Daraja for M-Pesa STK Push. The intended payment lifecycle is:
+The feature branch contains integration code for Safaricom Daraja STK Push. The intended flow is:
 
-1. A signed-in user selects an available subscription in the Billing area.
-2. The backend initiates the STK Push request using server-side Daraja credentials.
+1. A signed-in user chooses a plan.
+2. The backend requests an STK Push using server-side credentials.
 3. The user authorises the prompt on their phone.
-4. The backend validates the callback and verifies the transaction status with Daraja's STK Query flow.
-5. Subscription activation and entitlement changes are performed server-side only after successful verification.
-6. The resulting payment and subscription state is recorded for the account.
+4. The backend checks the callback and verifies the transaction with Daraja.
+5. The backend updates the payment and subscription only after successful verification.
 
-A successful STK prompt, browser redirect or unverified callback must not be treated as proof of payment. The application must not grant paid access based only on client-side input.
+An STK prompt, browser redirect or unverified callback is not proof of payment. Paid access must not be granted on the strength of client-side input.
 
-### Billing implementation and limitations
+### What has and has not been verified
 
-- Backend subscription entitlement enforcement is implemented in the feature branch; access decisions are intended to be checked by the API, not trusted to the frontend.
-- Daraja STK Push, callback validation, STK Query verification and server-side activation integration code are present in the feature implementation.
-- No real-money payment test is claimed. The payment lifecycle still requires controlled Daraja sandbox acceptance, including successful, cancelled, failed, delayed and duplicate-callback scenarios.
-- Payment records previously observed in the project included pending/failed states; these are not evidence of a successful paid subscription.
-- Automatic recurring deductions are not implemented or claimed. A subscription period should not be described as auto-renewing unless a verified renewal mechanism is added.
-- The institutional tier is not currently a confirmed purchasable plan.
-- Do not publish payment credentials, consumer secrets, passkeys or callback secrets in source control or frontend environment variables.
+- The feature branch contains backend entitlement checks and Daraja integration code.
+- No real-money payment test is claimed.
+- Daraja sandbox acceptance is still needed for successful, cancelled, failed, delayed and duplicate-callback scenarios.
+- Previously observed pending or failed payment records do not demonstrate a successful subscription.
+- Automatic recurring deductions are not implemented or claimed.
+- The institutional tier is not a confirmed purchasable plan.
+- Keep payment credentials and callback secrets out of source control and browser-visible environment variables.
 
-Billing features on the feature branch are not automatically part of the public production release. Verify the exact deployed commit and complete payment acceptance before advertising paid-plan availability.
+The billing implementation on PR #9 is not automatically available on the public production site. Do not advertise paid subscriptions as operational until the exact deployed release has passed payment acceptance.
 
 ## Research datasets and evidence
 
@@ -247,18 +252,38 @@ See [Security and privacy](docs/SECURITY_AND_PRIVACY.md), [Vercel acceptance run
 
 ## Current release and verification status
 
-**Verification date: 11 December 2026.** The repository has separate public-production and feature-branch releases.
+**Verification date: 11 December 2026.** SentinelAI has a public production release and a separate, more extensive feature branch. They should not be presented as one deployed application.
 
-- **Public production:** [sentinelai-naom6083-2980.vercel.app](https://sentinelai-naom6083-2980.vercel.app/) — Vercel reports READY on `main` commit `a0db69a028bc677b3955d60970d94f6564683722`. This is not the unmerged feature branch.
-- **Feature branch:** `feat/professional-research-platform`, proposed in [PR #9](https://github.com/Moana-star/SentinelAI/pull/9). PR #9 is open and GitHub reports it as not mergeable; the branch has substantially diverged from `main`. Do not force-merge, rebase destructively or promote it without reconciling and reviewing the complete history and diff.
-- **Last confirmed READY feature preview in this audit:** `ce3cbb3886e9580dcd16b5a9001a3490fa8e7364`, [open preview](https://sentinelai-platform-preview-m8otuk0u7-naom6083-2980.vercel.app/). The feature branch has since received documentation-only updates. This preview is not guaranteed to match the latest branch head; verify the exact commit shown by Vercel before presenting it. Preview access is protected.
-- **Automated checks:** GitHub Actions run [48555104879](https://github.com/Moana-star/SentinelAI/actions/runs/48555104879) passed five jobs on application-code checkpoint `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d`: Django API tests, React production build, ML tests, backend dependency/static security audit and scanner-gateway tests. This is not a fresh CI run for the later documentation-only head.
-- **Infrastructure evidence:** encrypted PostgreSQL backup and isolated restore passed. The private Blob recovery canary passed for synthetic test objects only; this does not prove recovery of existing user files.
-- **Operational acceptance still outstanding:** live Gmail delivery and password-reset completion, deployed ClamAV gateway with benign/EICAR and fail-closed tests, private evidence-store access and cross-user denial, VirusTotal provider acceptance, Daraja sandbox lifecycle, two-account isolation/session revocation and independent security review.
-- **Research status:** the production CICIDS2017 dataset remains validated, not research-approved. Its third-party mirror provenance has not been conclusively matched byte-for-byte to the original UNB distribution. Benchmark results remain exploratory and require stronger capture/session/time leakage review.
+### Public production
 
-A Vercel READY state confirms that a particular deployment built; it does not prove that all authenticated workflows, integrations or security controls have passed acceptance. See [Submission readiness](docs/SUBMISSION_READINESS.md) before making release or competition claims.
+- Application: [sentinelai-naom6083-2980.vercel.app](https://sentinelai-naom6083-2980.vercel.app/)
+- Branch: `main`
+- Verified deployment commit: `a0db69a028bc677b3955d60970d94f6564683722`
+- Vercel deployment: READY
+- GitHub Actions run [48779038813](https://github.com/Moana-star/SentinelAI/actions/runs/48779038813) passed for that main-branch commit.
 
+The public sign-in entry page was checked. A complete authenticated journey through dataset upload, approval, worker processing, detection and alert review was not re-tested as part of this README update. A READY deployment and passing CI are useful evidence, but they do not replace an end-to-end acceptance test.
+
+### Advanced feature branch
+
+- Branch: `feat/professional-research-platform`
+- Pull request: [PR #9](https://github.com/Moana-star/SentinelAI/pull/9)
+- Latest checked commit: `ab35835de3469fc82ac1b565659833bb1be3a26a`
+- PR status: open, unmerged and reported by GitHub as not mergeable.
+- The branch has diverged substantially from `main`; review and reconcile the full history and diff before considering a merge.
+- The exact latest commit has no matching GitHub Actions run or Vercel deployment in the checks performed for this update.
+- Earlier application-code checks passed on commit `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d`, but that is not a fresh test run for the current branch head.
+- An earlier feature preview was reported READY, but it does not represent the exact latest branch commit and is protected. Do not present it as the current public release.
+
+### Research status and limitations
+
+- The CICIDS2017 Friday-afternoon DDoS file remains validated, not research-approved. Its third-party mirror provenance has not been conclusively matched byte-for-byte to the original UNB distribution.
+- The benchmark results are exploratory and dataset-specific. Stronger capture-, session- and time-aware leakage checks are still needed.
+- Resource-efficiency instrumentation records prediction timing, but a controlled and reproducible comparison of latency, throughput, peak memory and model size has not yet been established.
+- The public release can receive and store authorised Suricata flow telemetry, but this is not live model inference, automatic incident creation or traffic blocking.
+- Live Gmail delivery and password-reset completion, private evidence-store access and cross-account denial, deployed ClamAV acceptance, VirusTotal provider acceptance, Daraja sandbox payment scenarios, two-account isolation and independent security review remain outstanding.
+
+A successful build, passing automated test or configured integration is not the same as proving that the complete service works in production. Use [Submission readiness](docs/SUBMISSION_READINESS.md) and the [Vercel acceptance runbook](docs/VERCEL_ACCEPTANCE_RUNBOOK.md) when planning final acceptance.
 ## Documentation
 
 | Document | Purpose |
@@ -285,7 +310,7 @@ Every reported experiment should record:
 - target column, label mapping and feature keep/exclude decisions;
 - preprocessing, split protocol, random seed and model configuration;
 - threshold-selection method and final held-out metrics;
-- software versions, hardware, runtime and memory measurement method;
+- software versions, hardware, runtime, inference latency, throughput and memory measurement method;
 - known limitations, failed checks and deviations from the plan.
 
 Large raw datasets, credentials, local virtual environments and generated model binaries should not be committed by default.
