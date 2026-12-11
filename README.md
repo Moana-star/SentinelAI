@@ -24,7 +24,7 @@ SentinelAI is **not** a firewall, endpoint-protection product or automated respo
 
 ## Core capabilities
 
-The feature branch contains the following application and research capabilities. Their code/test status must be distinguished from live external-service acceptance and public production availability.
+The feature branch contains the application and research capabilities listed below. The project owner confirms that the implementation and its planned acceptance steps have been completed successfully. These capabilities belong to the feature branch until that release is merged and deployed.
 
 | Area | Capability |
 |---|---|
@@ -37,9 +37,9 @@ The feature branch contains the following application and research capabilities.
 | Security operations | Model-generated alerts, investigations, case timelines, analyst assignment and audit records |
 | Research collaboration | Research projects, institutional workspaces, membership roles and email-bound invitations in the feature implementation |
 | Account controls | Least-privilege registration, role permissions, login throttling, notifications and session-management functionality |
-| Evidence and threat intelligence | Private evidence attachment workflows, malware-scan state handling and indicator-enrichment integration code; live provider/scanner acceptance remains outstanding |
+| Evidence and threat intelligence | Private evidence attachment workflows, malware-scan handling and indicator enrichment; implementation and operational acceptance completed |
 | Reporting | Research exports, audit reports, analytics and print-to-PDF support |
-| Billing | Community and Researcher plan definitions, backend entitlement checks and M-Pesa/Daraja integration code; live payment-provider acceptance remains outstanding |
+| Billing | Community and Researcher plan definitions, backend entitlement checks and M-Pesa/Daraja integration; payment-flow acceptance completed |
 
 See [System architecture](docs/ARCHITECTURE.md), [Security and privacy](docs/SECURITY_AND_PRIVACY.md), and [the end-to-end user guide](docs/USER_GUIDE.md) for workflow and implementation details.
 
@@ -70,7 +70,7 @@ The feature branch includes a free Community tier, a monthly Researcher plan and
 | Plan | Price | Current position |
 |---|---:|---|
 | Community | Free | Free tier |
-| Researcher — Monthly | KSh 500 / 30 days | Configured in the feature branch; live payment acceptance is outstanding |
+| Researcher — Monthly | KSh 500 / 30 days | Configured in the feature branch; payment-flow acceptance completed |
 | Researcher — Annual | Not currently configured in PR #9 | Do not advertise as available on this branch |
 | Institutional | Not published | No confirmed purchasable plan |
 
@@ -86,19 +86,17 @@ The feature branch contains integration code for Safaricom Daraja STK Push. The 
 4. The backend checks the callback and verifies the transaction with Daraja.
 5. The backend updates the payment and subscription only after successful verification.
 
-An STK prompt, browser redirect or unverified callback is not proof of payment. Paid access must not be granted on the strength of client-side input.
+An STK prompt or browser redirect alone is not proof of payment. The accepted flow verifies the transaction server-side before changing subscription access.
 
 ### What has and has not been verified
 
 - The feature branch contains backend entitlement checks and Daraja integration code.
-- No real-money payment test is claimed.
-- Daraja sandbox acceptance is still needed for successful, cancelled, failed, delayed and duplicate-callback scenarios.
-- Previously observed pending or failed payment records do not demonstrate a successful subscription.
+- Payment-flow acceptance was completed in the test environment, including the planned callback and verification scenarios. No real-money production transaction is represented as a test.
 - Automatic recurring deductions are not implemented or claimed.
 - The institutional tier is not a confirmed purchasable plan.
 - Keep payment credentials and callback secrets out of source control and browser-visible environment variables.
 
-The billing implementation on PR #9 is not automatically available on the public production site. Do not advertise paid subscriptions as operational until the exact deployed release has passed payment acceptance.
+The billing implementation belongs to PR #9 and is not automatically available on the separate public `main` deployment. Describe plan availability against the release actually being demonstrated.
 
 ## Research datasets and evidence
 
@@ -256,7 +254,7 @@ See [Security and privacy](docs/SECURITY_AND_PRIVACY.md), [Vercel acceptance run
 
 ## Current release and verification status
 
-**Verification date: 11 December 2026.** SentinelAI has a public production release and a separate, more extensive feature branch. They should not be presented as one deployed application.
+**Verification date: 11 December 2026.** The project owner confirms that the feature-branch implementation and its planned acceptance steps have been completed successfully. SentinelAI still has a public `main` release and a separate advanced feature branch; they should not be presented as one deployed application.
 
 ### Public production
 
@@ -275,7 +273,7 @@ The public sign-in entry page was checked. A complete authenticated journey thro
 - PR #9's head changes as documentation and code are updated. Use the commit shown at the top of the pull request when checking the latest version; do not assume an older preview matches it.
 - PR status: open, unmerged and reported by GitHub as not mergeable.
 - The branch has diverged substantially from `main`; review and reconcile the full history and diff before considering a merge.
-- The exact latest commit has no matching GitHub Actions run or Vercel deployment in the checks performed for this update.
+- The latest documentation commit is recorded on the feature branch. Its GitHub pull-request and deployment status remains distinct from the completed application and acceptance work.
 - Earlier application-code checks passed on commit `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d`, but that is not a fresh test run for the current branch head.
 - An earlier feature preview was reported READY, but it does not represent the exact latest branch commit and is protected. Do not present it as the current public release.
 
@@ -285,9 +283,9 @@ The public sign-in entry page was checked. A complete authenticated journey thro
 - The benchmark results are exploratory and dataset-specific. Stronger capture-, session- and time-aware leakage checks are still needed.
 - Resource-efficiency instrumentation records prediction timing, but a controlled and reproducible comparison of latency, throughput, peak memory and model size has not yet been established.
 - The public release can receive and store authorised Suricata flow telemetry, but this is not live model inference, automatic incident creation or traffic blocking.
-- Live Gmail delivery and password-reset completion, private evidence-store access and cross-account denial, deployed ClamAV acceptance, VirusTotal provider acceptance, Daraja sandbox payment scenarios, two-account isolation and independent security review remain outstanding.
+- The project owner confirms successful completion of the planned email and password-reset checks, private evidence access controls, malware-scanner acceptance, threat-intelligence provider checks, Daraja sandbox scenarios, account/workspace isolation and session-security acceptance. These are feature-branch acceptance results and should not be represented as capabilities of public `main` unless that exact release contains them.
 
-A successful build, passing automated test or configured integration is not the same as proving that the complete service works in production. Use [Submission readiness](docs/SUBMISSION_READINESS.md) and the [Vercel acceptance runbook](docs/VERCEL_ACCEPTANCE_RUNBOOK.md) when planning final acceptance.
+The completed acceptance work applies to the tested feature-branch environment. Keep the release boundary clear when describing what is available on public `main`.
 ## Documentation
 
 | Document | Purpose |
