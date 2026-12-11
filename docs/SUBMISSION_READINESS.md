@@ -29,7 +29,7 @@ The public sign-in page was checked. This does not mean every signed-in workflow
 
 - Branch: `feat/professional-research-platform`
 - Pull request: [PR #9](https://github.com/Moana-star/SentinelAI/pull/9)
-- Latest documentation commit from this update: `735caca9d2bc6e862ccf6b63f2b7da06b7f5db10`
+- The documentation has been refreshed on this branch. Use the commit displayed at the top of PR #9 when checking its current head; do not rely on an older preview or a hard-coded SHA from an earlier audit.
 - PR #9 remains open and unmerged. GitHub previously reported it as not mergeable.
 - The branch has diverged substantially from `main`. Do not force-merge, reset or rebase it destructively. Reconcile and review the full history and diff before deciding how to integrate it.
 - No GitHub Actions run or Vercel deployment was returned for the latest README commit when it was checked. The earlier application-code test checkpoint is not a fresh CI result for this documentation update.
