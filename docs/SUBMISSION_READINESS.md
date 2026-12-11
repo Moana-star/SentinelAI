@@ -10,7 +10,7 @@
 
 SentinelAI has a substantial research-platform implementation, a passing automated test record for the latest application-code checkpoint, a READY feature-preview deployment for the current feature-branch head, and a READY public production deployment for a different `main` commit.
 
-**Do not describe the entire feature branch as live in production.** PR #9 is open and unmerged. Its branch has diverged from `main` (255 commits ahead and 55 behind), and GitHub currently reports the pull request as not mergeable. No merge, production promotion, or production data change was performed during this audit.
+**Do not describe the entire feature branch as live in production.** PR #9 is open and unmerged. Its branch has diverged from `main` (260 commits ahead and 55 behind), and GitHub currently reports the pull request as not mergeable. No merge, production promotion, or production data change was performed during this audit.
 
 If the competition accepts a prototype, the project can be submitted with accurate scope and limitations, using the publicly deployed `main` version and only demonstrating capabilities verified in that version. Do not claim all PR #9 features are publicly deployed or fully operational. If the competition requires a complete production-verified user workflow, the project is not yet ready.
 
@@ -47,11 +47,10 @@ This is the public production release currently reported READY by Vercel. A READ
 ### Current feature-branch preview
 
 - Vercel project: `sentinelai-platform-preview`
-- Preview URL: https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app
-- Deployment: `dpl_3M3aPnF6aeWsjJ3eML9kyP8J2Der`
-- Deployed branch: `feat/professional-research-platform`
-- Exact deployed commit: `10f66183c458e96003a0ea73b41b06cb97261f5f`
-- Vercel state: READY
+- Last confirmed READY preview URL: https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app
+- Last confirmed READY deployment: `dpl_3M3aPnF6aeWsjJ3eML9kyP8J2Der`
+- Last confirmed READY commit: `10f66183c458e96003a0ea73b41b06cb97261f5f`
+- Newest documentation head: `774ba835e5b7ea192ca0c487df0dcb3ccd038903`; deployment `dpl_HraqyKZiWpnEuCCHZemk6zCPe4ck` was **BUILDING** at the last status check. Do not call this newest head deployed until Vercel reports READY for the exact SHA.
 - Preview protection: enabled; use for authorised internal acceptance, not as an unauthenticated public judging URL.
 
 The previously supplied URL https://sentinelai-878qe681p-naom6083-2980.vercel.app is also a READY deployment, but it belongs to the separate `feature/overview-operational-insights` branch at commit `dbc0cb6a593316506955756961cb1f031c5c97fc`. It is not the latest `main` production deployment and is not the current PR #9 preview. Do not use it as evidence that PR #9 is deployed.
