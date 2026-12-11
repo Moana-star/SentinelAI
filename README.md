@@ -162,3 +162,13 @@ See:
 - [Database backup and restore](docs/BACKUP_AND_RESTORE.md)
 
 **Research boundary:** SentinelAI analyses labelled network-flow datasets and supports human analyst review. It is not a live network sensor or an automated blocking system. Synthetic demonstration data is for software testing only and must not be presented as benchmark evidence.
+
+
+## Documentation map
+
+- [User guide](docs/USER_GUIDE.md) — complete step-by-step journey through every application page, from account setup and CSV registration to alerts, investigations, reports and Billing.
+- [Dataset sources and acquisition](docs/DATASET_SOURCES.md) — official CICIDS2017, TON_IoT and UNSW-NB15 publisher sources, download guidance, provenance, checksums and plan/payment clarification.
+- [Research plan](docs/RESEARCH_PLAN.md) — research question, objectives, evaluation design and leakage controls.
+- [Security and privacy](docs/SECURITY_AND_PRIVACY.md) — implemented controls, data-handling boundaries and outstanding operational verification.
+- [Submission readiness](docs/SUBMISSION_READINESS.md) — evidence-backed release status, known limitations and remaining acceptance checks.
+
