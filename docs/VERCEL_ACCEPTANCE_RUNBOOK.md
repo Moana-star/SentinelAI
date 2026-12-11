@@ -9,7 +9,9 @@
 - Work on `feat/professional-research-platform` and deploy only to Preview.
 - Keep the preview project's SSO protection enabled while testing.
 - Do not promote a preview deployment to Production until CI, browser acceptance and the independent review are complete.
-- The last independently smoke-tested READY preview before this runbook-only update was commit `565971bbaa76669bdb5e0290989339f2baab6ae4` (`dpl_ALqwFuTxe9tRTTypEaacXHrnEfTJ`). This documentation update triggers a fresh Preview build; confirm that the resulting READY deployment matches the new branch head before acceptance. Confirm each deployment's commit SHA; a READY deployment for an older SHA is not sufficient.
+- **Current feature-branch preview (11 December 2026):** Vercel reports READY for `feat/professional-research-platform` commit `10f66183c458e96003a0ea73b41b06cb97261f5f`, deployment `dpl_3M3aPnF6aeWsjJ3eML9kyP8J2Der`, URL https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app. Preview SSO remains enabled. This proves the current branch head built; it does not prove the external integrations or authenticated workflow passed.
+- **Current public production:** Vercel reports READY for `main` commit `a0db69a028bc677b3955d60970d94f6564683722`, URL https://sentinelai-naom6083-2980.vercel.app. PR #9 is still unmerged and must not be represented as deployed to production.
+- PR #9 is 255 commits ahead and 55 behind `main`, and GitHub reports it is not mergeable. Reconcile and review the branch history before any merge or production promotion. Confirm each deployment's commit SHA; a READY deployment for an older SHA is not sufficient.
 
 The preview project's non-secret Gmail transport configuration is set to `smtp.gmail.com:587` with STARTTLS, and its `FRONTEND_BASE_URL` points to the preview domain. Actual mail delivery is not configured until the owner supplies a sender address and Gmail App Password.
 
