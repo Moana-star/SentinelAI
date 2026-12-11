@@ -448,12 +448,12 @@ function App() {
     finally { setBusy(false); }
   }
 
-  async function startMpesaPayment(phoneNumber) {
+  async function startMpesaPayment(phoneNumber, planCode) {
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await apiRequest("/payments/mpesa/stk-push/", {
         method: "POST",
-        body: JSON.stringify({ plan: "researcher_monthly", phone_number: phoneNumber }),
+        body: JSON.stringify({ plan: planCode, phone_number: phoneNumber }),
       });
       setNotice(result.message || "M-Pesa payment prompt sent. Complete the prompt on your phone.");
       await loadWorkspace();
@@ -631,8 +631,17 @@ function BillingPage({ billing, onStartPayment, onRefresh, busy }) {
   const [phoneNumber, setPhoneNumber] = useState("");
   const subscription = billing?.subscription || { plan: "free", status: "active" };
   const payments = billing?.payments || [];
-  const paidPlan = subscription.plan === "researcher_monthly" && subscription.status === "active";
+  const subscriptionActive = subscription.status === "active";
+  const monthlyActive = subscription.plan === "researcher_monthly" && subscriptionActive;
+  const annualActive = subscription.plan === "researcher_annual" && subscriptionActive;
+  const paidPlan = monthlyActive || annualActive;
   const expiresAt = subscription.expires_at ? new Date(subscription.expires_at).toLocaleString() : null;
+  const checkout = (planCode) => <div className="billing-checkout">
+    <label htmlFor="billing-phone">M-Pesa phone number</label>
+    <input id="billing-phone" type="tel" autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="0712345678" />
+    <button className="primary-button full-button" type="button" disabled={busy || !phoneNumber.trim()} onClick={() => onStartPayment(phoneNumber, planCode)}>{busy ? "Sending request…" : "Pay with M-Pesa"} <span>→</span></button>
+    <small>You will receive an STK Push. Enter your M-Pesa PIN on your phone to authorise the payment.</small>
+  </div>;
 
   return <section className="content-panel billing-page">
     <div className="panel-heading">
@@ -640,7 +649,7 @@ function BillingPage({ billing, onStartPayment, onRefresh, busy }) {
       <button className="secondary-button" type="button" onClick={onRefresh} disabled={busy}>Refresh status</button>
     </div>
     <div className="billing-current">
-      <div><small>CURRENT PLAN</small><strong>{paidPlan ? "Researcher" : "Community"}</strong><span>{paidPlan ? (expiresAt ? `Active until ${expiresAt}` : "Paid plan active") : "Free access · no payment required"}</span></div>
+      <div><small>CURRENT PLAN</small><strong>{annualActive ? "Researcher Annual" : monthlyActive ? "Researcher Monthly" : "Community"}</strong><span>{paidPlan ? (expiresAt ? `Active until ${expiresAt}` : "Paid plan active") : "Free access · no payment required"}</span></div>
       <span className={paidPlan ? "billing-status active" : "billing-status"}>{subscription.status || "active"}</span>
     </div>
     <div className="billing-plan-grid">
@@ -650,30 +659,32 @@ function BillingPage({ billing, onStartPayment, onRefresh, busy }) {
         <ul><li>Basic security workspace</li><li>Limited research access</li><li>No payment required</li></ul>
         <span className="billing-current-label">{!paidPlan ? "Your current plan" : "Available plan"}</span>
       </article>
-      <article className="billing-plan featured">
+      <article className="billing-plan">
         <div className="billing-plan-top"><small>RESEARCH ACCESS</small><span>30 DAYS</span></div>
-        <h3>Researcher</h3><strong className="billing-price">KSh 500 <small>/ 30 days</small></strong>
-        <p>For researchers who need extended access to SentinelAI research capabilities.</p>
-        <ul><li>Advanced dataset research audits</li><li>Model evaluation and comparison</li><li>Explainability and research reports</li><li>One-month access after verified payment</li></ul>
-        {paidPlan ? <span className="billing-current-label">Current paid plan</span> : <div className="billing-checkout">
-          <label htmlFor="billing-phone">M-Pesa phone number</label>
-          <input id="billing-phone" type="tel" autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="0712345678" />
-          <button className="primary-button full-button" type="button" disabled={busy || !phoneNumber.trim()} onClick={() => onStartPayment(phoneNumber)}>{busy ? "Sending request…" : "Pay with M-Pesa"} <span>→</span></button>
-          <small>You'll receive an STK Push. Enter your M-Pesa PIN on your phone to authorise the payment.</small>
-        </div>}
+        <h3>Researcher Monthly</h3><strong className="billing-price">KSh 500 <small>/ 30 days</small></strong>
+        <p>Flexible monthly access for researchers who need advanced SentinelAI capabilities.</p>
+        <ul><li>Advanced dataset research audits</li><li>Model evaluation and comparison</li><li>Explainability and research reports</li><li>30 days after verified payment</li></ul>
+        {monthlyActive ? <span className="billing-current-label">Your current plan</span> : checkout("researcher_monthly")}
+      </article>
+      <article className="billing-plan featured">
+        <div className="billing-plan-top"><small>BEST ANNUAL VALUE</small><span>12 MONTHS</span></div>
+        <h3>Researcher Annual</h3><strong className="billing-price">KSh 5,000 <small>/ year</small></strong>
+        <p>One full year of advanced research access at a lower effective monthly cost.</p>
+        <ul><li>Everything in Researcher Monthly</li><li>12 months of access after verified payment</li><li>Save KSh 1,000 versus 12 monthly payments</li><li>One annual payment through M-Pesa</li></ul>
+        {annualActive ? <span className="billing-current-label">Your current plan</span> : checkout("researcher_annual")}
       </article>
     </div>
-    <div className="billing-notice"><strong>Payment verification</strong><p>SentinelAI activates a paid subscription only after Safaricom confirms the transaction and the backend verifies the STK payment. Do not share your M-Pesa PIN with anyone.</p><p>Subscriptions currently renew manually. Automatic recurring billing is not enabled.</p></div>
+    <div className="billing-notice"><strong>Payment verification and renewal</strong><p>SentinelAI activates or extends a paid subscription only after Safaricom confirms the transaction and the backend verifies the STK payment. Do not share your M-Pesa PIN with anyone.</p><p>Subscriptions renew manually. No automatic deductions are made. A verified renewal extends any currently active subscription from its existing expiry date.</p></div>
     <div className="section-title-row"><div><h3>Payment history</h3><p>Your latest M-Pesa subscription transactions.</p></div></div>
     <DataTable columns={[
       { key: "created_at", label: "Date", render: (item) => item.created_at ? new Date(item.created_at).toLocaleString() : "—" },
-      { key: "plan", label: "Plan" },
+      { key: "plan", label: "Plan", render: (item) => item.plan === "researcher_annual" ? "Researcher Annual" : item.plan === "researcher_monthly" ? "Researcher Monthly" : item.plan },
       { key: "amount", label: "Amount", render: (item) => `KSh ${Number(item.amount).toLocaleString()}` },
       { key: "phone_number", label: "Phone" },
       { key: "status", label: "Status" },
       { key: "receipt", label: "M-Pesa receipt", render: (item) => item.receipt || "Pending" },
-    ]} rows={payments.map((item) => ({ ...item, id: item.id }))} emptyTitle="No payments yet" emptyDetail="Your M-Pesa subscription payments will appear here after you initiate checkout." />
-    <p className="upload-hint">The KSh 500 Researcher price is an initial proposed price for testing and validation. Institutional plans are not offered until team workspaces and institution-level controls are implemented.</p>
+    ]} rows={payments.map((item) => ({ ...item, id: item.id }))} emptyTitle="No payments yet" emptyDetail="Your M-Pesa subscription transactions will appear here after checkout." />
+    <p className="upload-hint">Annual pricing is KSh 5,000 for 365 days of access, compared with KSh 6,000 for twelve monthly payments. Institutional plans are not offered until team workspaces and institution-level controls are implemented.</p>
   </section>;
 }
 
