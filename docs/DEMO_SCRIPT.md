@@ -10,7 +10,7 @@
 
 - Public production URL: https://sentinelai-naom6083-2980.vercel.app — READY on `main` commit `a0db69a028bc677b3955d60970d94f6564683722`.
 - Current PR #9 preview: https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app — READY on `feat/professional-research-platform` commit `10f66183c458e96003a0ea73b41b06cb97261f5f`; preview SSO remains enabled.
-- PR #9 is open, unmerged and currently not mergeable; its branch is 260 commits ahead and 55 behind `main`. Do not present PR #9-only capabilities as part of public production.
+- PR #9 is open, unmerged and currently not mergeable; its branch is substantially diverged from `main`. Do not present PR #9-only capabilities as part of public production.
 - The previously shared URL `https://sentinelai-878qe681p-naom6083-2980.vercel.app` points to a different, older preview commit on `feature/overview-operational-insights`. It is not the current production or PR #9 release.
 
 For a public judging session, use the public production URL and demonstrate only features confirmed on that deployment. Use the protected PR #9 preview for authorised internal acceptance. Vercel READY status confirms a deployment build, not a completed authenticated browser workflow.
