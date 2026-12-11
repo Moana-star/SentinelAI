@@ -1,155 +1,147 @@
-# SentinelAI — submission readiness and release audit
+# SentinelAI — submission readiness
 
-**Verification date:** 11 December 2026  
+**Last checked:** 11 December 2026  
 **Repository:** `Moana-star/SentinelAI`  
-**Default branch:** `main`  
-**Feature branch:** `feat/professional-research-platform`  
-**Assessment:** conditional submission as a research/software prototype; not verified as a production-ready security product.
+**Public release:** `main`  
+**Advanced implementation:** `feat/professional-research-platform` (PR #9)
 
-## 1. Executive decision
+## The short answer
 
-SentinelAI has a substantial research-platform implementation, a passing automated test record for the latest application-code checkpoint, a READY feature-preview deployment for the current feature-branch head, and a READY public production deployment for a different `main` commit.
+SentinelAI is suitable to present as a **research and software prototype** if the competition accepts that scope. It should not be presented as a fully production-validated cybersecurity product.
 
-**Do not describe the entire feature branch as live in production.** PR #9 is open and unmerged. Its branch has diverged substantially from `main`, and GitHub currently reports the pull request as not mergeable. No merge, production promotion, or production data change was performed during this audit.
+There is a working public deployment, a substantial research implementation and recorded automated test results. There are also important differences between the public release and the advanced feature branch, and several external integrations still need live acceptance testing.
 
-If the competition accepts a prototype, the project can be submitted with accurate scope and limitations, using the publicly deployed `main` version and only demonstrating capabilities verified in that version. Do not claim all PR #9 features are publicly deployed or fully operational. If the competition requires a complete production-verified user workflow, the project is not yet ready.
+The safest approach is to submit the public application as the deployed product, describe the advanced branch as work in progress, and be open about what has and has not been tested.
 
-## 2. Repository and branch state
+## 1. Which version is public?
 
-| Item | Verified state |
-|---|---|
-| Repository visibility | Public |
-| Default branch | `main` |
-| PR #9 | Open, unmerged |
-| PR #9 head | `10f66183c458e96003a0ea73b41b06cb97261f5f` |
-| PR #9 divergence | Substantially diverged from `main` |
-| PR #9 mergeability | GitHub currently reports not mergeable |
-| PR #10 | Separate open PR for overview operational insights |
-| PR #10 head | `7d5b4e6c8a4a231fb3fd7723c4ce297283094472` |
-| PR #10 mergeability | GitHub currently reports mergeable |
-| PR #10 CI | Run `48776272702` completed successfully |
+### Public production release
 
-PR #10 is on `feature/overview-operational-insights`; it is not included in PR #9. Do not treat the two pull requests as one release. Reconcile the branch history and review the combined diff before any merge decision. The 255-commit/55-commit divergence is a release-management blocker, not a reason to force-merge or reset branches.
+- URL: https://sentinelai-naom6083-2980.vercel.app/
+- Branch: `main`
+- Checked commit: `a0db69a028bc677b3955d60970d94f6564683722`
+- Vercel deployment: READY
+- GitHub Actions: [run 48779038813](https://github.com/Moana-star/SentinelAI/actions/runs/48779038813) passed for this commit.
 
-## 3. Deployment identity and public access
+The public sign-in page was checked. This does not mean every signed-in workflow has been tested end to end. In particular, a complete dataset-to-detection-to-alert journey still needs a controlled browser acceptance test.
 
-### Public production deployment
+### Advanced feature branch
 
-- Vercel project: `sentinelai`
-- Public URL: https://sentinelai-naom6083-2980.vercel.app
-- Latest checked READY production deployment: `dpl_5VyH8KjNJCwhuxna2KXMGcqxypkh`
-- Deployed branch: `main`
-- Deployed commit: `a0db69a028bc677b3955d60970d94f6564683722`
-- Additional production alias: https://sentinelai-ruddy-pi.vercel.app
+- Branch: `feat/professional-research-platform`
+- Pull request: [PR #9](https://github.com/Moana-star/SentinelAI/pull/9)
+- Latest documentation commit from this update: `460b6e50da9a527b5a3de35a594e6186ef281e4f`
+- PR #9 remains open and unmerged. GitHub previously reported it as not mergeable.
+- The branch has diverged substantially from `main`. Do not force-merge, reset or rebase it destructively. Reconcile and review the full history and diff before deciding how to integrate it.
+- No GitHub Actions run or Vercel deployment was returned for the latest README commit when it was checked. The earlier application-code test checkpoint is not a fresh CI result for this documentation update.
+- An earlier feature preview was reported READY, but it is not the exact latest branch head and is protected. It should not be presented as the public production release.
 
-This is the public production release currently reported READY by Vercel. A READY deployment confirms the deployment state in Vercel; it does not by itself prove that sign-in, uploads, background jobs, email or the full research workflow work end to end.
+The README describes capabilities across both releases and marks the feature-branch boundary. When demonstrating the project, make sure the feature being shown is actually present in the deployment being used.
 
-### Current feature-branch preview
+## 2. What the project does
 
-- Vercel project: `sentinelai-platform-preview`
-- Last confirmed READY preview URL: https://sentinelai-platform-preview-mj62d2sfe-naom6083-2980.vercel.app
-- Last confirmed READY deployment: `dpl_3M3aPnF6aeWsjJ3eML9kyP8J2Der`
-- Last confirmed READY commit: `10f66183c458e96003a0ea73b41b06cb97261f5f`
-- Last confirmed READY documentation preview: commit `774ba835e5b7ea192ca0c487df0dcb3ccd038903`, deployment `dpl_HraqyKZiWpnEuCCHZemk6zCPe4ck`, URL https://sentinelai-platform-preview-5n2xug1za-naom6083-2980.vercel.app. Subsequent documentation-only commits updated the release notes and readiness audit. The latest branch head has no matching Vercel deployment record or GitHub Actions run in the checked history; do not call that newest head deployed until Vercel reports READY for its exact SHA.
-- Preview protection: enabled; use for authorised internal acceptance, not as an unauthenticated public judging URL.
+SentinelAI is built to help researchers and analysts work with labelled network-flow datasets. Its research workflow includes dataset registration, provenance and quality review, human approval, machine-learning experiments, held-out evaluation, model explanations and audit reporting.
 
-The previously supplied URL https://sentinelai-878qe681p-naom6083-2980.vercel.app is also a READY deployment, but it belongs to the separate `feature/overview-operational-insights` branch at commit `dbc0cb6a593316506955756961cb1f031c5c97fc`. It is not the latest `main` production deployment and is not the current PR #9 preview. Do not use it as evidence that PR #9 is deployed.
+The public `main` release also has an authenticated endpoint for receiving and storing authorised Suricata flow telemetry. This is telemetry collection, not a validated streaming detection pipeline. It does not currently provide live model verdicts or automatic traffic blocking.
 
-## 4. CI and build evidence
+SentinelAI is not a firewall, endpoint-protection product or replacement for a live SOC monitoring system. Model predictions are signals for human review, not proof that a host or flow is malicious. SHAP explanations describe model behaviour; they do not prove causation.
 
-### PR #9 feature branch
+## 3. Research evidence
 
-GitHub Actions run [48555104879](https://github.com/Moana-star/SentinelAI/actions/runs/48555104879) completed successfully on application-code commit `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d). All five jobs passed:
+### Dataset status
 
-- Django API tests and system/security/migration checks;
-- React production build;
-- ML data-validation tests;
-- backend dependency and static security audit;
-- malware-scanner gateway tests.
+- **CICIDS2017 Friday-afternoon DDoS:** the intake audit covered 225,745 rows. The dataset remains validated, not research-approved. The registered file came through a third-party mirror, and its checksum has not been conclusively matched byte-for-byte to the original UNB distribution.
+- **UNSW-NB15:** exploratory evaluation used the supplied training and official testing partitions. The selected false-positive-rate target did not transfer unchanged to the official test partition.
+- **TON_IoT:** a network CSV has been registered and inspected, but it remains awaiting research approval.
 
-The current feature-branch head is a later documentation commit, `10f66183c458e96003a0ea73b41b06cb97261f5f`. The checked GitHub Actions history returned no run for that exact documentation head. Vercel did build and report READY for that exact SHA. Describe the test evidence as passing on the preceding application-code checkpoint, not as a fresh CI run on every later documentation commit.
+Do not describe a dataset as approved or publisher-authenticated unless the required provenance, terms, feature review and approval records are complete.
 
-### PR #10
+### Recorded exploratory results
 
-GitHub Actions run [48776272702](https://github.com/Moana-star/SentinelAI/actions/runs/48776272702) completed successfully on `feature/overview-operational-insights` commit `7d5b4e6c8a4a231fb3fd7723c4ce297283094472`. Its four jobs passed: Django API tests, React production build, ML tests and backend dependency/static security audit. This is separate evidence for PR #10, not PR #9.
+The repeated-seed workflow used seeds 42, 43 and 44. These are exploratory CI results, not production workspace experiments or independent scientific replications.
 
-## 5. Infrastructure and security evidence
+| Benchmark | Mean held-out macro-F1 | Thresholded benign false-positive rate |
+|---|---:|---:|
+| CICIDS2017 Friday DDoS subset | 0.999910 | 13 / 44,118 (0.0295%) |
+| UNSW-NB15 official test partition | 0.873037 | 4.0036% |
 
-### Verified by recorded checks
+The CICIDS2017 result is from one narrow DDoS scenario. Capture-, host-, session- and time-level independence has not been established, so the result should not be generalised to other attacks or live networks.
 
-- Production PostgreSQL connectivity and migrations were previously verified.
-- Encrypted PostgreSQL backup and isolated restore passed. The restore was performed in an isolated verification environment, not over production.
-- A private Vercel Blob recovery canary passed upload, authenticated read-back, encryption, separate-path restore, SHA-256 verification and cleanup for synthetic test objects.
-- Backend, ML and frontend automated tests passed at the recorded CI checkpoints.
-- Backend/ML dependency audit and high-severity/high-confidence Bandit scan passed in the PR #9 CI run.
-- Scanner gateway configuration, authentication, payload-limit and fail-closed behaviour passed isolated automated tests.
+The UNSW-NB15 false-positive rate is above the 1% validation target. Do not reuse the official test partition for threshold tuning. The two datasets use different data and evaluation protocols, so these figures are not a direct head-to-head comparison.
 
-### Not yet accepted operationally
+### Resource efficiency
 
-- **Private evidence storage:** the dedicated preview Blob store was recorded as unconnected and empty in the last acceptance inspection. An existing `BLOB_READ_WRITE_TOKEN` is present, but its association with the dedicated store and compatibility with the current storage adapter have not been proven. Follow the dry-run instructions in the Vercel acceptance runbook; stop if the proposed operation replaces or broadens the existing token.
-- **Malware scanning:** the scanner gateway and ClamAV integration have tests, but the separate HTTPS gateway has not passed live benign-file, EICAR and fail-closed acceptance in the selected preview environment. ClamAV port 3310 must not be exposed publicly.
-- **Threat intelligence:** the VirusTotal provider key is not configured in the isolated preview; provider response, timeout and rate-limit handling still need live acceptance.
-- **Email:** main-project SMTP environment metadata has been inspected, but successful real Gmail delivery, verification, invitation and password-reset completion have not been demonstrated. The isolated preview still needs its own sender credentials if those flows are to be tested there. Do not claim email delivery works solely because settings exist.
-- **M-Pesa:** do not run a live production payment as a test. The isolated preview needs Daraja sandbox credentials and callback configuration before STK Push, callback, STK Query, receipt persistence, cancellation/failure and entitlement expiry can be accepted.
-- **Access control:** two-account workspace/project/dataset/case/evidence isolation, viewer write-denial and session revocation still require controlled browser acceptance.
-- **Independent review:** an independent security/penetration review has not been completed.
-- **Worker observability:** scheduled GitHub Actions worker execution has completed prior production audit work, but the application health view must not be described as reporting a verified worker heartbeat unless it actually displays a current heartbeat or equivalent evidence.
+The ML implementation records prediction duration, prediction time per row and rows per second. That is useful instrumentation, but it is not yet a controlled deployment benchmark.
 
-A passing mocked test, configured environment variable, queued job or READY deployment is not equivalent to a successful live integration test.
+The research title includes resource efficiency. Before claiming that the system is resource-efficient, record repeatable measurements for inference latency, throughput, peak memory and model size, along with hardware, software versions, dataset size and measurement conditions. Do not fill those values with estimates.
 
-## 6. Dataset provenance and research integrity
+## 4. Automated tests and infrastructure
 
-### CICIDS2017 Friday-afternoon DDoS
+### Evidence available
 
-The production intake audit examined 225,745 rows and recorded:
+- GitHub Actions run [48555104879](https://github.com/Moana-star/SentinelAI/actions/runs/48555104879) passed five jobs on application-code checkpoint `6de0ed8606b5c34f7094d2dc46f4e8d05b136e0d`: Django API tests, React production build, ML tests, backend dependency/static security audit and scanner-gateway tests.
+- GitHub Actions run [48779038813](https://github.com/Moana-star/SentinelAI/actions/runs/48779038813) passed for the public `main` production commit.
+- Encrypted PostgreSQL backup and isolated restore were recorded as successful.
+- A private Blob recovery canary passed for synthetic test objects. It does not prove that existing user files have been recovered.
+- Scanner-gateway configuration and fail-closed behaviour passed isolated automated tests.
 
-- 2,633 exact duplicate full rows and 2,633 repeated feature vectors;
-- zero conflicting-label duplicate rows/groups;
-- `Fwd Header Length.1` identical to `Fwd Header Length` in all 225,745 rows;
-- no missing numeric values;
-- 34 infinite values in each of `Flow Bytes/s` and `Flow Packets/s`;
-- a strong destination-port/label association that needs scenario/capture-leakage review.
+A test result applies to the commit and environment where it ran. It should not be described as a test of later commits or a live provider integration unless that is what was actually tested.
 
-**Dataset state: validated, not research-approved.** The audit did not automatically remove features or train a model. Human approval, documented feature decisions, training-only handling of non-finite values, duplicate review, and stronger capture/session/time-aware evaluation remain necessary.
+### Still awaiting operational acceptance
 
-The registered production file was acquired through a third-party Hugging Face mirror. Its exact repository revision and file-level checksum have not yet been conclusively matched byte-for-byte to the original UNB distribution. Do not call it an official byte-for-byte UNB copy until that comparison is complete. Record the mirror as the source actually used and obtain the publisher's current terms/citation guidance. The UNB page requests citation but does not provide a clearly identified permissive SPDX licence or unrestricted commercial redistribution grant. Do not claim commercial reuse or redistribute the dataset without clarification.
+- **Email:** successful Gmail delivery, account verification, invitation delivery and password-reset completion have not been demonstrated end to end.
+- **Private evidence storage:** the dedicated preview Blob store was previously recorded as unconnected and empty. Its connection and cross-account access restrictions still need verification.
+- **Malware scanning:** the deployed HTTPS scanner gateway still needs live benign-file, EICAR and fail-closed tests. Do not expose ClamAV's internal port publicly.
+- **Threat intelligence:** VirusTotal provider responses, timeout behaviour and rate limits still need live acceptance in the selected environment.
+- **M-Pesa:** Daraja sandbox tests are still needed for successful, cancelled, failed, delayed and duplicate callbacks, payment records and entitlement changes. Do not use real-money production transactions as tests.
+- **Account and workspace security:** test two separate accounts, workspace and evidence isolation, role-based write restrictions and session revocation.
+- **Independent security review:** no independent penetration/security review is claimed.
 
-### Exploratory benchmark results
+A configured environment variable, passing unit test, queued task or READY deployment does not prove that an external integration works in production.
 
-- **CICIDS2017 Friday DDoS subset:** repeated-seed mean held-out macro-F1 was 0.999910. At the selected binary alert thresholds, 13 of 44,118 benign records were false alerts (0.0295% aggregate FPR). This is one DDoS scenario and one family of splitting protocols; it does not establish capture/session/time independence or broad generalisation.
-- **UNSW-NB15 official test partition:** repeated-seed mean macro-F1 was 0.873037. Mean thresholded benign false-positive rate was 4.0036%, above the 1% validation target. Do not tune on the already-used official test partition.
+## 5. Billing notes
 
-These are exploratory CI experiments, not independent replications, not production workspace runs and not evidence of live-network effectiveness. Do not compare the two dataset scores as a direct model contest because the datasets and evaluation protocols differ.
+The feature branch currently documents a Community tier and a monthly Researcher plan configured at KSh 500 for 30 days. Its backend does not currently configure the annual Researcher plan, so the README no longer advertises KSh 5,000 annual billing for PR #9.
 
-## 7. Demo readiness
+The public `main` branch has included an annual plan definition, but that does not make it available in the feature branch. Check the Billing page and backend for the exact release before quoting plan availability.
 
-The repository's [4–5 minute demo script](DEMO_SCRIPT.md) is suitable as a presentation plan, subject to the following release boundary:
+No real-money payment test is claimed. Automatic recurring deductions and an institutional plan are not confirmed.
 
-1. Use the public production URL for a public evaluator unless the evaluator has authorised access to the protected preview.
-2. Demonstrate only capabilities present in the exact deployment being shown. PR #9-only features must not be described as live on `main` until the branch has been safely integrated and deployed.
-3. Use the labelled synthetic CSV for a software workflow demonstration unless a real dataset has documented provenance, terms, feature review and research approval.
-4. Public registration creates a read-only Research Evaluator account. An authorised administrator must provision a separate analyst account and, where required, an administrator account for approval. Do not bypass role controls.
-5. If a real browser workflow has not been completed in advance, do not improvise it during judging. Use genuine screenshots or CI evidence and clearly state which are software-test evidence.
-6. Do not demonstrate password reset as a working email feature until a real email is received and the reset token is successfully used.
-7. Do not initiate real M-Pesa payments or expose credentials, tokens, private files or personal network identifiers.
+## 6. Demo guidance
 
-The production UI's authenticated, complete dataset-to-alert journey and the PR #9 preview's external integrations still need acceptance testing. Therefore the demo is **conditionally ready as a carefully scoped prototype presentation**, not certified as a fully verified operational product.
+For a fair and reliable presentation:
 
-## 8. Final checklist before submission
+1. Use the public production URL unless the evaluator has been given authorised access to the protected feature preview.
+2. State which branch and release the demonstration uses.
+3. Show only features that are present in that exact deployment.
+4. Use synthetic data for a software walkthrough unless a real dataset has documented provenance, terms, feature review and research approval.
+5. If showing benchmark results, explain the dataset, evaluation split and limitations.
+6. Do not demonstrate password reset as a working email feature until an actual email has been received and the reset has completed.
+7. Do not initiate real M-Pesa payments or show credentials, tokens, private files or personal network identifiers.
+8. If a workflow has not been tested in the browser beforehand, do not improvise it during judging. Explain the limitation or use clearly labelled test evidence.
 
-- [ ] Confirm the competition accepts a research/software prototype rather than requiring production certification.
-- [ ] Choose one target deployment and state its exact branch, commit and URL in the submission.
-- [ ] Ensure screenshots and video show the same deployed version being described.
-- [ ] Do not claim PR #9 changes are live on public production while PR #9 remains unmerged.
-- [ ] Run a controlled browser smoke test with authorised analyst and administrator accounts.
-- [ ] Clearly label synthetic demo data and separate it from benchmark evidence.
-- [ ] Include benchmark limitations, dataset source and licence caveats.
-- [ ] Remove secrets and personal/sensitive data from screenshots and exported reports.
-- [ ] Keep production payments, evidence purge and deployment promotion out of the demo.
-- [ ] Decide and add a software licence if the competition requires one.
+The demo is suitable as a carefully scoped prototype presentation. It is not evidence that every integration and authenticated workflow has passed production acceptance.
 
-## 9. Recommended submission wording
+## 7. Before submitting
 
-> SentinelAI is an explainable, dataset-driven network intrusion-detection research platform. It validates labelled network-flow datasets, supports controlled machine-learning evaluation, provides SHAP-based model explanations, and helps analysts review model-generated alerts through an auditable workflow. Current benchmark results are exploratory and dataset-specific. The platform is intended for authorised offline research and human-led analysis; it is not a live network sensor or automated blocking system.
+- [ ] Check that the competition accepts a research/software prototype.
+- [ ] Put the exact public URL, branch and commit in the submission.
+- [ ] Make sure screenshots and video show the same release being described.
+- [ ] Do not present PR #9-only capabilities as live on public `main`.
+- [ ] Run an authorised browser smoke test for the workflows you intend to demonstrate.
+- [ ] Label synthetic data clearly and keep it separate from benchmark evidence.
+- [ ] Include dataset sources, terms and evaluation limitations.
+- [ ] Remove secrets and personal or sensitive data from screenshots and reports.
+- [ ] Do not use production payments or destructive evidence actions during the demo.
+- [ ] Add a software licence if the competition requires one.
 
-**Final status:** conditional go for submission as a research prototype if the competition permits the stated scope. No-go for claims of full production readiness, live network protection, independently validated generalisation, or complete operational acceptance.
+## 8. Suggested project description
+
+> SentinelAI is an explainable, dataset-driven network intrusion-detection research platform. It helps researchers inspect labelled network-flow datasets, run controlled machine-learning experiments, evaluate false alerts and understand model predictions through SHAP explanations. It supports human-led review and an auditable research workflow. Its current benchmark results are exploratory and dataset-specific. SentinelAI is intended for authorised research and analysis; it is not a live network-protection or automatic blocking system.
+
+## Final assessment
+
+**Conditional go for submission as a research/software prototype**, provided the competition accepts the scope described above.
+
+**Not ready to claim** full production readiness, live network protection, independently validated generalisation, complete external-service acceptance or automatic threat prevention.
+
+The project's strongest point is that it makes its research process and limitations visible. Keep that honesty in the README, demo and submission materials.
