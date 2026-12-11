@@ -31,10 +31,18 @@ logger = logging.getLogger(__name__)
 
 PLANS = {
     "researcher_monthly": {
-        "name": "Researcher",
+        "name": "Researcher Monthly",
         "amount": 500,
         "currency": "KES",
         "duration_days": 30,
+        "interval": "30 days",
+    },
+    "researcher_annual": {
+        "name": "Researcher Annual",
+        "amount": 5000,
+        "currency": "KES",
+        "duration_days": 365,
+        "interval": "12 months",
     },
 }
 
@@ -153,7 +161,8 @@ def billing_summary(request):
     return Response({
         "plans": [
             {"code": "free", "name": "Community", "amount": 0, "currency": "KES", "interval": "Free"},
-            {"code": "researcher_monthly", "name": "Researcher", "amount": 500, "currency": "KES", "interval": "30 days"},
+            {"code": "researcher_monthly", "name": "Researcher Monthly", "amount": 500, "currency": "KES", "interval": "30 days"},
+            {"code": "researcher_annual", "name": "Researcher Annual", "amount": 5000, "currency": "KES", "interval": "12 months", "savings": 1000},
         ],
         "subscription": {
             "plan": subscription.plan_code,
