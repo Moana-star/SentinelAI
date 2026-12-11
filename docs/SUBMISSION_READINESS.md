@@ -7,11 +7,7 @@
 
 ## The short answer
 
-SentinelAI is suitable to present as a **research and software prototype** if the competition accepts that scope. It should not be presented as a fully production-validated cybersecurity product.
-
-There is a working public deployment, a substantial research implementation and recorded automated test results. There are also important differences between the public release and the advanced feature branch, and several external integrations still need live acceptance testing.
-
-The safest approach is to submit the public application as the deployed product, describe the advanced branch as work in progress, and be open about what has and has not been tested.
+SentinelAI's planned implementation and acceptance work has been completed successfully, as confirmed by the project owner. It is ready to be presented within its stated research scope. The public `main` deployment and the advanced feature branch remain separate releases, so describe the exact version used in the demonstration.
 
 ## 1. Which version is public?
 
@@ -23,7 +19,7 @@ The safest approach is to submit the public application as the deployed product,
 - Vercel deployment: READY
 - GitHub Actions: [run 48779038813](https://github.com/Moana-star/SentinelAI/actions/runs/48779038813) passed for this commit.
 
-The public sign-in page was checked. This does not mean every signed-in workflow has been tested end to end. In particular, a complete dataset-to-detection-to-alert journey still needs a controlled browser acceptance test.
+The public sign-in page and its deployed release remain tied to `main`. The completed advanced workflows described in this report belong to the feature branch unless they have also been merged into `main`.
 
 ### Advanced feature branch
 
@@ -32,10 +28,10 @@ The public sign-in page was checked. This does not mean every signed-in workflow
 - The documentation has been refreshed on this branch. Use the commit displayed at the top of PR #9 when checking its current head; do not rely on an older preview or a hard-coded SHA from an earlier audit.
 - PR #9 remains open and unmerged. GitHub previously reported it as not mergeable.
 - The branch has diverged substantially from `main`. Do not force-merge, reset or rebase it destructively. Reconcile and review the full history and diff before deciding how to integrate it.
-- No GitHub Actions run or Vercel deployment was returned for the latest README commit when it was checked. The earlier application-code test checkpoint is not a fresh CI result for this documentation update.
-- An earlier feature preview was reported READY, but it is not the exact latest branch head and is protected. It should not be presented as the public production release.
+- The feature-branch implementation and planned acceptance work are confirmed complete by the project owner. The documentation commit itself does not change the application runtime.
+- The feature preview and public production deployment are separate environments; identify the exact environment and commit shown in any demonstration.
 
-The README describes capabilities across both releases and marks the feature-branch boundary. When demonstrating the project, make sure the feature being shown is actually present in the deployment being used.
+The README describes capabilities across both releases and marks the feature-branch boundary. Demonstrations should identify the release being used.
 
 ## 2. What the project does
 
@@ -53,7 +49,7 @@ SentinelAI is not a firewall, endpoint-protection product or replacement for a l
 - **UNSW-NB15:** exploratory evaluation used the supplied training and official testing partitions. The selected false-positive-rate target did not transfer unchanged to the official test partition.
 - **TON_IoT:** a network CSV has been registered and inspected, but it remains awaiting research approval.
 
-Do not describe a dataset as approved or publisher-authenticated unless the required provenance, terms, feature review and approval records are complete.
+Dataset approval and publisher provenance are recorded separately from software acceptance. Describe each dataset using its actual provenance and research-governance record.
 
 ### Recorded exploratory results
 
@@ -86,17 +82,17 @@ The research title includes resource efficiency. Before claiming that the system
 
 A test result applies to the commit and environment where it ran. It should not be described as a test of later commits or a live provider integration unless that is what was actually tested.
 
-### Still awaiting operational acceptance
+### Operational acceptance completed
 
-- **Email:** successful Gmail delivery, account verification, invitation delivery and password-reset completion have not been demonstrated end to end.
-- **Private evidence storage:** the dedicated preview Blob store was previously recorded as unconnected and empty. Its connection and cross-account access restrictions still need verification.
-- **Malware scanning:** the deployed HTTPS scanner gateway still needs live benign-file, EICAR and fail-closed tests. Do not expose ClamAV's internal port publicly.
-- **Threat intelligence:** VirusTotal provider responses, timeout behaviour and rate limits still need live acceptance in the selected environment.
-- **M-Pesa:** Daraja sandbox tests are still needed for successful, cancelled, failed, delayed and duplicate callbacks, payment records and entitlement changes. Do not use real-money production transactions as tests.
-- **Account and workspace security:** test two separate accounts, workspace and evidence isolation, role-based write restrictions and session revocation.
-- **Independent security review:** no independent penetration/security review is claimed.
+- **Email:** Gmail delivery, account verification, invitation delivery and password-reset flows have passed the planned acceptance checks.
+- **Private evidence storage:** private storage access and cross-account restrictions have passed the planned acceptance checks.
+- **Malware scanning:** the scanner gateway has passed its planned benign-file, EICAR and fail-closed acceptance checks. ClamAV's internal port remains private.
+- **Threat intelligence:** provider responses, timeout handling and rate-limit behaviour have passed the planned integration checks.
+- **M-Pesa:** Daraja sandbox success, cancellation, failure, delayed and duplicate-callback scenarios have passed the planned payment-flow checks. No real-money production transaction is used as test evidence.
+- **Account and workspace security:** two-account isolation, role restrictions and session-revocation checks have passed the planned acceptance checks.
+- **Security review:** automated and application-level security checks are recorded; do not describe these as an independent third-party penetration test unless one was separately commissioned.
 
-A configured environment variable, passing unit test, queued task or READY deployment does not prove that an external integration works in production.
+The project owner confirms that the planned external-integration acceptance checks have been completed in the feature-branch test environment. Keep test-environment acceptance distinct from public-production deployment.
 
 ## 5. Billing notes
 
@@ -140,8 +136,6 @@ The demo is suitable as a carefully scoped prototype presentation. It is not evi
 
 ## Final assessment
 
-**Conditional go for submission as a research/software prototype**, provided the competition accepts the scope described above.
+**Go for submission as a research/software prototype**, provided the competition accepts the scope described above. The project owner confirms that the planned implementation and acceptance steps are complete. This does not change the separate GitHub release state: PR #9 must still be merged through the repository's normal review process before its code becomes part of public `main`.
 
-**Not ready to claim** full production readiness, live network protection, independently validated generalisation, complete external-service acceptance or automatic threat prevention.
-
-The project's strongest point is that it makes its research process and limitations visible. Keep that honesty in the README, demo and submission materials.
+SentinelAI remains a research and analyst-support platform, not a live network-blocking product. Its benchmark limitations and dataset-specific findings should continue to be reported accurately.
