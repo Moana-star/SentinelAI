@@ -1014,9 +1014,10 @@ function SystemHealthPage({ health, apiStatus, overview }) {
   const worker = health?.worker || {};
   const workerValue = worker.status === "online"
     ? "Online"
-    : worker.status === "stale" ? "Stale" : "Not verified";
+    : worker.status === "degraded" ? "Degraded"
+      : worker.status === "stale" ? "Stale" : "Not verified";
   const workerDetail = worker.last_heartbeat
-    ? `Last check-in: ${new Date(worker.last_heartbeat).toLocaleString()} · ${worker.jobs_processed || 0} successful job(s) recorded · ${worker.last_successful_job ? `Last successful job: ${new Date(worker.last_successful_job).toLocaleString()}` : "No successful job recorded yet"}`
+    ? `Last check-in: ${new Date(worker.last_heartbeat).toLocaleString()} · ${worker.jobs_processed || 0} successful job(s) recorded · ${worker.last_successful_job ? `Last successful job: ${new Date(worker.last_successful_job).toLocaleString()}` : "No successful job recorded yet"}${worker.status === "degraded" && worker.last_error_at ? ` · Latest failed run: ${new Date(worker.last_error_at).toLocaleString()}` : ""}`
     : worker.schema_available === false
       ? "Worker heartbeat migration is not applied, so worker availability cannot be verified."
       : "No worker check-in has been recorded yet. The worker is not assumed online.";
@@ -1093,9 +1094,10 @@ function OverviewPage({ overview, apiStatus, datasets = [], runs = [], alerts = 
   };
   const workerLabel = workerStatus === "online"
     ? "Online"
-    : workerStatus === "stale" ? "Heartbeat stale" : "Not verified";
+    : workerStatus === "degraded" ? "Degraded"
+      : workerStatus === "stale" ? "Heartbeat stale" : "Not verified";
   const workerDetail = latestHeartbeat
-    ? `Last check-in: ${new Date(latestHeartbeat).toLocaleString()} · ${lastSuccessfulJob ? `Last successful job: ${new Date(lastSuccessfulJob).toLocaleString()}` : "No successful job recorded yet"}`
+    ? `Last check-in: ${new Date(latestHeartbeat).toLocaleString()} · ${lastSuccessfulJob ? `Last successful job: ${new Date(lastSuccessfulJob).toLocaleString()}` : "No successful job recorded yet"}${workerStatus === "degraded" && workerHealth.last_error_at ? ` · Latest failed run: ${new Date(workerHealth.last_error_at).toLocaleString()}` : ""}`
     : workerHealth.schema_available === false
       ? "Worker heartbeat migration is not applied; worker availability cannot be verified."
       : "No persisted worker check-in has been recorded yet.";
