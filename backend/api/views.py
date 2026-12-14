@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import timedelta
 import hashlib
 import hmac
 import logging
@@ -6,7 +7,7 @@ import logging
 from vercel.blob import sync as blob_storage
 
 from django.conf import settings
-from django.db import connections, transaction
+from django.db import DatabaseError, connections, transaction
 from django.db.utils import OperationalError
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
@@ -20,7 +21,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
-from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, NetworkSensor, LiveTelemetryEvent
+from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, NetworkSensor, LiveTelemetryEvent, WorkerHeartbeat
 from .permissions import (
     IsAdministrator,
     IsAnalystOrAdmin,
@@ -49,11 +50,48 @@ def health_check(request):
             {"status": "degraded", "service": "SentinelAI API", "database": "unavailable"},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
+    worker = {
+        "status": "not_verified",
+        "last_heartbeat": None,
+        "last_successful_job": None,
+        "last_error_at": None,
+        "jobs_processed": 0,
+        "last_run_id": None,
+        "schema_available": True,
+    }
+    try:
+        heartbeat = WorkerHeartbeat.objects.filter(worker_name="research").first()
+        if heartbeat and heartbeat.last_seen_at:
+            age = timezone.now() - heartbeat.last_seen_at
+            worker["status"] = (
+                "stale" if age > timedelta(minutes=30)
+                else "degraded" if heartbeat.last_error
+                else "online"
+            )
+            worker["last_heartbeat"] = heartbeat.last_seen_at.isoformat()
+            worker["last_successful_job"] = (
+                heartbeat.last_successful_job_at.isoformat()
+                if heartbeat.last_successful_job_at else None
+            )
+            worker["last_error_at"] = (
+                heartbeat.last_error_at.isoformat() if heartbeat.last_error_at else None
+            )
+            worker["jobs_processed"] = heartbeat.jobs_processed
+            worker["last_run_id"] = heartbeat.last_run_id or None
+    except DatabaseError:
+        # A missing/unapplied heartbeat migration must not make the API appear offline.
+        worker["status"] = "not_verified"
+        worker["schema_available"] = False
+
     return Response({
         "status": "ok",
         "service": "SentinelAI API",
         "database": "connected",
-        "message": "API and PostgreSQL connection are available. Queued research runs are processed by the separate ML worker command.",
+        "worker": worker,
+        "message": (
+            "Worker is online only when its persisted heartbeat is no older than 30 minutes. "
+            "This confirms worker check-in, not live network monitoring."
+        ),
     })
 
 

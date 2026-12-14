@@ -4,6 +4,33 @@ import time
 from uuid import UUID
 
 from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
+
+from api.models import WorkerHeartbeat
+
+
+def record_worker_heartbeat(*, successful_run=None, error=None):
+    """Persist worker liveness independently from whether a run was queued."""
+    heartbeat, _ = WorkerHeartbeat.objects.get_or_create(worker_name="research")
+    now = timezone.now()
+    heartbeat.last_seen_at = now
+    fields = ["last_seen_at", "updated_at"]
+
+    if successful_run is not None:
+        heartbeat.last_successful_job_at = now
+        heartbeat.last_run_id = str(successful_run.pk)
+        heartbeat.jobs_processed += 1
+        heartbeat.last_error = ""
+        fields.extend([
+            "last_successful_job_at", "last_run_id", "jobs_processed", "last_error",
+        ])
+
+    if error is not None:
+        heartbeat.last_error_at = now
+        heartbeat.last_error = f"{type(error).__name__}: {str(error)[:400]}"
+        fields.extend(["last_error_at", "last_error"])
+
+    heartbeat.save(update_fields=fields)
 
 from api.detection_worker import (
     claim_next_run,
@@ -47,12 +74,14 @@ class Command(BaseCommand):
         if poll_interval < 0.5:
             raise CommandError("--poll-interval must be at least 0.5 seconds.")
 
+        record_worker_heartbeat()
         processed = 0
         failures = 0
         while options["watch"] or processed < max_runs:
             run = claim_next_run(run_id=run_id)
             if run is None:
                 if options["watch"] and not run_id:
+                    record_worker_heartbeat()
                     time.sleep(poll_interval)
                     continue
                 break
@@ -62,6 +91,7 @@ class Command(BaseCommand):
                 result = process_detection_run(run)
             except Exception as error:
                 fail_detection_run(run, error)
+                record_worker_heartbeat(error=error)
                 failures += 1
                 self.stderr.write(
                     self.style.ERROR(
@@ -69,6 +99,7 @@ class Command(BaseCommand):
                     )
                 )
             else:
+                record_worker_heartbeat(successful_run=run)
                 self.stdout.write(self.style.SUCCESS(
                     f"Run {result['run_id']} completed: "
                     f"{result['rows_processed']} held-out rows evaluated; "
@@ -78,6 +109,7 @@ class Command(BaseCommand):
             if run_id:
                 break
 
+        record_worker_heartbeat()
         if processed == 0:
             self.stdout.write("No queued SentinelAI runs were available.")
         else:
