@@ -1010,16 +1010,24 @@ function downloadJson(filename, data) {
   URL.revokeObjectURL(url);
 }
 
-function SystemHealthPage({ health, apiStatus, overview, runs }) {
-  const latestRun = [...runs].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at))[0];
+function SystemHealthPage({ health, apiStatus, overview }) {
+  const worker = health?.worker || {};
+  const workerValue = worker.status === "online"
+    ? "Online"
+    : worker.status === "stale" ? "Stale" : "Not verified";
+  const workerDetail = worker.last_heartbeat
+    ? `Last check-in: ${new Date(worker.last_heartbeat).toLocaleString()} · ${worker.jobs_processed || 0} successful job(s) recorded · ${worker.last_successful_job ? `Last successful job: ${new Date(worker.last_successful_job).toLocaleString()}` : "No successful job recorded yet"}`
+    : worker.schema_available === false
+      ? "Worker heartbeat migration is not applied, so worker availability cannot be verified."
+      : "No worker check-in has been recorded yet. The worker is not assumed online.";
   const checks = [
     { label: "Django API", value: health?.status === "ok" ? "Healthy" : apiStatus, detail: health?.message || "Live health endpoint response" },
     { label: "PostgreSQL", value: health?.database || "Not verified", detail: "Connection check performed by the API" },
-    { label: "Background ML worker", value: latestRun?.status === "running" ? "Run active" : latestRun ? "Activity recorded" : "Not verified", detail: latestRun ? `Latest persisted run: ${latestRun.status} · ${new Date(latestRun.updated_at || latestRun.created_at).toLocaleString()}` : "No worker heartbeat is configured; process availability cannot currently be confirmed." },
+    { label: "Background ML worker", value: workerValue, detail: workerDetail },
     { label: "Research records", value: overview ? "Available" : "Not loaded", detail: "Counts are scoped to the signed-in workspace" },
   ];
   return <section className="content-panel">
-    <div className="panel-heading"><div><h3>System health</h3><p>Live checks where available. The worker is a separate process and is not reported online without a heartbeat.</p></div><button className="secondary-button" type="button" onClick={() => window.location.reload()}>Refresh checks</button></div>
+    <div className="panel-heading"><div><h3>System health</h3><p>Worker availability is based on a persisted check-in within the last 30 minutes, not merely on queued or completed run records.</p></div><button className="secondary-button" type="button" onClick={() => window.location.reload()}>Refresh checks</button></div>
     <div className="health-grid">{checks.map((check) => <article className="health-card" key={check.label}><small>{check.label}</small><strong>{check.value}</strong><p>{check.detail}</p></article>)}</div>
     {health?.message && <p className="upload-hint">{health.message}</p>}
   </section>;
@@ -1058,9 +1066,10 @@ function OverviewPage({ overview, apiStatus, datasets = [], runs = [], alerts = 
   const failedRuns = runs.filter((run) => run.status === "failed").length;
   const latestRuns = [...runs].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)).slice(0, 4);
   const latestDatasets = [...datasets].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)).slice(0, 4);
-  const latestHeartbeat = systemHealth?.worker?.last_heartbeat || systemHealth?.worker_last_heartbeat || null;
-  const lastSuccessfulJob = systemHealth?.worker?.last_successful_job || systemHealth?.last_successful_job || null;
-  const workerConfigured = Boolean(latestHeartbeat || lastSuccessfulJob || systemHealth?.worker?.configured);
+  const workerHealth = systemHealth?.worker || {};
+  const latestHeartbeat = workerHealth.last_heartbeat || null;
+  const lastSuccessfulJob = workerHealth.last_successful_job || null;
+  const workerStatus = workerHealth.status || "not_verified";
   const datasetStages = [
     { label: "Registered", value: totalDatasets, tone: "blue" },
     { label: "Basic checks passed", value: validatedDatasets, tone: "violet" },
@@ -1082,10 +1091,14 @@ function OverviewPage({ overview, apiStatus, datasets = [], runs = [], alerts = 
     if (dataset.status === "rejected") return "Rejected";
     return dataset.status || "Not verified";
   };
-  const workerLabel = latestHeartbeat ? "Heartbeat recorded" : workerConfigured ? "Configured · activity recorded" : "Not verified";
+  const workerLabel = workerStatus === "online"
+    ? "Online"
+    : workerStatus === "stale" ? "Heartbeat stale" : "Not verified";
   const workerDetail = latestHeartbeat
-    ? `Last heartbeat: ${new Date(latestHeartbeat).toLocaleString()}`
-    : "No worker heartbeat is configured. A queued run does not prove that the worker is online.";
+    ? `Last check-in: ${new Date(latestHeartbeat).toLocaleString()} · ${lastSuccessfulJob ? `Last successful job: ${new Date(lastSuccessfulJob).toLocaleString()}` : "No successful job recorded yet"}`
+    : workerHealth.schema_available === false
+      ? "Worker heartbeat migration is not applied; worker availability cannot be verified."
+      : "No persisted worker check-in has been recorded yet.";
   return <>
     <div className="welcome-panel">
       <div className="welcome-copy"><div className="welcome-kicker">EVIDENCE-LED NETWORK SECURITY</div><h2>Clarity behind<br />every security signal.</h2><p>Register datasets, track detection runs, review alerts and document investigations with an auditable analyst workflow.</p><div className="welcome-actions"><span className="quiet-label">No live network monitoring or automated blocking enabled</span></div></div>
