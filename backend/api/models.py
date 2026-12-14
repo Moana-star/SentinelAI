@@ -257,3 +257,23 @@ class LiveTelemetryEvent(models.Model):
 
     def __str__(self):
         return f"{self.event_type} · {self.sensor.name} · {self.observed_at}"
+
+
+class WorkerHeartbeat(models.Model):
+    """Persisted liveness and successful-job evidence for the scheduled ML worker."""
+
+    worker_name = models.CharField(max_length=64, unique=True, default="research")
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    last_successful_job_at = models.DateTimeField(null=True, blank=True)
+    last_error_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=500, blank=True)
+    jobs_processed = models.PositiveBigIntegerField(default=0)
+    last_run_id = models.CharField(max_length=64, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "worker heartbeat"
+        verbose_name_plural = "worker heartbeats"
+
+    def __str__(self):
+        return f"{self.worker_name} · {self.last_seen_at or 'not yet seen'}"
