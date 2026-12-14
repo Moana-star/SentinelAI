@@ -63,7 +63,11 @@ def health_check(request):
         heartbeat = WorkerHeartbeat.objects.filter(worker_name="research").first()
         if heartbeat and heartbeat.last_seen_at:
             age = timezone.now() - heartbeat.last_seen_at
-            worker["status"] = "online" if age <= timedelta(minutes=30) else "stale"
+            worker["status"] = (
+                "stale" if age > timedelta(minutes=30)
+                else "degraded" if heartbeat.last_error
+                else "online"
+            )
             worker["last_heartbeat"] = heartbeat.last_seen_at.isoformat()
             worker["last_successful_job"] = (
                 heartbeat.last_successful_job_at.isoformat()
