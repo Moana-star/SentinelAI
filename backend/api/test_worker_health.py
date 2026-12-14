@@ -52,6 +52,25 @@ class WorkerHealthTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["worker"]["status"], "stale")
 
+
+    def test_recent_worker_checkin_with_a_failed_job_reports_degraded(self):
+        last_seen = timezone.now() - timedelta(minutes=3)
+        last_error = timezone.now() - timedelta(minutes=2)
+        WorkerHeartbeat.objects.create(
+            worker_name="research",
+            last_seen_at=last_seen,
+            last_error_at=last_error,
+            last_error="RuntimeError: model execution failed",
+        )
+
+        response = self.client.get(self.health_url)
+        worker = response.json()["worker"]
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(worker["status"], "degraded")
+        self.assertEqual(worker["last_error_at"], last_error.isoformat())
+        self.assertNotIn("last_error", worker)
+
     def test_worker_command_records_liveness_even_when_queue_is_empty(self):
         call_command("process_detection_runs", stdout=StringIO())
 
