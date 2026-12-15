@@ -380,7 +380,7 @@ function DataTable({ columns, rows, emptyTitle = "Nothing here yet", emptyDetail
 
 function App() {
   const [active, setActive] = useState("Overview");
-  const [demoDataEnabled, setDemoDataEnabled] = useState(false);
+  const [demoDataEnabled] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
