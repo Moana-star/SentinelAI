@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from .views import classify_live_event
@@ -22,7 +23,7 @@ class LiveThreatWorkflowTests(TestCase):
         )
         self.event = LiveTelemetryEvent.objects.create(
             sensor=self.sensor, event_id="eve-0001",
-            observed_at="2026-12-15T07:00:00Z", event_type="alert",
+            observed_at=timezone.now(), event_type="alert",
             source_ip="192.0.2.10", destination_ip="198.51.100.20",
             source_port=51515, destination_port=443, protocol="TCP",
             payload={"alert": {"signature": "ET SCAN Suspicious inbound connection",
