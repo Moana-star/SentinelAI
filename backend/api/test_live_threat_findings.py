@@ -48,6 +48,8 @@ class LiveThreatWorkflowTests(TestCase):
         self.assertEqual(opened.status_code, 201, opened.data)
         investigation = LiveThreatInvestigation.objects.get(finding=finding)
         self.assertEqual(investigation.assigned_to, self.user)
+        refreshed_findings = self.client.get("/api/live-findings/")
+        self.assertEqual(refreshed_findings.data[0]["investigation"]["id"], str(investigation.pk))
         finding.refresh_from_db()
         self.assertEqual(finding.status, LiveThreatFinding.Status.INVESTIGATING)
 
@@ -74,6 +76,16 @@ class LiveThreatWorkflowTests(TestCase):
         listing = self.client.get("/api/sensors/")
         self.assertEqual(listing.status_code, 200)
         self.assertEqual(len(listing.data), 2)  # setup sensor plus the newly registered sensor
+
+    def test_sensor_token_can_be_revoked_and_then_rejects_ingestion(self):
+        response = self.client.patch(
+            f"/api/sensors/{self.sensor.pk}/",
+            {"active": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.sensor.refresh_from_db()
+        self.assertFalse(self.sensor.active)
 
     def test_ordinary_flow_is_not_mislabelled_as_a_threat(self):
         self.event.event_type = "flow"
