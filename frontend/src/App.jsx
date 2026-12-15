@@ -803,7 +803,8 @@ function App() {
         <section className="page-content">
           <div className="eyebrow"><span className="eyebrow-line" /> WORKSPACE / {pageSection}</div>
           <div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageDescriptions[active] || "Evidence-led network security workspace."}</p></div><span className="build-tag">OPERATIONAL PLATFORM</span></div>
-          <PageDemoGuide page={active} />\n          {demoDataEnabled && <DemoDataPanel page={active} />}
+          <PageDemoGuide page={active} />
+          {demoDataEnabled && <DemoDataPanel page={active} />}
           {error && <div className="notice error-notice" role="alert">{error}</div>}
           {notice && <div className="notice success-notice" role="status">{notice}</div>}
 
