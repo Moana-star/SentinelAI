@@ -1228,3 +1228,63 @@ h1, .page-heading h1 { color: #fff; }
   .demo-data-metrics { grid-template-columns: 1fr 1fr; }
   .demo-mode-toggle { padding: 8px; font-size: 11px; }
 }
+
+
+/* Presentation-mode page narratives */
+.demo-data-kicker {
+  margin-bottom: 7px;
+  color: #67e8f9;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+.demo-explainer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  margin: 16px 0;
+}
+.demo-explainer-grid article {
+  min-width: 0;
+  padding: 15px 16px;
+  border: 1px solid rgba(148, 163, 184, .17);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, .55);
+}
+.demo-explainer-grid article small {
+  display: block;
+  margin-bottom: 8px;
+  color: #67e8f9;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+.demo-explainer-grid article p {
+  margin: 0;
+  color: #dbe5ef;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.demo-explainer-grid .demo-say-card {
+  border-color: rgba(103, 232, 249, .34);
+  background: linear-gradient(135deg, rgba(6, 182, 212, .10), rgba(15, 23, 42, .65));
+}
+.demo-say-card p { color: #f8fafc !important; }
+.demo-data-footnote {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-left: 3px solid #06b6d4;
+  border-radius: 0 8px 8px 0;
+  background: rgba(6, 182, 212, .06);
+}
+.demo-data-metrics .health-card p {
+  margin: 7px 0 0;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .demo-explainer-grid { grid-template-columns: 1fr; }
+  .demo-data-panel .panel-heading { align-items: flex-start; }
+  .demo-data-badge { font-size: 9px; }
+}
