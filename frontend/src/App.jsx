@@ -1,9 +1,11 @@
 import { upload } from "@vercel/blob/client";
 import { useCallback, useEffect, useState } from "react";
 import { researchBenchmarks } from "./researchBenchmarks.js";
+import DemoDataPanel from "./DemoDataPanel.jsx";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 const navigation = [
+  { section: "PRESENTATION", label: "Demo walkthrough", icon: "▷" },
   { section: "SECURITY OPERATIONS", label: "Overview", icon: "◫" },
   { section: "SECURITY OPERATIONS", label: "Datasets", icon: "▤" },
   { section: "SECURITY OPERATIONS", label: "Detection runs", icon: "⌁" },
@@ -23,6 +25,7 @@ const navigation = [
 ];
 
 const pageDescriptions = {
+  "Demo walkthrough": "A short, guided route through SentinelAI with presenter notes and honest evidence boundaries.",
   Overview: "A live summary of registered datasets, experiments and analyst workload.",
   Datasets: "Register private network-flow datasets and track validation, provenance and approval.",
   "Detection runs": "Queue and monitor reproducible experiments using administrator-approved datasets.",
@@ -41,6 +44,160 @@ const pageDescriptions = {
   Billing: "Manage your SentinelAI plan, M-Pesa payments and subscription history.",
   "User management": "Manage workspace accounts and role assignments using protected administration.",
 };
+
+
+const pageDemoGuides = {
+  "Demo walkthrough": {
+    purpose: "A four-minute guided tour that connects the pages into one evidence-led workflow.",
+    show: "Follow the short sequence below. Use the live workspace values; do not create records just to make the dashboard look busy.",
+    say: "SentinelAI connects dataset governance, model evaluation and human-led security review. It reports what has actually been recorded.",
+    next: "Start with Overview, then follow the sequence in this guide."
+  },
+  Overview: {
+    purpose: "The workspace control centre. It summarises registered datasets, approval stages, experiments, alerts and worker health.",
+    show: "Point to the operational counts and the worker health indicator. Click a metric to open its underlying records.",
+    say: "This page gives an evidence-based snapshot of the workspace. A registered dataset is not the same as an approved dataset, and a worker check-in is not proof that a job completed.",
+    next: "Open Datasets to show where the research evidence begins."
+  },
+  Datasets: {
+    purpose: "The dataset registry stores the source, file identity, schema, checksum, label field and validation state.",
+    show: "Use the existing TON_IoT and CICIDS2017 records. Show the file name, row and feature counts, target field, checksum and approval status. Do not upload duplicates.",
+    say: "The registry makes the data source traceable. Passing structural checks only means the file can be inspected; it does not mean the data is safe from research leakage or approved for training.",
+    next: "Open Dataset Research Audit and explain the review findings."
+  },
+  "Detection runs": {
+    purpose: "This is the controlled experiment queue. It accepts only a dataset that has passed the separate human research-approval gate.",
+    show: "Show the run configuration fields and the worker status. If no dataset is approved, explain why the queue is correctly unavailable.",
+    say: "Before training, SentinelAI requires an exact benign label, provenance and a documented keep-or-exclude decision for flagged features. We do not guess these values or train an unapproved dataset.",
+    next: "Explain how a completed run would produce evaluation results and alerts."
+  },
+  "Threat alerts": {
+    purpose: "This queue contains persisted alerts created by completed workspace detection runs.",
+    show: "If there are no alerts, show the empty state and the link back to Detection runs. Do not add invented alerts.",
+    say: "An alert is a model-generated signal for analyst review, not proof of an attack. Repository benchmark examples do not automatically become production workspace alerts.",
+    next: "For the separate IDS pipeline, open Live sensor findings."
+  },
+  "Live sensor findings": {
+    purpose: "This page displays explicit IDS alert events received from registered Suricata sensors.",
+    show: "Only show findings that were actually accepted and persisted. If empty, explain that no live sensor finding has yet been verified in this workspace.",
+    say: "This is separate from the offline machine-learning experiment. A valid Suricata signature alert can create a finding; ordinary flow telemetry is not automatically called malicious.",
+    next: "Open Network sensors to show how an authorised sensor is registered."
+  },
+  "Network sensors": {
+    purpose: "This page registers and revokes authorised Suricata sensor credentials and shows sensor check-in activity.",
+    show: "Show sensor name, active state and last-seen time. Never reveal or regenerate a token during the presentation.",
+    say: "The token is displayed once and must stay secret. Sensor integration requires an authorised host running Suricata and the forwarder; this dashboard does not capture packets or block traffic.",
+    next: "Open Live sensor findings only if an accepted event exists."
+  },
+  Investigations: {
+    purpose: "Investigations let an analyst document notes, status and an explicit outcome for a persisted alert.",
+    show: "Open an existing case if one exists. Otherwise show the empty state and explain that a case must be linked to a real alert.",
+    say: "The analyst records whether the signal is a true positive, false positive or inconclusive. This preserves human judgement instead of treating every alert as confirmed compromise.",
+    next: "Open Audit trail to show how actions are recorded."
+  },
+  "Threat analytics": {
+    purpose: "Analytics summarise persisted runs, alerts and investigations from this workspace.",
+    show: "Point out that charts are driven by saved records. If there is no alert activity, the empty chart is the truthful result.",
+    say: "The platform does not manufacture activity to fill a chart. Trends become meaningful only after real, recorded workflow activity exists.",
+    next: "Open Model evaluation to discuss measured model performance."
+  },
+  "Dataset Research Audit": {
+    purpose: "This page checks dataset quality and highlights risks that can make an intrusion-detection benchmark misleading.",
+    show: "Select TON_IoT. Explain the recorded audit: 211,043 rows examined; 20,569 exact duplicate rows and repeated feature vectors; zero conflicting-label groups; 16 numeric columns reviewed with no missing or infinite values in those columns.",
+    say: "These are audit findings, not model results. Duplicate patterns and identifier-like fields need human review. The audit does not prove that temporal, host, capture or scenario leakage is absent, and it does not approve or train the dataset.",
+    next: "Open Detection runs to show the approval gate and experiment inputs."
+  },
+  "Model evaluation": {
+    purpose: "Evaluation reports held-out metrics from completed workspace runs and separates them from exploratory CI benchmarks.",
+    show: "If no production run is complete, show that state. You may reference the historical CI report only with its dataset, split and limitations clearly stated.",
+    say: "Accuracy alone is not enough. We look at class-level precision and recall, macro-F1, false-positive behaviour and throughput on a defined test partition.",
+    next: "Open Model comparison to explain when two results can and cannot be compared."
+  },
+  "Model comparison": {
+    purpose: "This page compares completed experiments and provides clearly labelled cross-dataset benchmark context.",
+    show: "Explain that CICIDS2017 and UNSW-NB15 use different datasets and evaluation protocols. Do not rank their scores as a direct head-to-head contest.",
+    say: "A fair comparison needs the same data, split design, feature policy and evaluation method. Results from different captures answer different questions.",
+    next: "Open Explainability to show how a model's output can be inspected."
+  },
+  Explainability: {
+    purpose: "Explainability presents bounded SHAP explanations for selected predictions from completed experiments.",
+    show: "Only show an explanation linked to a real completed run. If none exists, show the page's empty state rather than a fabricated feature ranking.",
+    say: "SHAP helps describe which features influenced a model output. It does not prove causation, validate the dataset or replace an analyst's investigation.",
+    next: "Open Research reports to show how recorded evidence can be exported."
+  },
+  "Research reports": {
+    purpose: "Reports export persisted workspace metrics, alerts, audit events and dataset findings, while linking to repository CI evidence.",
+    show: "Point out which export buttons are enabled. Distinguish workspace records from historical CI benchmark summaries.",
+    say: "The report keeps the evidence and its context together. Historical benchmark figures are exploratory results, not live production detections.",
+    next: "Open System health and close with the current operational limits."
+  },
+  "Audit trail": {
+    purpose: "The audit trail provides a read-only history of recorded workspace actions and decisions.",
+    show: "Show timestamps, actor, action and affected record. Do not imply an event exists if the list is empty.",
+    say: "The audit history helps reviewers trace who changed a record and when. It supports accountability across the research and analyst workflow.",
+    next: "Open System health to verify which services are currently available."
+  },
+  "System health": {
+    purpose: "System health checks the API, database and background worker using current health responses.",
+    show: "Read the live status exactly as displayed. In particular, distinguish a stale heartbeat from an online worker and a successful job.",
+    say: "The API and database can be reachable while the ML worker is not verified. A heartbeat is a check-in, not proof of successful model training.",
+    next: "Return to Overview for the final summary."
+  },
+  Billing: {
+    purpose: "Billing displays plan options and payment history for the signed-in workspace.",
+    show: "For a short public demo, skip this page. If asked, show plan names only and keep payment references and phone numbers private.",
+    say: "Billing is separate from the core research workflow. I am not demonstrating a payment transaction as part of this security-system walkthrough.",
+    next: "Return to Overview."
+  },
+  "User management": {
+    purpose: "Administrators use this page to review workspace accounts and role assignments.",
+    show: "Show role-based access only if the signed-in account is authorised. Do not expose personal account details.",
+    say: "Access is role-controlled. Research approval and operational administration are restricted actions, not open to every user.",
+    next: "Return to Overview."
+  }
+};
+
+function PageDemoGuide({ page }) {
+  const guide = pageDemoGuides[page];
+  if (!guide) return null;
+  return <section className="content-panel demo-guide-panel" aria-label={`${page} presentation guide`}>
+    <div className="panel-heading">
+      <div><h3>How to present this page</h3><p>Presenter notes · use the live records currently shown below.</p></div>
+      <span className="section-note">DEMO GUIDE</span>
+    </div>
+    <div className="demo-guide-grid">
+      <article><small>WHAT THIS PAGE DOES</small><p>{guide.purpose}</p></article>
+      <article><small>WHAT TO SHOW</small><p>{guide.show}</p></article>
+      <article><small>WHAT TO SAY</small><p>{guide.say}</p></article>
+      <article><small>NEXT STEP</small><p>{guide.next}</p></article>
+    </div>
+    <p className="upload-hint">Demo integrity: sample or historical benchmark evidence must remain labelled as such. Empty states and unavailable services are not to be replaced with invented records.</p>
+  </section>;
+}
+
+function DemoWalkthroughPage({ onNavigate }) {
+  const steps = [
+    ["00:00–00:30", "Overview", "Introduce SentinelAI as an evidence-led network-intrusion research and analyst-review platform. Show the real workspace counts and current worker status."],
+    ["00:30–01:00", "Datasets", "Show the existing TON_IoT and CICIDS2017 entries, their provenance, file details and review status. Do not upload them again."],
+    ["01:00–01:50", "Dataset Research Audit", "Use the TON_IoT audit to explain duplicates, feature checks and why human leakage review is required before approval."],
+    ["01:50–02:30", "Detection runs + Model evaluation", "Show the approval gate and run configuration. If no approved dataset or completed run exists, explain that training is intentionally blocked."],
+    ["02:30–03:10", "Explainability + Research reports", "Explain SHAP's role and show only real run outputs. Separate historical CI benchmark evidence from workspace records."],
+    ["03:10–03:40", "Threat alerts + Investigations", "Explain that alerts require persisted detections and analyst review. Do not create fake alerts or cases."],
+    ["03:40–04:10", "Network sensors + Live sensor findings", "Explain the optional Suricata path. Show only accepted events; hide credentials and be clear that traffic is not blocked."],
+    ["04:10–04:30", "Audit trail + System health", "Close with traceability and the exact current API, database and worker status. Return to Overview."]
+  ];
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Your four-and-a-half-minute presentation</h3><p>Follow this sequence. Each step opens the page and gives you one simple thing to explain.</p></div><span className="section-note">4:30 MINUTES</span></div>
+    <div className="demo-walkthrough-list">
+      {steps.map(([time, page, detail], index) => <article className="demo-walkthrough-step" key={page}>
+        <span className="demo-step-number">{String(index + 1).padStart(2, "0")}</span>
+        <div className="demo-step-copy"><small>{time}</small><h3>{page}</h3><p>{detail}</p></div>
+        <button className="secondary-button" type="button" onClick={() => onNavigate(page.split(" + ")[0])}>Open page →</button>
+      </article>)}
+    </div>
+    <div className="analytics-card demo-closing"><h3>Closing statement</h3><p>“SentinelAI brings dataset governance, explainable model evaluation and analyst review into one traceable workflow. It is designed to make security signals easier to question and investigate, while keeping the limits of the evidence visible. It supports human decisions; it does not automatically block network traffic.”</p></div>
+  </section>;
+}
 
 function readCookie(name) {
   const prefix = `${name}=`;
@@ -223,6 +380,7 @@ function DataTable({ columns, rows, emptyTitle = "Nothing here yet", emptyDetail
 
 function App() {
   const [active, setActive] = useState("Overview");
+  const [demoDataEnabled] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -645,9 +803,12 @@ function App() {
         <section className="page-content">
           <div className="eyebrow"><span className="eyebrow-line" /> WORKSPACE / {pageSection}</div>
           <div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageDescriptions[active] || "Evidence-led network security workspace."}</p></div><span className="build-tag">OPERATIONAL PLATFORM</span></div>
+          <PageDemoGuide page={active} />
+          {demoDataEnabled && <DemoDataPanel page={active} />}
           {error && <div className="notice error-notice" role="alert">{error}</div>}
           {notice && <div className="notice success-notice" role="status">{notice}</div>}
 
+          {active === "Demo walkthrough" && <DemoWalkthroughPage onNavigate={navigateTo} />}
           {active === "Overview" && <OverviewPage overview={overview} apiStatus={apiStatus} datasets={datasets} runs={runs} alerts={alerts} systemHealth={systemHealth} onNavigate={navigateTo} />}
           {active === "Datasets" && <section className="content-panel">
             <div className="panel-heading"><div><h3>Dataset registry</h3><p>Upload a labelled CSV for private storage, structural inspection and provenance recording. An administrator must approve the feature/leakage review before it can be used in a run.</p></div></div>
@@ -888,6 +1049,10 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
           <article className="health-card"><small>Numeric columns reviewed</small><strong>{numeric.length}</strong><p>Columns assessed for missing and infinite values.</p></article>
           <article className="health-card"><small>Review state</small><strong>Human review required</strong><p>Audit completion is not research approval.</p></article>
         </div>
+        <div className="visual-chart-grid">
+          <ChartPanel title="Dataset integrity snapshot" subtitle="Recorded audit counts for this selected dataset."><BarChart items={[{label:"Exact duplicate rows",value:Number(audit.exact_duplicate_rows_after_first_occurrence||0)},{label:"Repeated feature rows",value:Number(audit.duplicate_feature_rows_after_first_occurrence||0)},{label:"Conflicting-label groups",value:Number(audit.conflicting_label_duplicate_groups||0)}]}/></ChartPanel>
+          <ChartPanel title="Audit coverage" subtitle="Share of numeric columns with no missing or infinite values."><CircularMetric value={numeric.length ? numeric.filter((item)=>Number(item.missing_values||0)===0 && Number(item.infinite_values||0)===0).length/numeric.length*100 : 0} label="CLEAN COLUMNS" detail={`${numeric.filter((item)=>Number(item.missing_values||0)===0 && Number(item.infinite_values||0)===0).length} of ${numeric.length} inspected numeric columns have no missing or infinite values.`}/></ChartPanel>
+        </div>
         <div className="section-title-row"><div><h3>Feature and data findings</h3><p>Each item is a review prompt supported by the stored CSV inspection.</p></div></div>
         <DataTable columns={[
           { key: "column", label: "Column" },
@@ -971,6 +1136,10 @@ function ModelEvaluationPage({ runs, onNavigate }) {
   const completed = runs.filter((run) => run.status === "completed" && run.summary?.experiment?.experiment?.final_test_results);
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Model evaluation</h3><p>Production metrics are read from completed workspace runs. Repository CI benchmark records are shown separately and labelled exploratory.</p></div></div>
+    {completed.length > 0 && <div className="visual-chart-grid">
+      <ChartPanel title="Latest model performance" subtitle="Metrics from the most recent completed production run."><BarChart items={["accuracy","precision_macro","recall_macro","f1_macro"].map((key)=>({label:key.replace("_"," ").replace(/\b\w/g,(c)=>c.toUpperCase()),value:Number(completed[0].summary?.experiment?.experiment?.final_test_results?.[key] || 0)*100}))} valueSuffix="%"/></ChartPanel>
+      <ChartPanel title="Model score indicator" subtitle="Latest recorded macro-F1 score."><CircularMetric value={Number(completed[0].summary?.experiment?.experiment?.final_test_results?.f1_macro || 0)*100} label="MACRO F1" detail="Calculated from the latest completed workspace run."/></ChartPanel>
+    </div>}
     <DataTable columns={[
       { key: "model_version", label: "Run version" },
       { key: "selected_model", label: "Selected candidate", render: (r) => r.summary?.experiment?.experiment?.selected_model || "—" },
@@ -1018,6 +1187,41 @@ function UserManagementPage() {
   </section>;
 }
 
+
+function ChartPanel({ title, subtitle, children }) {
+  return <section className="analytics-card visual-chart-card"><div className="visual-chart-heading"><div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div><span className="chart-live-tag">WORKSPACE DATA</span></div>{children}</section>;
+}
+
+function BarChart({ items, valueSuffix = "", maxValue }) {
+  const max = Math.max(1, maxValue || 0, ...items.map((item) => Number(item.value) || 0));
+  if (!items.length || !items.some((item) => Number(item.value) > 0)) return <div className="chart-empty">No recorded values to plot yet.</div>;
+  return <div className="bar-chart-visual">{items.map((item, index) => <div className="bar-chart-row" key={item.label}><div className="bar-chart-label"><span>{item.label}</span><b>{Number(item.value).toLocaleString()}{valueSuffix}</b></div><div className="bar-chart-track"><span style={{ width: `${Math.max(1, Number(item.value) / max * 100)}%` }} className={`bar-chart-fill chart-tone-${index % 5}`} /></div></div>)}</div>;
+}
+
+function DonutChart({ items, centerValue, centerLabel }) {
+  const total = items.reduce((sum, item) => sum + Math.max(0, Number(item.value) || 0), 0);
+  const colors = ["#00E5FF", "#8B7CFF", "#38D39F", "#F6B84A", "#F16C83"];
+  let offset = 0;
+  const circumference = 2 * Math.PI * 48;
+  return <div className="donut-chart-layout"><div className="donut-visual"><svg viewBox="0 0 120 120" role="img" aria-label={total ? "Proportional distribution chart" : "No chart data"}><circle cx="60" cy="60" r="48" fill="none" stroke="rgba(148,163,184,.15)" strokeWidth="13"/>{items.filter((item) => Number(item.value) > 0).map((item) => { const length = total ? Number(item.value) / total * circumference : 0; const dashOffset = -offset; offset += length; return <circle key={item.label} cx="60" cy="60" r="48" fill="none" stroke={colors[items.indexOf(item) % colors.length]} strokeWidth="13" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={dashOffset} transform="rotate(-90 60 60)" />; })}</svg><div className="donut-center"><strong>{centerValue ?? total.toLocaleString()}</strong><small>{centerLabel || "TOTAL"}</small></div></div><div className="donut-legend">{items.map((item, index) => <div key={item.label}><span style={{ background: colors[index % colors.length] }} /><label>{item.label}</label><b>{Number(item.value).toLocaleString()}</b></div>)}</div></div>;
+}
+
+function LineChart({ points, valueSuffix = "" }) {
+  const values = points.map((point) => Number(point.value) || 0);
+  if (points.length < 2 || !values.some(Boolean)) return <div className="chart-empty">Trend line will appear after at least two dates contain recorded activity.</div>;
+  const max = Math.max(1, ...values), min = Math.min(0, ...values), width = 640, height = 210, left = 28, right = 18, top = 18, bottom = 34;
+  const x = (index) => left + index * (width - left - right) / Math.max(1, points.length - 1);
+  const y = (value) => top + (max - value) * (height - top - bottom) / Math.max(1, max - min);
+  const line = points.map((point, index) => `${x(index)},${y(Number(point.value) || 0)}`).join(" ");
+  const area = `${left},${height-bottom} ${line} ${x(points.length-1)},${height-bottom}`;
+  return <div className="line-chart-wrap"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Recorded activity line chart" preserveAspectRatio="none"><defs><linearGradient id="sentinelLineFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#00E5FF" stopOpacity=".28"/><stop offset="100%" stopColor="#00E5FF" stopOpacity="0"/></linearGradient></defs>{[0,1,2,3].map((tick) => <line key={tick} x1={left} x2={width-right} y1={top+tick*(height-top-bottom)/3} y2={top+tick*(height-top-bottom)/3} stroke="rgba(148,163,184,.16)" strokeDasharray="4 5"/>)}<polygon points={area} fill="url(#sentinelLineFill)"/><polyline points={line} fill="none" stroke="#00E5FF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{points.map((point,index)=><circle key={point.label} cx={x(index)} cy={y(Number(point.value)||0)} r="4" fill="#071321" stroke="#00E5FF" strokeWidth="2"><title>{point.label}: {point.value}{valueSuffix}</title></circle>)}</svg><div className="line-chart-labels"><span>{points[0].label}</span><span>{points[points.length-1].label}</span></div></div>;
+}
+
+function CircularMetric({ value, label, detail }) {
+  const safe = Math.max(0, Math.min(100, Number(value) || 0));
+  return <div className="circular-metric"><div className="circular-meter" style={{ "--meter-value": `${safe * 3.6}deg` }}><div><strong>{Math.round(safe)}%</strong><small>{label}</small></div></div>{detail && <p>{detail}</p>}</div>;
+}
+
 function ThreatAnalyticsPage({ runs, alerts, investigations, onNavigate }) {
   const severityOrder = ["critical", "high", "medium", "low"];
   const severityCounts = severityOrder.map((severity) => ({
@@ -1041,11 +1245,11 @@ function ThreatAnalyticsPage({ runs, alerts, investigations, onNavigate }) {
       <MetricCard label="COMPLETED RUNS" value={runs.filter((item) => item.status === "completed").length} detail="Recorded experiments" tone="violet" />
     </div>
     {!alerts.length && <EmptyState title="No production alert activity yet" detail="No persisted alerts are available in this workspace. This is expected until an approved dataset completes a production detection run; repository CI benchmarks do not create workspace alerts." actionLabel="Review dataset research audit" onAction={() => onNavigate("Dataset Research Audit")} />}
-    <div className="analytics-grid">
-      <div className="analytics-card"><h3>Alert severity distribution</h3>{severityCounts.map((item) => <div className="bar-row" key={item.id}><span>{item.severity}</span><div className="bar-track"><i style={{ width: `${alerts.length ? item.count / alerts.length * 100 : 0}%` }} /></div><b>{item.count}</b></div>)}</div>
-      <div className="analytics-card"><h3>Alert workflow status</h3>{statusCounts.map((item) => <div className="bar-row" key={item.id}><span>{item.status.replace("_", " ")}</span><div className="bar-track"><i style={{ width: `${alerts.length ? item.count / alerts.length * 100 : 0}%` }} /></div><b>{item.count}</b></div>)}</div>
+    <div className="visual-chart-grid">
+      <ChartPanel title="Alert severity" subtitle="Share of persisted alerts by severity."><DonutChart items={severityCounts.map((item) => ({ label: item.severity, value: item.count }))} centerValue={alerts.length} centerLabel="ALERTS"/></ChartPanel>
+      <ChartPanel title="Alert workflow status" subtitle="Current distribution of saved alert statuses."><BarChart items={statusCounts.map((item) => ({ label: item.status.replace("_", " "), value: item.count }))}/></ChartPanel>
     </div>
-    <div className="analytics-card trend-card"><h3>Alert activity by day</h3>{daily.length ? daily.map(([day, count]) => <div className="bar-row" key={day}><span>{day}</span><div className="bar-track"><i style={{ width: `${count / maxDaily * 100}%` }} /></div><b>{count}</b></div>) : <EmptyState title="No alert activity yet" detail="Daily activity will appear after real detection runs create persisted alerts." />}</div>
+    <ChartPanel title="Alert activity trend" subtitle="Daily alert volume from recorded timestamps."><LineChart points={daily.map(([day,count])=>({label:day.slice(5),value:count}))}/></ChartPanel>
   </section>;
 }
 
@@ -1066,6 +1270,10 @@ function ModelComparisonPage({ runs, onNavigate }) {
       { key: "fpr", label: "Benign FPR", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.benign_false_positive_rate) },
       { key: "throughput", label: "Test rows/sec", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.prediction_rows_per_second) },
     ]} rows={completed} emptyTitle="No production models to compare yet" emptyDetail="No completed runs are stored in this production workspace. Repository CI benchmarks are shown separately below and must not be treated as a controlled head-to-head comparison." actionLabel="Open detection runs" onAction={() => onNavigate("Detection runs")} />
+    <div className="visual-chart-grid">
+      <ChartPanel title="Exploratory benchmark macro-F1" subtitle="Published CI summaries. Different datasets and protocols; not a direct ranking."><BarChart items={researchBenchmarks.map((item)=>({label:item.name,value:item.meanMacroF1*100}))} valueSuffix="%"/></ChartPanel>
+      <ChartPanel title="Exploratory benign false-positive rate" subtitle="Thresholded CI benchmark rates, kept separate from production runs."><BarChart items={researchBenchmarks.map((item)=>({label:item.name,value:item.fprPercent}))} valueSuffix="%"/></ChartPanel>
+    </div>
     <div className="section-title-row"><div><h3>Cross-dataset benchmark context</h3><p>Published CI summaries for two different datasets and protocols. These figures are not a head-to-head model ranking.</p></div><span className="section-note">EXPLORATORY ONLY</span></div>
     <DataTable columns={[
       { key: "name", label: "Dataset / scope" },
@@ -1251,6 +1459,10 @@ function OverviewPage({ overview, apiStatus, datasets = [], runs = [], alerts = 
       <MetricCard label="DETECTION RUNS" value={overview?.detection_runs ?? "—"} detail={`${overview?.active_runs ?? 0} queued or running`} tone="violet" onClick={() => onNavigate("Detection runs")} />
       <MetricCard label="OPEN ALERTS" value={overview?.open_alerts ?? "—"} detail={`${overview?.critical_alerts ?? 0} critical unresolved`} tone="amber" onClick={() => onNavigate("Threat alerts")} />
       <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" onClick={() => onNavigate("Investigations")} />
+    </div>
+    <div className="visual-chart-grid overview-visual-charts">
+      <ChartPanel title="Dataset approval status" subtitle="Current workspace dataset lifecycle."><DonutChart items={[{label:"Approved",value:approvedDatasets},{label:"Awaiting approval",value:pendingReview},{label:"Other / not validated",value:Math.max(0,totalDatasets-approvedDatasets-pendingReview)}]} centerValue={totalDatasets} centerLabel="DATASETS"/></ChartPanel>
+      <ChartPanel title="Detection run status" subtitle="Recorded experiment execution states."><BarChart items={runStages.map((item)=>({label:item.label,value:item.value}))}/></ChartPanel>
     </div>
     <div className="section-title-row"><div><h3>Research workflow</h3><p>Progress is based on saved workspace records. Validation and approval are separate gates.</p></div><span className="section-note">CURRENT WORKSPACE</span></div>
     <div className="workflow-progress-panel">
