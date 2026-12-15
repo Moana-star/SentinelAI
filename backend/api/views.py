@@ -777,12 +777,20 @@ def live_threat_findings(request):
     if not is_admin:
         findings = findings.filter(sensor__owner=request.user)
     if request.method == "GET":
-        return Response([{
-            "id": str(f.pk), "sensor": f.sensor.name, "event_id": f.event.event_id,
-            "title": f.title, "rule_id": f.rule_id, "severity": f.severity,
-            "status": f.status, "explanation": f.explanation,
-            "created_at": f.created_at.isoformat(),
-        } for f in findings[:500]])
+        rows = []
+        for finding in findings.select_related("investigation")[:500]:
+            investigation = getattr(finding, "investigation", None)
+            rows.append({
+                "id": str(finding.pk), "sensor": finding.sensor.name, "event_id": finding.event.event_id,
+                "title": finding.title, "rule_id": finding.rule_id, "severity": finding.severity,
+                "status": finding.status, "explanation": finding.explanation,
+                "created_at": finding.created_at.isoformat(),
+                "investigation": ({
+                    "id": str(investigation.pk), "outcome": investigation.outcome,
+                    "notes": investigation.notes, "evidence": investigation.evidence,
+                } if investigation else None),
+            })
+        return Response(rows)
     finding_query = LiveThreatFinding.objects.filter(pk=request.data.get("finding"))
     if not is_admin:
         finding_query = finding_query.filter(sensor__owner=request.user)
