@@ -753,14 +753,21 @@ def manage_network_sensors(request):
 @api_view(["GET", "POST"])
 @permission_classes([IsAnalystOrAdmin])
 def live_threat_findings(request):
+    is_admin = request.user.is_staff or request.user.is_superuser or request.user.groups.filter(name="Administrator").exists()
+    findings = LiveThreatFinding.objects.select_related("sensor", "event")
+    if not is_admin:
+        findings = findings.filter(sensor__owner=request.user)
     if request.method == "GET":
         return Response([{
             "id": str(f.pk), "sensor": f.sensor.name, "event_id": f.event.event_id,
             "title": f.title, "rule_id": f.rule_id, "severity": f.severity,
             "status": f.status, "explanation": f.explanation,
             "created_at": f.created_at.isoformat(),
-        } for f in LiveThreatFinding.objects.select_related("sensor", "event")[:500]])
-    finding = LiveThreatFinding.objects.filter(pk=request.data.get("finding")).first()
+        } for f in findings[:500]])
+    finding_query = LiveThreatFinding.objects.filter(pk=request.data.get("finding"))
+    if not is_admin:
+        finding_query = finding_query.filter(sensor__owner=request.user)
+    finding = finding_query.first()
     if finding is None:
         return Response({"detail": "A valid live finding is required."}, status=400)
     investigation, created = LiveThreatInvestigation.objects.get_or_create(
@@ -784,7 +791,11 @@ def live_threat_findings(request):
 @api_view(["PATCH"])
 @permission_classes([IsAnalystOrAdmin])
 def update_live_investigation(request, investigation_id):
-    investigation = LiveThreatInvestigation.objects.select_related("finding").filter(pk=investigation_id).first()
+    investigation_query = LiveThreatInvestigation.objects.select_related("finding", "finding__sensor").filter(pk=investigation_id)
+    is_admin = request.user.is_staff or request.user.is_superuser or request.user.groups.filter(name="Administrator").exists()
+    if not is_admin:
+        investigation_query = investigation_query.filter(finding__sensor__owner=request.user)
+    investigation = investigation_query.first()
     if investigation is None:
         return Response({"detail": "Investigation not found."}, status=404)
     notes = request.data.get("notes")
