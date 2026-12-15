@@ -1049,6 +1049,10 @@ function DatasetResearchAuditPage({ datasets, selectedId, onSelect }) {
           <article className="health-card"><small>Numeric columns reviewed</small><strong>{numeric.length}</strong><p>Columns assessed for missing and infinite values.</p></article>
           <article className="health-card"><small>Review state</small><strong>Human review required</strong><p>Audit completion is not research approval.</p></article>
         </div>
+        <div className="visual-chart-grid">
+          <ChartPanel title="Dataset integrity snapshot" subtitle="Recorded audit counts for this selected dataset."><BarChart items={[{label:"Exact duplicate rows",value:Number(audit.exact_duplicate_rows_after_first_occurrence||0)},{label:"Repeated feature rows",value:Number(audit.duplicate_feature_rows_after_first_occurrence||0)},{label:"Conflicting-label groups",value:Number(audit.conflicting_label_duplicate_groups||0)}]}/></ChartPanel>
+          <ChartPanel title="Audit coverage" subtitle="Share of numeric columns with no missing or infinite values."><CircularMetric value={numeric.length ? numeric.filter((item)=>Number(item.missing_values||0)===0 && Number(item.infinite_values||0)===0).length/numeric.length*100 : 0} label="CLEAN COLUMNS" detail={`${numeric.filter((item)=>Number(item.missing_values||0)===0 && Number(item.infinite_values||0)===0).length} of ${numeric.length} inspected numeric columns have no missing or infinite values.`}/></ChartPanel>
+        </div>
         <div className="section-title-row"><div><h3>Feature and data findings</h3><p>Each item is a review prompt supported by the stored CSV inspection.</p></div></div>
         <DataTable columns={[
           { key: "column", label: "Column" },
@@ -1132,6 +1136,10 @@ function ModelEvaluationPage({ runs, onNavigate }) {
   const completed = runs.filter((run) => run.status === "completed" && run.summary?.experiment?.experiment?.final_test_results);
   return <section className="content-panel">
     <div className="panel-heading"><div><h3>Model evaluation</h3><p>Production metrics are read from completed workspace runs. Repository CI benchmark records are shown separately and labelled exploratory.</p></div></div>
+    {completed.length > 0 && <div className="visual-chart-grid">
+      <ChartPanel title="Latest model performance" subtitle="Metrics from the most recent completed production run."><BarChart items={["accuracy","precision_macro","recall_macro","f1_macro"].map((key)=>({label:key.replace("_"," ").replace(/\b\w/g,(c)=>c.toUpperCase()),value:Number(completed[0].summary?.experiment?.experiment?.final_test_results?.[key] || 0)*100}))} valueSuffix="%"/></ChartPanel>
+      <ChartPanel title="Model score indicator" subtitle="Latest recorded macro-F1 score."><CircularMetric value={Number(completed[0].summary?.experiment?.experiment?.final_test_results?.f1_macro || 0)*100} label="MACRO F1" detail="Calculated from the latest completed workspace run."/></ChartPanel>
+    </div>}
     <DataTable columns={[
       { key: "model_version", label: "Run version" },
       { key: "selected_model", label: "Selected candidate", render: (r) => r.summary?.experiment?.experiment?.selected_model || "—" },
@@ -1179,6 +1187,41 @@ function UserManagementPage() {
   </section>;
 }
 
+
+function ChartPanel({ title, subtitle, children }) {
+  return <section className="analytics-card visual-chart-card"><div className="visual-chart-heading"><div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div><span className="chart-live-tag">WORKSPACE DATA</span></div>{children}</section>;
+}
+
+function BarChart({ items, valueSuffix = "", maxValue }) {
+  const max = Math.max(1, maxValue || 0, ...items.map((item) => Number(item.value) || 0));
+  if (!items.length || !items.some((item) => Number(item.value) > 0)) return <div className="chart-empty">No recorded values to plot yet.</div>;
+  return <div className="bar-chart-visual">{items.map((item, index) => <div className="bar-chart-row" key={item.label}><div className="bar-chart-label"><span>{item.label}</span><b>{Number(item.value).toLocaleString()}{valueSuffix}</b></div><div className="bar-chart-track"><span style={{ width: `${Math.max(1, Number(item.value) / max * 100)}%` }} className={`bar-chart-fill chart-tone-${index % 5}`} /></div></div>)}</div>;
+}
+
+function DonutChart({ items, centerValue, centerLabel }) {
+  const total = items.reduce((sum, item) => sum + Math.max(0, Number(item.value) || 0), 0);
+  const colors = ["#00E5FF", "#8B7CFF", "#38D39F", "#F6B84A", "#F16C83"];
+  let offset = 0;
+  const circumference = 2 * Math.PI * 48;
+  return <div className="donut-chart-layout"><div className="donut-visual"><svg viewBox="0 0 120 120" role="img" aria-label={total ? "Proportional distribution chart" : "No chart data"}><circle cx="60" cy="60" r="48" fill="none" stroke="rgba(148,163,184,.15)" strokeWidth="13"/>{items.filter((item) => Number(item.value) > 0).map((item) => { const length = total ? Number(item.value) / total * circumference : 0; const dashOffset = -offset; offset += length; return <circle key={item.label} cx="60" cy="60" r="48" fill="none" stroke={colors[items.indexOf(item) % colors.length]} strokeWidth="13" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={dashOffset} transform="rotate(-90 60 60)" />; })}</svg><div className="donut-center"><strong>{centerValue ?? total.toLocaleString()}</strong><small>{centerLabel || "TOTAL"}</small></div></div><div className="donut-legend">{items.map((item, index) => <div key={item.label}><span style={{ background: colors[index % colors.length] }} /><label>{item.label}</label><b>{Number(item.value).toLocaleString()}</b></div>)}</div></div>;
+}
+
+function LineChart({ points, valueSuffix = "" }) {
+  const values = points.map((point) => Number(point.value) || 0);
+  if (points.length < 2 || !values.some(Boolean)) return <div className="chart-empty">Trend line will appear after at least two dates contain recorded activity.</div>;
+  const max = Math.max(1, ...values), min = Math.min(0, ...values), width = 640, height = 210, left = 28, right = 18, top = 18, bottom = 34;
+  const x = (index) => left + index * (width - left - right) / Math.max(1, points.length - 1);
+  const y = (value) => top + (max - value) * (height - top - bottom) / Math.max(1, max - min);
+  const line = points.map((point, index) => `${x(index)},${y(Number(point.value) || 0)}`).join(" ");
+  const area = `${left},${height-bottom} ${line} ${x(points.length-1)},${height-bottom}`;
+  return <div className="line-chart-wrap"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Recorded activity line chart" preserveAspectRatio="none"><defs><linearGradient id="sentinelLineFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#00E5FF" stopOpacity=".28"/><stop offset="100%" stopColor="#00E5FF" stopOpacity="0"/></linearGradient></defs>{[0,1,2,3].map((tick) => <line key={tick} x1={left} x2={width-right} y1={top+tick*(height-top-bottom)/3} y2={top+tick*(height-top-bottom)/3} stroke="rgba(148,163,184,.16)" strokeDasharray="4 5"/>)}<polygon points={area} fill="url(#sentinelLineFill)"/><polyline points={line} fill="none" stroke="#00E5FF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{points.map((point,index)=><circle key={point.label} cx={x(index)} cy={y(Number(point.value)||0)} r="4" fill="#071321" stroke="#00E5FF" strokeWidth="2"><title>{point.label}: {point.value}{valueSuffix}</title></circle>)}</svg><div className="line-chart-labels"><span>{points[0].label}</span><span>{points[points.length-1].label}</span></div></div>;
+}
+
+function CircularMetric({ value, label, detail }) {
+  const safe = Math.max(0, Math.min(100, Number(value) || 0));
+  return <div className="circular-metric"><div className="circular-meter" style={{ "--meter-value": `${safe * 3.6}deg` }}><div><strong>{Math.round(safe)}%</strong><small>{label}</small></div></div>{detail && <p>{detail}</p>}</div>;
+}
+
 function ThreatAnalyticsPage({ runs, alerts, investigations, onNavigate }) {
   const severityOrder = ["critical", "high", "medium", "low"];
   const severityCounts = severityOrder.map((severity) => ({
@@ -1202,11 +1245,11 @@ function ThreatAnalyticsPage({ runs, alerts, investigations, onNavigate }) {
       <MetricCard label="COMPLETED RUNS" value={runs.filter((item) => item.status === "completed").length} detail="Recorded experiments" tone="violet" />
     </div>
     {!alerts.length && <EmptyState title="No production alert activity yet" detail="No persisted alerts are available in this workspace. This is expected until an approved dataset completes a production detection run; repository CI benchmarks do not create workspace alerts." actionLabel="Review dataset research audit" onAction={() => onNavigate("Dataset Research Audit")} />}
-    <div className="analytics-grid">
-      <div className="analytics-card"><h3>Alert severity distribution</h3>{severityCounts.map((item) => <div className="bar-row" key={item.id}><span>{item.severity}</span><div className="bar-track"><i style={{ width: `${alerts.length ? item.count / alerts.length * 100 : 0}%` }} /></div><b>{item.count}</b></div>)}</div>
-      <div className="analytics-card"><h3>Alert workflow status</h3>{statusCounts.map((item) => <div className="bar-row" key={item.id}><span>{item.status.replace("_", " ")}</span><div className="bar-track"><i style={{ width: `${alerts.length ? item.count / alerts.length * 100 : 0}%` }} /></div><b>{item.count}</b></div>)}</div>
+    <div className="visual-chart-grid">
+      <ChartPanel title="Alert severity" subtitle="Share of persisted alerts by severity."><DonutChart items={severityCounts.map((item) => ({ label: item.severity, value: item.count }))} centerValue={alerts.length} centerLabel="ALERTS"/></ChartPanel>
+      <ChartPanel title="Alert workflow status" subtitle="Current distribution of saved alert statuses."><BarChart items={statusCounts.map((item) => ({ label: item.status.replace("_", " "), value: item.count }))}/></ChartPanel>
     </div>
-    <div className="analytics-card trend-card"><h3>Alert activity by day</h3>{daily.length ? daily.map(([day, count]) => <div className="bar-row" key={day}><span>{day}</span><div className="bar-track"><i style={{ width: `${count / maxDaily * 100}%` }} /></div><b>{count}</b></div>) : <EmptyState title="No alert activity yet" detail="Daily activity will appear after real detection runs create persisted alerts." />}</div>
+    <ChartPanel title="Alert activity trend" subtitle="Daily alert volume from recorded timestamps."><LineChart points={daily.map(([day,count])=>({label:day.slice(5),value:count}))}/></ChartPanel>
   </section>;
 }
 
@@ -1412,6 +1455,10 @@ function OverviewPage({ overview, apiStatus, datasets = [], runs = [], alerts = 
       <MetricCard label="DETECTION RUNS" value={overview?.detection_runs ?? "—"} detail={`${overview?.active_runs ?? 0} queued or running`} tone="violet" onClick={() => onNavigate("Detection runs")} />
       <MetricCard label="OPEN ALERTS" value={overview?.open_alerts ?? "—"} detail={`${overview?.critical_alerts ?? 0} critical unresolved`} tone="amber" onClick={() => onNavigate("Threat alerts")} />
       <MetricCard label="INVESTIGATIONS" value={overview?.open_investigations ?? "—"} detail="Unresolved investigations" tone="green" onClick={() => onNavigate("Investigations")} />
+    </div>
+    <div className="visual-chart-grid overview-visual-charts">
+      <ChartPanel title="Dataset approval status" subtitle="Current workspace dataset lifecycle."><DonutChart items={[{label:"Approved",value:approvedDatasets},{label:"Awaiting approval",value:pendingReview},{label:"Other / not validated",value:Math.max(0,totalDatasets-approvedDatasets-pendingReview)}]} centerValue={totalDatasets} centerLabel="DATASETS"/></ChartPanel>
+      <ChartPanel title="Detection run status" subtitle="Recorded experiment execution states."><BarChart items={runStages.map((item)=>({label:item.label,value:item.value}))}/></ChartPanel>
     </div>
     <div className="section-title-row"><div><h3>Research workflow</h3><p>Progress is based on saved workspace records. Validation and approval are separate gates.</p></div><span className="section-note">CURRENT WORKSPACE</span></div>
     <div className="workflow-progress-panel">
