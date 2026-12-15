@@ -1314,3 +1314,12 @@ h1, .page-heading h1 { color: #fff; }
 .chart-empty{padding:32px 16px;border:1px dashed rgba(148,163,184,.22);border-radius:12px;text-align:center;color:#8496aa;font-size:12px}
 @media(max-width:900px){.visual-chart-grid{grid-template-columns:1fr}.donut-chart-layout{justify-content:flex-start}}
 @media(max-width:560px){.visual-chart-heading{flex-direction:column}.donut-chart-layout{gap:14px}.donut-visual{width:138px;height:138px}.line-chart-wrap svg{height:165px}}
+
+
+/* Compact presenter copy: prioritise the live product over long explanations */
+.demo-quick-guide{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(180px,1fr);gap:10px;margin:12px 0}
+.demo-quick-guide article{min-width:0;padding:12px 14px;border:1px solid rgba(148,163,184,.16);border-radius:12px;background:rgba(8,20,35,.58)}
+.demo-quick-guide article small{display:block;margin-bottom:6px;color:#00d9ee;font-size:9px;font-weight:800;letter-spacing:.1em}
+.demo-quick-guide article p{margin:0;color:#d4dfeb;font-size:12px;line-height:1.5}
+.demo-quick-guide .demo-say-card{border-color:rgba(0,229,255,.2)}
+@media(max-width:650px){.demo-quick-guide{grid-template-columns:1fr}}
