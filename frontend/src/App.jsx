@@ -8,6 +8,7 @@ const navigation = [
   { section: "SECURITY OPERATIONS", label: "Datasets", icon: "▤" },
   { section: "SECURITY OPERATIONS", label: "Detection runs", icon: "⌁" },
   { section: "SECURITY OPERATIONS", label: "Threat alerts", icon: "⚑" },
+  { section: "SECURITY OPERATIONS", label: "Live sensor findings", icon: "⌁" },
   { section: "SECURITY OPERATIONS", label: "Investigations", icon: "⌕" },
   { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
   { section: "RESEARCH & EVALUATION", label: "Dataset Research Audit", icon: "⌗" },
@@ -25,6 +26,7 @@ const pageDescriptions = {
   Datasets: "Register private network-flow datasets and track validation, provenance and approval.",
   "Detection runs": "Queue and monitor reproducible experiments using administrator-approved datasets.",
   "Threat alerts": "Review model-generated signals and record their triage status.",
+  "Live sensor findings": "Review explicit IDS alerts from authorised network sensors and open auditable investigations.",
   Investigations: "Document analyst decisions, evidence and outcomes for individual alerts.",
   "Threat analytics": "Explore trends calculated from persisted workspace alerts and investigations.",
   "Dataset Research Audit": "Inspect dataset quality, duplicate patterns and potential scenario-related risks.",
@@ -229,6 +231,7 @@ function App() {
   const [runs, setRuns] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [investigations, setInvestigations] = useState([]);
+  const [liveFindings, setLiveFindings] = useState([]);
   const [auditEvents, setAuditEvents] = useState([]);
   const [systemHealth, setSystemHealth] = useState(null);
   const [billingData, setBillingData] = useState(null);
@@ -284,6 +287,9 @@ function App() {
       } else if (active === "Threat alerts") {
         const data = await apiRequest("/alerts/");
         setAlerts(data.results || data);
+      } else if (active === "Live sensor findings") {
+        const data = await apiRequest("/live-findings/");
+        setLiveFindings(data.results || data);
       } else if (active === "Investigations") {
         const data = await apiRequest("/investigations/");
         setInvestigations(data.results || data);
@@ -433,6 +439,22 @@ function App() {
       } else {
         setNotice("The dataset remains registered. Inspection has not yet completed; check the inspection details before retrying.");
       }
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function openLiveInvestigation(finding) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/live-findings/", {
+        method: "POST",
+        body: JSON.stringify({
+          finding: finding.id,
+          notes: "Review the originating IDS signature, validate the affected endpoints with the network owner, and preserve supporting sensor evidence.",
+        }),
+      });
+      setNotice("Live sensor investigation opened and recorded in the audit trail.");
+      await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -613,6 +635,20 @@ function App() {
               { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "actions", label: "Review", render: (r) => <select aria-label={`Update alert ${r.id}`} value={r.status} disabled={busy || isResearchEvaluator} onChange={(e) => updateAlert(r, e.target.value)}><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select> },
             ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified production detection run produces them. Repository CI benchmarks do not populate this queue." actionLabel="Open detection runs" onAction={() => navigateTo("Detection runs")} />
+          </section>}
+
+          {active === "Live sensor findings" && <section className="content-panel">
+            <div className="panel-heading"><div><h3>Live network IDS findings</h3><p>Findings originate from explicit alerts emitted by registered Suricata sensors. Severity reflects the sensor rule, not a calibrated probability or independent proof of compromise.</p></div></div>
+            <DataTable columns={[
+              { key: "title", label: "IDS signature" },
+              { key: "severity", label: "Severity", render: (r) => <span className={`severity-pill ${r.severity}`}>{r.severity}</span> },
+              { key: "sensor", label: "Sensor" },
+              { key: "rule_id", label: "Rule ID" },
+              { key: "status", label: "Status" },
+              { key: "created_at", label: "Received", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "actions", label: "Investigation", render: (r) => <button className="secondary-button" type="button" disabled={busy || r.status !== "new"} onClick={() => openLiveInvestigation(r)}>Open case</button> },
+            ]} rows={liveFindings} emptyTitle="No live IDS findings yet" emptyDetail="Connect an authorised Suricata sensor and forward EVE alert events. Ordinary flow events are stored but are not automatically labelled malicious." />
+            {liveFindings.map((finding) => <details className="content-panel" key={finding.id}><summary>{finding.title} · {finding.rule_id}</summary><pre>{JSON.stringify(finding.explanation, null, 2)}</pre></details>)}
           </section>}
 
           {active === "Investigations" && <section className="content-panel">
