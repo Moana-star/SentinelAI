@@ -4,6 +4,7 @@ import { researchBenchmarks } from "./researchBenchmarks.js";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 const navigation = [
+  { section: "PRESENTATION", label: "Demo walkthrough", icon: "▷" },
   { section: "SECURITY OPERATIONS", label: "Overview", icon: "◫" },
   { section: "SECURITY OPERATIONS", label: "Datasets", icon: "▤" },
   { section: "SECURITY OPERATIONS", label: "Detection runs", icon: "⌁" },
@@ -23,6 +24,7 @@ const navigation = [
 ];
 
 const pageDescriptions = {
+  "Demo walkthrough": "A short, guided route through SentinelAI with presenter notes and honest evidence boundaries.",
   Overview: "A live summary of registered datasets, experiments and analyst workload.",
   Datasets: "Register private network-flow datasets and track validation, provenance and approval.",
   "Detection runs": "Queue and monitor reproducible experiments using administrator-approved datasets.",
@@ -41,6 +43,160 @@ const pageDescriptions = {
   Billing: "Manage your SentinelAI plan, M-Pesa payments and subscription history.",
   "User management": "Manage workspace accounts and role assignments using protected administration.",
 };
+
+
+const pageDemoGuides = {
+  "Demo walkthrough": {
+    purpose: "A four-minute guided tour that connects the pages into one evidence-led workflow.",
+    show: "Follow the short sequence below. Use the live workspace values; do not create records just to make the dashboard look busy.",
+    say: "SentinelAI connects dataset governance, model evaluation and human-led security review. It reports what has actually been recorded.",
+    next: "Start with Overview, then follow the sequence in this guide."
+  },
+  Overview: {
+    purpose: "The workspace control centre. It summarises registered datasets, approval stages, experiments, alerts and worker health.",
+    show: "Point to the operational counts and the worker health indicator. Click a metric to open its underlying records.",
+    say: "This page gives an evidence-based snapshot of the workspace. A registered dataset is not the same as an approved dataset, and a worker check-in is not proof that a job completed.",
+    next: "Open Datasets to show where the research evidence begins."
+  },
+  Datasets: {
+    purpose: "The dataset registry stores the source, file identity, schema, checksum, label field and validation state.",
+    show: "Use the existing TON_IoT and CICIDS2017 records. Show the file name, row and feature counts, target field, checksum and approval status. Do not upload duplicates.",
+    say: "The registry makes the data source traceable. Passing structural checks only means the file can be inspected; it does not mean the data is safe from research leakage or approved for training.",
+    next: "Open Dataset Research Audit and explain the review findings."
+  },
+  "Detection runs": {
+    purpose: "This is the controlled experiment queue. It accepts only a dataset that has passed the separate human research-approval gate.",
+    show: "Show the run configuration fields and the worker status. If no dataset is approved, explain why the queue is correctly unavailable.",
+    say: "Before training, SentinelAI requires an exact benign label, provenance and a documented keep-or-exclude decision for flagged features. We do not guess these values or train an unapproved dataset.",
+    next: "Explain how a completed run would produce evaluation results and alerts."
+  },
+  "Threat alerts": {
+    purpose: "This queue contains persisted alerts created by completed workspace detection runs.",
+    show: "If there are no alerts, show the empty state and the link back to Detection runs. Do not add invented alerts.",
+    say: "An alert is a model-generated signal for analyst review, not proof of an attack. Repository benchmark examples do not automatically become production workspace alerts.",
+    next: "For the separate IDS pipeline, open Live sensor findings."
+  },
+  "Live sensor findings": {
+    purpose: "This page displays explicit IDS alert events received from registered Suricata sensors.",
+    show: "Only show findings that were actually accepted and persisted. If empty, explain that no live sensor finding has yet been verified in this workspace.",
+    say: "This is separate from the offline machine-learning experiment. A valid Suricata signature alert can create a finding; ordinary flow telemetry is not automatically called malicious.",
+    next: "Open Network sensors to show how an authorised sensor is registered."
+  },
+  "Network sensors": {
+    purpose: "This page registers and revokes authorised Suricata sensor credentials and shows sensor check-in activity.",
+    show: "Show sensor name, active state and last-seen time. Never reveal or regenerate a token during the presentation.",
+    say: "The token is displayed once and must stay secret. Sensor integration requires an authorised host running Suricata and the forwarder; this dashboard does not capture packets or block traffic.",
+    next: "Open Live sensor findings only if an accepted event exists."
+  },
+  Investigations: {
+    purpose: "Investigations let an analyst document notes, status and an explicit outcome for a persisted alert.",
+    show: "Open an existing case if one exists. Otherwise show the empty state and explain that a case must be linked to a real alert.",
+    say: "The analyst records whether the signal is a true positive, false positive or inconclusive. This preserves human judgement instead of treating every alert as confirmed compromise.",
+    next: "Open Audit trail to show how actions are recorded."
+  },
+  "Threat analytics": {
+    purpose: "Analytics summarise persisted runs, alerts and investigations from this workspace.",
+    show: "Point out that charts are driven by saved records. If there is no alert activity, the empty chart is the truthful result.",
+    say: "The platform does not manufacture activity to fill a chart. Trends become meaningful only after real, recorded workflow activity exists.",
+    next: "Open Model evaluation to discuss measured model performance."
+  },
+  "Dataset Research Audit": {
+    purpose: "This page checks dataset quality and highlights risks that can make an intrusion-detection benchmark misleading.",
+    show: "Select TON_IoT. Explain the recorded audit: 211,043 rows examined; 20,569 exact duplicate rows and repeated feature vectors; zero conflicting-label groups; 16 numeric columns reviewed with no missing or infinite values in those columns.",
+    say: "These are audit findings, not model results. Duplicate patterns and identifier-like fields need human review. The audit does not prove that temporal, host, capture or scenario leakage is absent, and it does not approve or train the dataset.",
+    next: "Open Detection runs to show the approval gate and experiment inputs."
+  },
+  "Model evaluation": {
+    purpose: "Evaluation reports held-out metrics from completed workspace runs and separates them from exploratory CI benchmarks.",
+    show: "If no production run is complete, show that state. You may reference the historical CI report only with its dataset, split and limitations clearly stated.",
+    say: "Accuracy alone is not enough. We look at class-level precision and recall, macro-F1, false-positive behaviour and throughput on a defined test partition.",
+    next: "Open Model comparison to explain when two results can and cannot be compared."
+  },
+  "Model comparison": {
+    purpose: "This page compares completed experiments and provides clearly labelled cross-dataset benchmark context.",
+    show: "Explain that CICIDS2017 and UNSW-NB15 use different datasets and evaluation protocols. Do not rank their scores as a direct head-to-head contest.",
+    say: "A fair comparison needs the same data, split design, feature policy and evaluation method. Results from different captures answer different questions.",
+    next: "Open Explainability to show how a model's output can be inspected."
+  },
+  Explainability: {
+    purpose: "Explainability presents bounded SHAP explanations for selected predictions from completed experiments.",
+    show: "Only show an explanation linked to a real completed run. If none exists, show the page's empty state rather than a fabricated feature ranking.",
+    say: "SHAP helps describe which features influenced a model output. It does not prove causation, validate the dataset or replace an analyst's investigation.",
+    next: "Open Research reports to show how recorded evidence can be exported."
+  },
+  "Research reports": {
+    purpose: "Reports export persisted workspace metrics, alerts, audit events and dataset findings, while linking to repository CI evidence.",
+    show: "Point out which export buttons are enabled. Distinguish workspace records from historical CI benchmark summaries.",
+    say: "The report keeps the evidence and its context together. Historical benchmark figures are exploratory results, not live production detections.",
+    next: "Open System health and close with the current operational limits."
+  },
+  "Audit trail": {
+    purpose: "The audit trail provides a read-only history of recorded workspace actions and decisions.",
+    show: "Show timestamps, actor, action and affected record. Do not imply an event exists if the list is empty.",
+    say: "The audit history helps reviewers trace who changed a record and when. It supports accountability across the research and analyst workflow.",
+    next: "Open System health to verify which services are currently available."
+  },
+  "System health": {
+    purpose: "System health checks the API, database and background worker using current health responses.",
+    show: "Read the live status exactly as displayed. In particular, distinguish a stale heartbeat from an online worker and a successful job.",
+    say: "The API and database can be reachable while the ML worker is not verified. A heartbeat is a check-in, not proof of successful model training.",
+    next: "Return to Overview for the final summary."
+  },
+  Billing: {
+    purpose: "Billing displays plan options and payment history for the signed-in workspace.",
+    show: "For a short public demo, skip this page. If asked, show plan names only and keep payment references and phone numbers private.",
+    say: "Billing is separate from the core research workflow. I am not demonstrating a payment transaction as part of this security-system walkthrough.",
+    next: "Return to Overview."
+  },
+  "User management": {
+    purpose: "Administrators use this page to review workspace accounts and role assignments.",
+    show: "Show role-based access only if the signed-in account is authorised. Do not expose personal account details.",
+    say: "Access is role-controlled. Research approval and operational administration are restricted actions, not open to every user.",
+    next: "Return to Overview."
+  }
+};
+
+function PageDemoGuide({ page }) {
+  const guide = pageDemoGuides[page];
+  if (!guide) return null;
+  return <section className="content-panel demo-guide-panel" aria-label={`${page} presentation guide`}>
+    <div className="panel-heading">
+      <div><h3>How to present this page</h3><p>Presenter notes · use the live records currently shown below.</p></div>
+      <span className="section-note">DEMO GUIDE</span>
+    </div>
+    <div className="demo-guide-grid">
+      <article><small>WHAT THIS PAGE DOES</small><p>{guide.purpose}</p></article>
+      <article><small>WHAT TO SHOW</small><p>{guide.show}</p></article>
+      <article><small>WHAT TO SAY</small><p>{guide.say}</p></article>
+      <article><small>NEXT STEP</small><p>{guide.next}</p></article>
+    </div>
+    <p className="upload-hint">Demo integrity: sample or historical benchmark evidence must remain labelled as such. Empty states and unavailable services are not to be replaced with invented records.</p>
+  </section>;
+}
+
+function DemoWalkthroughPage({ onNavigate }) {
+  const steps = [
+    ["00:00–00:30", "Overview", "Introduce SentinelAI as an evidence-led network-intrusion research and analyst-review platform. Show the real workspace counts and current worker status."],
+    ["00:30–01:00", "Datasets", "Show the existing TON_IoT and CICIDS2017 entries, their provenance, file details and review status. Do not upload them again."],
+    ["01:00–01:50", "Dataset Research Audit", "Use the TON_IoT audit to explain duplicates, feature checks and why human leakage review is required before approval."],
+    ["01:50–02:30", "Detection runs + Model evaluation", "Show the approval gate and run configuration. If no approved dataset or completed run exists, explain that training is intentionally blocked."],
+    ["02:30–03:10", "Explainability + Research reports", "Explain SHAP's role and show only real run outputs. Separate historical CI benchmark evidence from workspace records."],
+    ["03:10–03:40", "Threat alerts + Investigations", "Explain that alerts require persisted detections and analyst review. Do not create fake alerts or cases."],
+    ["03:40–04:10", "Network sensors + Live sensor findings", "Explain the optional Suricata path. Show only accepted events; hide credentials and be clear that traffic is not blocked."],
+    ["04:10–04:30", "Audit trail + System health", "Close with traceability and the exact current API, database and worker status. Return to Overview."]
+  ];
+  return <section className="content-panel">
+    <div className="panel-heading"><div><h3>Your four-and-a-half-minute presentation</h3><p>Follow this sequence. Each step opens the page and gives you one simple thing to explain.</p></div><span className="section-note">4:30 MINUTES</span></div>
+    <div className="demo-walkthrough-list">
+      {steps.map(([time, page, detail], index) => <article className="demo-walkthrough-step" key={page}>
+        <span className="demo-step-number">{String(index + 1).padStart(2, "0")}</span>
+        <div className="demo-step-copy"><small>{time}</small><h3>{page}</h3><p>{detail}</p></div>
+        <button className="secondary-button" type="button" onClick={() => onNavigate(page.split(" + ")[0])}>Open page →</button>
+      </article>)}
+    </div>
+    <div className="analytics-card demo-closing"><h3>Closing statement</h3><p>“SentinelAI brings dataset governance, explainable model evaluation and analyst review into one traceable workflow. It is designed to make security signals easier to question and investigate, while keeping the limits of the evidence visible. It supports human decisions; it does not automatically block network traffic.”</p></div>
+  </section>;
+}
 
 function readCookie(name) {
   const prefix = `${name}=`;
@@ -645,9 +801,11 @@ function App() {
         <section className="page-content">
           <div className="eyebrow"><span className="eyebrow-line" /> WORKSPACE / {pageSection}</div>
           <div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageDescriptions[active] || "Evidence-led network security workspace."}</p></div><span className="build-tag">OPERATIONAL PLATFORM</span></div>
+          <PageDemoGuide page={active} />
           {error && <div className="notice error-notice" role="alert">{error}</div>}
           {notice && <div className="notice success-notice" role="status">{notice}</div>}
 
+          {active === "Demo walkthrough" && <DemoWalkthroughPage onNavigate={navigateTo} />}
           {active === "Overview" && <OverviewPage overview={overview} apiStatus={apiStatus} datasets={datasets} runs={runs} alerts={alerts} systemHealth={systemHealth} onNavigate={navigateTo} />}
           {active === "Datasets" && <section className="content-panel">
             <div className="panel-heading"><div><h3>Dataset registry</h3><p>Upload a labelled CSV for private storage, structural inspection and provenance recording. An administrator must approve the feature/leakage review before it can be used in a run.</p></div></div>
