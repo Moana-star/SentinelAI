@@ -3,6 +3,7 @@ from datetime import timedelta
 import hashlib
 import hmac
 import logging
+import secrets
 
 from vercel.blob import sync as blob_storage
 
@@ -21,7 +22,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
-from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, NetworkSensor, LiveTelemetryEvent, WorkerHeartbeat
+from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, NetworkSensor, LiveTelemetryEvent, WorkerHeartbeat, LiveThreatFinding, LiveThreatInvestigation
 from .permissions import (
     IsAdministrator,
     IsAnalystOrAdmin,
@@ -674,6 +675,189 @@ def confirm_password_reset(request):
     return Response({"reset": True, "detail": "Your password has been updated. You can now sign in."})
 
 
+def classify_live_event(event):
+    """Create a finding only for an explicit Suricata IDS alert; do not guess from IPs."""
+    payload = event.payload if isinstance(event.payload, dict) else {}
+    alert_data = payload.get("alert") if isinstance(payload.get("alert"), dict) else {}
+    signature = str(alert_data.get("signature") or payload.get("signature") or "").strip()
+    if (event.event_type or "").casefold() != "alert" and not signature and not alert_data:
+        return None
+    raw_severity = alert_data.get("severity", payload.get("severity", 3))
+    try:
+        raw_severity = int(raw_severity)
+    except (TypeError, ValueError):
+        raw_severity = 3
+    severity = Alert.Severity.CRITICAL if raw_severity <= 1 else (
+        Alert.Severity.HIGH if raw_severity == 2 else Alert.Severity.MEDIUM
+    )
+    rule_id = str(alert_data.get("signature_id") or payload.get("signature_id") or "SURICATA-ALERT")[:100]
+    title = (signature or str(alert_data.get("category") or "Suricata IDS alert"))[:200]
+    evidence = {
+        "source": "authorised_sensor_suricata_alert",
+        "rule_id": rule_id,
+        "signature": signature or None,
+        "category": alert_data.get("category") or payload.get("category"),
+        "sensor_severity": raw_severity,
+        "observed_at": event.observed_at.isoformat(),
+        "source_ip": event.source_ip,
+        "destination_ip": event.destination_ip,
+        "source_port": event.source_port,
+        "destination_port": event.destination_port,
+        "protocol": event.protocol,
+        "explanation": "The registered sensor emitted an explicit IDS rule alert. Severity is mapped from the sensor rule; it is not a calibrated ML probability or independent proof of compromise.",
+    }
+    return LiveThreatFinding.objects.get_or_create(
+        event=event,
+        defaults={"sensor": event.sensor, "rule_id": rule_id, "title": title,
+                  "severity": severity, "explanation": evidence},
+    )
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAnalystOrAdmin])
+def manage_network_sensors(request):
+    """List owned sensors or register one and reveal its token exactly once."""
+    is_admin = request.user.is_staff or request.user.is_superuser or request.user.groups.filter(name="Administrator").exists()
+    queryset = NetworkSensor.objects.all() if is_admin else NetworkSensor.objects.filter(owner=request.user)
+    if request.method == "GET":
+        return Response([{
+            "id": str(sensor.pk), "name": sensor.name, "active": sensor.active,
+            "last_seen_at": sensor.last_seen_at.isoformat() if sensor.last_seen_at else None,
+            "created_at": sensor.created_at.isoformat(),
+        } for sensor in queryset])
+    name = request.data.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
+        return Response({"detail": "Sensor name is required and must be 120 characters or fewer."}, status=400)
+    token = secrets.token_urlsafe(32)
+    sensor = NetworkSensor.objects.create(
+        owner=request.user, name=name.strip(),
+        token_sha256=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+    )
+    AuditEvent.objects.create(
+        actor=request.user, action=AuditEvent.Action.CREATE,
+        entity_type="NetworkSensor", entity_id=str(sensor.pk),
+        summary=f"Registered network sensor: {sensor.name}",
+        metadata={"active": sensor.active},
+    )
+    return Response({
+        "id": str(sensor.pk), "name": sensor.name, "active": sensor.active,
+        "created_at": sensor.created_at.isoformat(), "sensor_token": token,
+        "token_notice": "Copy this token now. It is stored only as a SHA-256 hash and cannot be shown again.",
+    }, status=201)
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAnalystOrAdmin])
+def update_network_sensor(request, sensor_id):
+    is_admin = request.user.is_staff or request.user.is_superuser or request.user.groups.filter(name="Administrator").exists()
+    sensor_query = NetworkSensor.objects.filter(pk=sensor_id)
+    if not is_admin:
+        sensor_query = sensor_query.filter(owner=request.user)
+    sensor = sensor_query.first()
+    if sensor is None:
+        return Response({"detail": "Sensor not found."}, status=404)
+    if request.data.get("active") is not False:
+        return Response({"detail": "Only explicit deactivation is supported. Register a new sensor to issue a replacement token."}, status=400)
+    sensor.active = False
+    sensor.save(update_fields=["active", "updated_at"])
+    AuditEvent.objects.create(
+        actor=request.user, action=AuditEvent.Action.STATUS_CHANGE,
+        entity_type="NetworkSensor", entity_id=str(sensor.pk),
+        summary=f"Deactivated network sensor: {sensor.name}",
+        metadata={"active": False},
+    )
+    return Response({"id": str(sensor.pk), "name": sensor.name, "active": sensor.active})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAnalystOrAdmin])
+def live_threat_findings(request):
+    is_admin = request.user.is_staff or request.user.is_superuser or request.user.groups.filter(name="Administrator").exists()
+    findings = LiveThreatFinding.objects.select_related("sensor", "event")
+    if not is_admin:
+        findings = findings.filter(sensor__owner=request.user)
+    if request.method == "GET":
+        rows = []
+        for finding in findings.select_related("investigation")[:500]:
+            investigation = getattr(finding, "investigation", None)
+            rows.append({
+                "id": str(finding.pk), "sensor": finding.sensor.name, "event_id": finding.event.event_id,
+                "title": finding.title, "rule_id": finding.rule_id, "severity": finding.severity,
+                "status": finding.status, "explanation": finding.explanation,
+                "created_at": finding.created_at.isoformat(),
+                "investigation": ({
+                    "id": str(investigation.pk), "outcome": investigation.outcome,
+                    "notes": investigation.notes, "evidence": investigation.evidence,
+                } if investigation else None),
+            })
+        return Response(rows)
+    finding_query = LiveThreatFinding.objects.filter(pk=request.data.get("finding"))
+    if not is_admin:
+        finding_query = finding_query.filter(sensor__owner=request.user)
+    finding = finding_query.first()
+    if finding is None:
+        return Response({"detail": "A valid live finding is required."}, status=400)
+    investigation, created = LiveThreatInvestigation.objects.get_or_create(
+        finding=finding,
+        defaults={"assigned_to": request.user, "notes": str(request.data.get("notes", ""))[:10000]},
+    )
+    if not created:
+        return Response({"detail": "An investigation already exists.", "id": str(investigation.pk)}, status=409)
+    finding.status = LiveThreatFinding.Status.INVESTIGATING
+    finding.save(update_fields=["status", "updated_at"])
+    AuditEvent.objects.create(
+        actor=request.user, action=AuditEvent.Action.CREATE,
+        entity_type="LiveThreatInvestigation", entity_id=str(investigation.pk),
+        summary="Opened investigation for live sensor finding",
+        metadata={"finding_id": str(finding.pk), "sensor_id": str(finding.sensor_id)},
+    )
+    return Response({"id": str(investigation.pk), "finding": str(finding.pk),
+                     "outcome": investigation.outcome, "notes": investigation.notes}, status=201)
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAnalystOrAdmin])
+def update_live_investigation(request, investigation_id):
+    investigation_query = LiveThreatInvestigation.objects.select_related("finding", "finding__sensor").filter(pk=investigation_id)
+    is_admin = request.user.is_staff or request.user.is_superuser or request.user.groups.filter(name="Administrator").exists()
+    if not is_admin:
+        investigation_query = investigation_query.filter(finding__sensor__owner=request.user)
+    investigation = investigation_query.first()
+    if investigation is None:
+        return Response({"detail": "Investigation not found."}, status=404)
+    notes = request.data.get("notes")
+    outcome = request.data.get("outcome")
+    if notes is not None:
+        if not isinstance(notes, str) or len(notes) > 10000:
+            return Response({"detail": "notes must be text up to 10,000 characters."}, status=400)
+        investigation.notes = notes
+    if outcome is not None:
+        allowed = {v for v, _ in LiveThreatInvestigation.Outcome.choices}
+        if outcome not in allowed:
+            return Response({"detail": "Invalid outcome."}, status=400)
+        investigation.outcome = outcome
+        if outcome == "true_positive":
+            investigation.finding.status = LiveThreatFinding.Status.RESOLVED
+        elif outcome == "false_positive":
+            investigation.finding.status = LiveThreatFinding.Status.FALSE_POSITIVE
+        investigation.finding.save(update_fields=["status", "updated_at"])
+    evidence = request.data.get("evidence")
+    if evidence is not None:
+        if not isinstance(evidence, list) or len(evidence) > 50 or any(not isinstance(x, dict) for x in evidence):
+            return Response({"detail": "evidence must be a list of at most 50 objects."}, status=400)
+        investigation.evidence = evidence
+    investigation.save()
+    AuditEvent.objects.create(
+        actor=request.user, action=AuditEvent.Action.UPDATE,
+        entity_type="LiveThreatInvestigation", entity_id=str(investigation.pk),
+        summary="Updated live threat investigation",
+        metadata={"finding_id": str(investigation.finding_id), "outcome": investigation.outcome},
+    )
+    return Response({"id": str(investigation.pk), "finding": str(investigation.finding_id),
+                     "outcome": investigation.outcome, "notes": investigation.notes,
+                     "evidence": investigation.evidence})
+
+
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 @throttle_classes([AnonRateThrottle])
@@ -737,6 +921,9 @@ def ingest_live_telemetry(request):
                 )
                 accepted += int(created)
                 duplicates += int(not created)
+                if created:
+                    stored_event = LiveTelemetryEvent.objects.get(sensor=sensor, event_id=event_id)
+                    classify_live_event(stored_event)
             except (ValueError, TypeError) as exc:
                 errors.append({"index": index, "detail": str(exc)})
         sensor.last_seen_at = timezone.now()
@@ -747,6 +934,6 @@ def ingest_live_telemetry(request):
         "duplicates": duplicates,
         "rejected": len(errors),
         "errors": errors[:20],
-        "processing": "ingested_pending_detection",
-        "note": "Ingestion stores authorised telemetry; it does not itself classify traffic or block connections.",
+        "processing": "ingested_and_rule_triaged",
+        "note": "Explicit Suricata IDS alerts create explainable findings. Other flows are stored without being labelled malicious; SentinelAI does not block traffic.",
     }, status=202 if accepted or duplicates else 400)

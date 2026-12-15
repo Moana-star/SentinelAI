@@ -18,6 +18,10 @@ from .views import (
     session_logout,
     session_status,
     ingest_live_telemetry,
+    live_threat_findings,
+    manage_network_sensors,
+    update_network_sensor,
+    update_live_investigation,
 )
 
 router = DefaultRouter()
@@ -30,6 +34,10 @@ router.register("audit-events", AuditEventViewSet, basename="audit-event")
 urlpatterns = [
     path("health/", health_check, name="health-check"),
     path("sensors/ingest/", ingest_live_telemetry, name="live-telemetry-ingest"),
+    path("sensors/", manage_network_sensors, name="network-sensors"),
+    path("sensors/<uuid:sensor_id>/", update_network_sensor, name="network-sensor-update"),
+    path("live-findings/", live_threat_findings, name="live-threat-findings"),
+    path("live-investigations/<uuid:investigation_id>/", update_live_investigation, name="live-threat-investigation-update"),
     path("overview/", overview, name="overview"),
     path("auth/csrf/", csrf_cookie, name="auth-csrf"),
     path("auth/session/", session_status, name="auth-session"),

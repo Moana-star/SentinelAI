@@ -8,6 +8,8 @@ const navigation = [
   { section: "SECURITY OPERATIONS", label: "Datasets", icon: "▤" },
   { section: "SECURITY OPERATIONS", label: "Detection runs", icon: "⌁" },
   { section: "SECURITY OPERATIONS", label: "Threat alerts", icon: "⚑" },
+  { section: "SECURITY OPERATIONS", label: "Live sensor findings", icon: "⌁" },
+  { section: "SECURITY OPERATIONS", label: "Network sensors", icon: "⌖" },
   { section: "SECURITY OPERATIONS", label: "Investigations", icon: "⌕" },
   { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
   { section: "RESEARCH & EVALUATION", label: "Dataset Research Audit", icon: "⌗" },
@@ -25,6 +27,8 @@ const pageDescriptions = {
   Datasets: "Register private network-flow datasets and track validation, provenance and approval.",
   "Detection runs": "Queue and monitor reproducible experiments using administrator-approved datasets.",
   "Threat alerts": "Review model-generated signals and record their triage status.",
+  "Live sensor findings": "Review explicit IDS alerts from authorised network sensors and open auditable investigations.",
+  "Network sensors": "Register authorised Suricata sensors, rotate access by revoking old registrations, and configure secure telemetry forwarding.",
   Investigations: "Document analyst decisions, evidence and outcomes for individual alerts.",
   "Threat analytics": "Explore trends calculated from persisted workspace alerts and investigations.",
   "Dataset Research Audit": "Inspect dataset quality, duplicate patterns and potential scenario-related risks.",
@@ -229,6 +233,10 @@ function App() {
   const [runs, setRuns] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [investigations, setInvestigations] = useState([]);
+  const [liveFindings, setLiveFindings] = useState([]);
+  const [networkSensors, setNetworkSensors] = useState([]);
+  const [sensorName, setSensorName] = useState("");
+  const [issuedSensorToken, setIssuedSensorToken] = useState("");
   const [auditEvents, setAuditEvents] = useState([]);
   const [systemHealth, setSystemHealth] = useState(null);
   const [billingData, setBillingData] = useState(null);
@@ -284,6 +292,12 @@ function App() {
       } else if (active === "Threat alerts") {
         const data = await apiRequest("/alerts/");
         setAlerts(data.results || data);
+      } else if (active === "Live sensor findings") {
+        const data = await apiRequest("/live-findings/");
+        setLiveFindings(data.results || data);
+      } else if (active === "Network sensors") {
+        const data = await apiRequest("/sensors/");
+        setNetworkSensors(data.results || data);
       } else if (active === "Investigations") {
         const data = await apiRequest("/investigations/");
         setInvestigations(data.results || data);
@@ -434,6 +448,77 @@ function App() {
         setNotice("The dataset remains registered. Inspection has not yet completed; check the inspection details before retrying.");
       }
     } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function revokeNetworkSensor(sensor) {
+    if (!window.confirm(`Deactivate sensor "${sensor.name}"? Its current token will stop working.`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest(`/sensors/${sensor.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: false }),
+      });
+      setNotice("Sensor deactivated. Its token can no longer submit telemetry.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function registerNetworkSensor(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice(""); setIssuedSensorToken("");
+    try {
+      const result = await apiRequest("/sensors/", {
+        method: "POST",
+        body: JSON.stringify({ name: sensorName }),
+      });
+      setSensorName("");
+      setIssuedSensorToken(result.sensor_token);
+      setNotice("Sensor registered. Copy the token now; it will not be displayed again.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function openLiveInvestigation(finding) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest("/live-findings/", {
+        method: "POST",
+        body: JSON.stringify({
+          finding: finding.id,
+          notes: "Review the originating IDS signature, validate the affected endpoints with the network owner, and preserve supporting sensor evidence.",
+        }),
+      });
+      setNotice("Live sensor investigation opened and recorded in the audit trail.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function updateLiveInvestigation(finding, event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true); setError(""); setNotice("");
+    try {
+      let evidence = [];
+      const evidenceText = String(form.get("evidence") || "").trim();
+      if (evidenceText) {
+        evidence = JSON.parse(evidenceText);
+        if (!Array.isArray(evidence)) throw new Error("Evidence must be a JSON array.");
+      }
+      await apiRequest(`/live-investigations/${finding.investigation.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          outcome: String(form.get("outcome") || "pending"),
+          notes: String(form.get("notes") || ""),
+          evidence,
+        }),
+      });
+      setNotice("Live investigation updated and recorded in the audit trail.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message || "Could not update the live investigation."); }
     finally { setBusy(false); }
   }
 
@@ -613,6 +698,59 @@ function App() {
               { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "actions", label: "Review", render: (r) => <select aria-label={`Update alert ${r.id}`} value={r.status} disabled={busy || isResearchEvaluator} onChange={(e) => updateAlert(r, e.target.value)}><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select> },
             ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified production detection run produces them. Repository CI benchmarks do not populate this queue." actionLabel="Open detection runs" onAction={() => navigateTo("Detection runs")} />
+          </section>}
+
+          {active === "Network sensors" && <section className="content-panel">
+            <div className="panel-heading"><div><h3>Authorised network sensors</h3><p>Register a Suricata sensor running on a network you own or are authorised to monitor. The access token is shown once and stored server-side only as a SHA-256 hash.</p></div></div>
+            <form className="workflow-form compact-form" onSubmit={registerNetworkSensor}>
+              <label className="wide-field">Sensor name<input required maxLength="120" value={sensorName} onChange={(event) => setSensorName(event.target.value)} placeholder="Kisii lab gateway · Suricata" /></label>
+              <button className="primary-button" type="submit" disabled={busy || !sensorName.trim()}>{busy ? "Registering…" : "Register sensor"} <span>→</span></button>
+            </form>
+            {issuedSensorToken && <div className="analytics-card">
+              <h3>One-time sensor token</h3>
+              <p>Copy this token and store it in a protected environment variable on the authorised sensor host. SentinelAI cannot display it again.</p>
+              <pre className="token-display">{issuedSensorToken}</pre>
+              <button className="secondary-button" type="button" onClick={async () => { try { await navigator.clipboard.writeText(issuedSensorToken); setNotice("Sensor token copied."); } catch { setError("Clipboard access was blocked. Select and copy the token manually."); } }}>Copy token</button>
+            </div>}
+            <div className="analytics-card">
+              <h3>Configure the Suricata forwarder</h3>
+              <p>On the authorised Linux host, install Suricata and Python, then run the forwarder from the SentinelAI repository. Keep the token out of source control and shell history.</p>
+              <pre>{'export SENTINELAI_API_URL="https://sentinelai-kbdsf0xm7-naom6083-2980.vercel.app"\nexport SENTINELAI_SENSOR_TOKEN="<paste-one-time-token>"\npython tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json --follow'}</pre>
+              <p className="upload-hint">The forwarder submits Suricata EVE alert and flow records over HTTPS. Explicit IDS alert events create findings; ordinary flows are retained as telemetry and are not automatically called malicious. No traffic is blocked.</p>
+            </div>
+            <DataTable columns={[
+              { key: "name", label: "Sensor" },
+              { key: "active", label: "Status", render: (r) => <span className="state-pill">{r.active ? "active" : "disabled"}</span> },
+              { key: "last_seen_at", label: "Last seen", render: (r) => r.last_seen_at ? new Date(r.last_seen_at).toLocaleString() : "Not connected yet" },
+              { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "actions", label: "Access", render: (r) => r.active ? <button className="small-action danger-action" type="button" disabled={busy} onClick={() => revokeNetworkSensor(r)}>Revoke token</button> : "Revoked" },
+            ]} rows={networkSensors} emptyTitle="No sensors registered" emptyDetail="Register a sensor above before configuring the Suricata forwarder." />
+          </section>}
+
+          {active === "Live sensor findings" && <section className="content-panel">
+            <div className="panel-heading"><div><h3>Live network IDS findings</h3><p>Findings originate from explicit alerts emitted by registered Suricata sensors. Severity reflects the sensor rule, not a calibrated probability or independent proof of compromise.</p></div></div>
+            <DataTable columns={[
+              { key: "title", label: "IDS signature" },
+              { key: "severity", label: "Severity", render: (r) => <span className={`severity-pill ${r.severity}`}>{r.severity}</span> },
+              { key: "sensor", label: "Sensor" },
+              { key: "rule_id", label: "Rule ID" },
+              { key: "status", label: "Status" },
+              { key: "created_at", label: "Received", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "actions", label: "Investigation", render: (r) => <button className="secondary-button" type="button" disabled={busy || r.status !== "new"} onClick={() => openLiveInvestigation(r)}>Open case</button> },
+            ]} rows={liveFindings} emptyTitle="No live IDS findings yet" emptyDetail="Connect an authorised Suricata sensor and forward EVE alert events. Ordinary flow events are stored but are not automatically labelled malicious." />
+            {liveFindings.map((finding) => <details className="content-panel" key={finding.id}>
+              <summary>{finding.title} · {finding.rule_id} · {finding.investigation ? "Case open" : "No case yet"}</summary>
+              <pre>{JSON.stringify(finding.explanation, null, 2)}</pre>
+              {finding.investigation && <form className="workflow-form compact-form" onSubmit={(event) => updateLiveInvestigation(finding, event)}>
+                <label>Investigation outcome<select name="outcome" defaultValue={finding.investigation.outcome}>
+                  <option value="pending">Pending review</option><option value="true_positive">True positive</option><option value="false_positive">False positive</option><option value="inconclusive">Inconclusive</option>
+                </select></label>
+                <label className="wide-field">Analyst notes<textarea name="notes" rows="3" defaultValue={finding.investigation.notes || ""} /></label>
+                <label className="wide-field">Evidence references (JSON array)<textarea name="evidence" rows="3" defaultValue={JSON.stringify(finding.investigation.evidence || [], null, 2)} spellCheck="false" /></label>
+                <p className="upload-hint wide-field">These are structured evidence references only. File uploads, private evidence-object storage and malware scanning are not yet connected to this live sensor case workflow.</p>
+                <button className="primary-button" type="submit" disabled={busy}>Save investigation <span>→</span></button>
+              </form>}
+            </details>)}
           </section>}
 
           {active === "Investigations" && <section className="content-panel">

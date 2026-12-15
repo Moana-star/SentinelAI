@@ -277,3 +277,38 @@ class WorkerHeartbeat(models.Model):
 
     def __str__(self):
         return f"{self.worker_name} · {self.last_seen_at or 'not yet seen'}"
+
+class LiveThreatFinding(TimestampedModel):
+    """Explainable finding emitted by an authorised sensor IDS alert."""
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        INVESTIGATING = "investigating", "Investigating"
+        RESOLVED = "resolved", "Resolved"
+        FALSE_POSITIVE = "false_positive", "False positive"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.OneToOneField(LiveTelemetryEvent, on_delete=models.CASCADE, related_name="finding")
+    sensor = models.ForeignKey(NetworkSensor, on_delete=models.CASCADE, related_name="findings")
+    rule_id = models.CharField(max_length=100)
+    title = models.CharField(max_length=200)
+    severity = models.CharField(max_length=12, choices=Alert.Severity.choices)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
+    explanation = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "severity", "created_at"], name="api_livefind_status_2f21a1_idx")]
+
+class LiveThreatInvestigation(TimestampedModel):
+    class Outcome(models.TextChoices):
+        PENDING = "pending", "Pending"
+        TRUE_POSITIVE = "true_positive", "True positive"
+        FALSE_POSITIVE = "false_positive", "False positive"
+        INCONCLUSIVE = "inconclusive", "Inconclusive"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    finding = models.OneToOneField(LiveThreatFinding, on_delete=models.CASCADE, related_name="investigation")
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    outcome = models.CharField(max_length=20, choices=Outcome.choices, default=Outcome.PENDING)
+    notes = models.TextField(blank=True)
+    evidence = models.JSONField(default=list, blank=True)
