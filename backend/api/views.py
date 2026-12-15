@@ -675,10 +675,6 @@ def confirm_password_reset(request):
     return Response({"reset": True, "detail": "Your password has been updated. You can now sign in."})
 
 
-@api_view(["POST"])
-@permission_classes([permissions.AllowAny])
-@throttle_classes([AnonRateThrottle])
-
 def classify_live_event(event):
     """Create a finding only for an explicit Suricata IDS alert; do not guess from IPs."""
     payload = event.payload if isinstance(event.payload, dict) else {}
@@ -854,6 +850,9 @@ def update_live_investigation(request, investigation_id):
                      "evidence": investigation.evidence})
 
 
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([AnonRateThrottle])
 def ingest_live_telemetry(request):
     """Accept bounded, authenticated flow batches from registered network sensors."""
     supplied = request.headers.get("X-Sentinel-Sensor-Token", "")
