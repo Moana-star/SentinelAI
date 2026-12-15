@@ -6,7 +6,7 @@ SentinelAI is a cybersecurity research platform for examining labelled network-f
 
 SentinelAI explores a practical question: **how can resource-efficient, explainable machine learning help security analysts identify suspicious network activity while making false alerts easier to measure, investigate, and challenge?**
 
-[Open the SentinelAI evaluator preview](https://sentinelai-9kwxy4e77-naom6083-2980.vercel.app) · [View the source code](https://github.com/Moana-star/SentinelAI) · [Read the submission-readiness report](docs/SUBMISSION_READINESS.md)
+[Open the SentinelAI evaluator preview](https://sentinelai-git-feature-guided-demo-presentation-naom6083-2980.vercel.app/) · [View the source code](https://github.com/Moana-star/SentinelAI) · [Read the submission-readiness report](docs/SUBMISSION_READINESS.md)
 
 > **What SentinelAI does today:** it supports offline analysis of labelled flow datasets and human-led review of model outputs. Registered Suricata sensors can forward authorised flow telemetry for storage and deduplication. That telemetry is **not** currently processed by a validated streaming-inference pipeline. SentinelAI is not a firewall, packet-capture engine, automated response system, or live threat-blocking service.
 
@@ -34,7 +34,7 @@ The aim is not to replace security professionals. It is to give them clearer evi
 | **Project** | SentinelAI |
 | **Research area** | Explainable machine learning for network intrusion detection |
 | **Research title** | *Design and Implementation of an Explainable and Resource-Efficient Machine Learning-Based Network Intrusion Detection System for Reducing False Security Alerts* |
-| **Application** | [SentinelAI evaluator preview](https://sentinelai-9kwxy4e77-naom6083-2980.vercel.app) |
+| **Application** | [SentinelAI evaluator preview](https://sentinelai-git-feature-guided-demo-presentation-naom6083-2980.vercel.app/) |
 | **Repository** | [Moana-star/SentinelAI](https://github.com/Moana-star/SentinelAI) |
 | **Primary languages** | Python and JavaScript |
 | **Core stack** | React, Django REST Framework, PostgreSQL, scikit-learn, SHAP |
@@ -175,7 +175,7 @@ The latest recorded full CI run for commit `cbfa936229f37141d5aadceb4e7b080840f0
 
 The stable evaluator preview is available at:
 
-**[https://sentinelai-9kwxy4e77-naom6083-2980.vercel.app](https://sentinelai-9kwxy4e77-naom6083-2980.vercel.app)**
+**[https://sentinelai-git-feature-guided-demo-presentation-naom6083-2980.vercel.app/](https://sentinelai-git-feature-guided-demo-presentation-naom6083-2980.vercel.app/)**
 
 The separate production deployment was behind the latest `main` revision in the last recorded readiness check. A newer deployment attempt was rejected after the Vercel account reached its daily deployment quota. Do not assume that the newest repository changes are present in production until a deployment for the intended commit is confirmed as READY.
 
