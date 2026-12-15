@@ -676,11 +676,18 @@ def confirm_password_reset(request):
 
 
 def classify_live_event(event):
-    """Create a finding only for an explicit Suricata IDS alert; do not guess from IPs."""
+    """Create a finding only for a structurally valid, explicit Suricata EVE alert."""
     payload = event.payload if isinstance(event.payload, dict) else {}
-    alert_data = payload.get("alert") if isinstance(payload.get("alert"), dict) else {}
-    signature = str(alert_data.get("signature") or payload.get("signature") or "").strip()
-    if (event.event_type or "").casefold() != "alert" and not signature and not alert_data:
+    # Never infer a threat from a flow record, even if its arbitrary payload
+    # happens to contain a field named "signature" or "alert".
+    if (event.event_type or "").casefold() != "alert":
+        return None
+    alert_data = payload.get("alert")
+    if not isinstance(alert_data, dict) or not alert_data:
+        return None
+    signature = str(alert_data.get("signature") or "").strip()
+    signature_id = alert_data.get("signature_id")
+    if not signature and signature_id in (None, ""):
         return None
     raw_severity = alert_data.get("severity", payload.get("severity", 3))
     try:
@@ -690,7 +697,7 @@ def classify_live_event(event):
     severity = Alert.Severity.CRITICAL if raw_severity <= 1 else (
         Alert.Severity.HIGH if raw_severity == 2 else Alert.Severity.MEDIUM
     )
-    rule_id = str(alert_data.get("signature_id") or payload.get("signature_id") or "SURICATA-ALERT")[:100]
+    rule_id = str(signature_id or "SURICATA-ALERT")[:100]
     title = (signature or str(alert_data.get("category") or "Suricata IDS alert"))[:200]
     evidence = {
         "source": "authorised_sensor_suricata_alert",
