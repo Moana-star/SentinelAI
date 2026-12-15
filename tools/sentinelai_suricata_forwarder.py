@@ -9,6 +9,7 @@ Usage:
   python tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json
 """
 import argparse
+import hashlib
 import json
 import os
 import time
@@ -36,17 +37,23 @@ def send(events):
 
 
 def convert(record):
-    if record.get("event_type") != "flow":
+    event_type = record.get("event_type")
+    if event_type not in {"flow", "alert"}:
         return None
-    flow_id = record.get("flow_id")
     timestamp = record.get("timestamp")
-    if not flow_id or not timestamp:
+    if not timestamp:
         return None
     flow = record.get("flow") or {}
+    alert = record.get("alert") or {}
+    if event_type == "alert" and not isinstance(alert, dict):
+        return None
+    event_id = hashlib.sha256(
+        json.dumps(record, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
     return {
-        "event_id": f"{flow_id}:{timestamp}",
+        "event_id": event_id,
         "observed_at": timestamp,
-        "event_type": "network_flow",
+        "event_type": "alert" if event_type == "alert" else "network_flow",
         "source_ip": record.get("src_ip"),
         "destination_ip": record.get("dest_ip"),
         "source_port": record.get("src_port"),
@@ -55,10 +62,10 @@ def convert(record):
         "payload": {
             "app_proto": record.get("app_proto"),
             "flow": flow,
+            "alert": alert if event_type == "alert" else {},
             "sensor_type": "suricata_eve",
         },
     }
-
 
 def main(path, follow=False):
     if not API.startswith("https://") or not TOKEN:
