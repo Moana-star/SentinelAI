@@ -1,0 +1,79 @@
+name: SentinelAI controlled Suricata production acceptance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinelai-suricata-acceptance
+  cancel-in-progress: false
+
+jobs:
+  controlled-suricata-ingestion:
+    name: Generate a benign Suricata alert and verify production ingestion
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Require a privately stored sensor token
+        env:
+          SENTINELAI_SENSOR_TOKEN: ${{ secrets.SENTINELAI_SENSOR_TOKEN }}
+        run: |
+          if [[ -z "$SENTINELAI_SENSOR_TOKEN" ]]; then
+            echo "::error::Add a fresh SENTINELAI_SENSOR_TOKEN repository Actions secret after revoking any exposed token."
+            exit 1
+          fi
+
+      - name: Install Suricata and Scapy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y suricata python3-scapy
+
+      - name: Generate a harmless controlled HTTP PCAP
+        run: |
+          /usr/bin/python3 tools/create_suricata_demo_pcap.py /tmp/sentinelai-demo.pcap
+          cat > /tmp/sentinelai-demo.rules <<'RULE'
+          alert http any any -> any any (msg:"SentinelAI controlled lab validation"; flow:established,to_server; content:"SENTINELAI-DEMO"; http_uri; sid:1000001; rev:1;)
+          RULE
+
+      - name: Run Suricata against the controlled PCAP
+        run: |
+          sudo suricata -T -c /etc/suricata/suricata.yaml -S /tmp/sentinelai-demo.rules
+          sudo suricata -c /etc/suricata/suricata.yaml -S /tmp/sentinelai-demo.rules -r /tmp/sentinelai-demo.pcap -l /tmp/sentinelai-suricata
+          test -s /tmp/sentinelai-suricata/eve.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          events = [json.loads(line) for line in Path("/tmp/sentinelai-suricata/eve.json").read_text().splitlines() if line.strip()]
+          alerts = [e for e in events if e.get("event_type") == "alert" and e.get("alert", {}).get("signature_id") == 1000001]
+          if not alerts:
+              raise SystemExit("Suricata did not emit the expected controlled demo alert.")
+          print(f"Suricata emitted {len(alerts)} controlled alert event(s).")
+          PY
+
+      - name: Forward Suricata EVE records to production
+        env:
+          SENTINELAI_API_URL: https://sentinelai-naom6083-2980.vercel.app
+          SENTINELAI_SENSOR_TOKEN: ${{ secrets.SENTINELAI_SENSOR_TOKEN }}
+        run: |
+          python3 tools/sentinelai_suricata_forwarder.py /tmp/sentinelai-suricata/eve.json | tee /tmp/sentinelai-forwarder-response.jsonl
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          responses = [json.loads(line) for line in Path("/tmp/sentinelai-forwarder-response.jsonl").read_text().splitlines() if line.strip()]
+          if not responses or not any(int(item.get("accepted", 0)) > 0 for item in responses):
+              raise SystemExit("Production API did not report any newly accepted telemetry events.")
+          print("Production API accepted newly generated Suricata telemetry.")
+          PY
+
+      - name: Summarise the controlled test
+        if: always()
+        run: |
+          echo "This workflow uses a benign synthetic PCAP and a local test signature."
+          echo "It proves the Suricata-to-production-ingestion path, not detection of a real-world attack or continuous monitoring."
