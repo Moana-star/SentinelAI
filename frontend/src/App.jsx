@@ -715,7 +715,7 @@ function App() {
             <div className="analytics-card">
               <h3>Configure the Suricata forwarder</h3>
               <p>On the authorised Linux host, install Suricata and Python, then run the forwarder from the SentinelAI repository. Keep the token out of source control and shell history.</p>
-              <pre>{'export SENTINELAI_API_URL="https://sentinelai-kbdsf0xm7-naom6083-2980.vercel.app"\nexport SENTINELAI_SENSOR_TOKEN="<paste-one-time-token>"\npython tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json --follow'}</pre>
+              <pre>{'export SENTINELAI_API_URL="https://sentinelai-naom6083-2980.vercel.app"\nexport SENTINELAI_SENSOR_TOKEN="<paste-one-time-token>"\npython tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json --follow'}</pre>
               <p className="upload-hint">The forwarder submits Suricata EVE alert and flow records over HTTPS. Explicit IDS alert events create findings; ordinary flows are retained as telemetry and are not automatically called malicious. No traffic is blocked.</p>
             </div>
             <DataTable columns={[
