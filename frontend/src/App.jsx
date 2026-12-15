@@ -451,6 +451,20 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function revokeNetworkSensor(sensor) {
+    if (!window.confirm(`Deactivate sensor "${sensor.name}"? Its current token will stop working.`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await apiRequest(`/sensors/${sensor.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: false }),
+      });
+      setNotice("Sensor deactivated. Its token can no longer submit telemetry.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
   async function registerNetworkSensor(event) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice(""); setIssuedSensorToken("");
@@ -684,6 +698,7 @@ function App() {
               { key: "active", label: "Status", render: (r) => <span className="state-pill">{r.active ? "active" : "disabled"}</span> },
               { key: "last_seen_at", label: "Last seen", render: (r) => r.last_seen_at ? new Date(r.last_seen_at).toLocaleString() : "Not connected yet" },
               { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
+              { key: "actions", label: "Access", render: (r) => r.active ? <button className="small-action danger-action" type="button" disabled={busy} onClick={() => revokeNetworkSensor(r)}>Revoke token</button> : "Revoked" },
             ]} rows={networkSensors} emptyTitle="No sensors registered" emptyDetail="Register a sensor above before configuring the Suricata forwarder." />
           </section>}
 
