@@ -497,6 +497,31 @@ function App() {
     finally { setBusy(false); }
   }
 
+  async function updateLiveInvestigation(finding, event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true); setError(""); setNotice("");
+    try {
+      let evidence = [];
+      const evidenceText = String(form.get("evidence") || "").trim();
+      if (evidenceText) {
+        evidence = JSON.parse(evidenceText);
+        if (!Array.isArray(evidence)) throw new Error("Evidence must be a JSON array.");
+      }
+      await apiRequest(`/live-investigations/${finding.investigation.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          outcome: String(form.get("outcome") || "pending"),
+          notes: String(form.get("notes") || ""),
+          evidence,
+        }),
+      });
+      setNotice("Live investigation updated and recorded in the audit trail.");
+      await loadWorkspace();
+    } catch (err) { setError(err.message || "Could not update the live investigation."); }
+    finally { setBusy(false); }
+  }
+
   async function submitInvestigation(event) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
@@ -713,7 +738,19 @@ function App() {
               { key: "created_at", label: "Received", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "actions", label: "Investigation", render: (r) => <button className="secondary-button" type="button" disabled={busy || r.status !== "new"} onClick={() => openLiveInvestigation(r)}>Open case</button> },
             ]} rows={liveFindings} emptyTitle="No live IDS findings yet" emptyDetail="Connect an authorised Suricata sensor and forward EVE alert events. Ordinary flow events are stored but are not automatically labelled malicious." />
-            {liveFindings.map((finding) => <details className="content-panel" key={finding.id}><summary>{finding.title} · {finding.rule_id}</summary><pre>{JSON.stringify(finding.explanation, null, 2)}</pre></details>)}
+            {liveFindings.map((finding) => <details className="content-panel" key={finding.id}>
+              <summary>{finding.title} · {finding.rule_id} · {finding.investigation ? "Case open" : "No case yet"}</summary>
+              <pre>{JSON.stringify(finding.explanation, null, 2)}</pre>
+              {finding.investigation && <form className="workflow-form compact-form" onSubmit={(event) => updateLiveInvestigation(finding, event)}>
+                <label>Investigation outcome<select name="outcome" defaultValue={finding.investigation.outcome}>
+                  <option value="pending">Pending review</option><option value="true_positive">True positive</option><option value="false_positive">False positive</option><option value="inconclusive">Inconclusive</option>
+                </select></label>
+                <label className="wide-field">Analyst notes<textarea name="notes" rows="3" defaultValue={finding.investigation.notes || ""} /></label>
+                <label className="wide-field">Evidence references (JSON array)<textarea name="evidence" rows="3" defaultValue={JSON.stringify(finding.investigation.evidence || [], null, 2)} spellCheck="false" /></label>
+                <p className="upload-hint wide-field">These are structured evidence references only. File uploads, private evidence-object storage and malware scanning are not yet connected to this live sensor case workflow.</p>
+                <button className="primary-button" type="submit" disabled={busy}>Save investigation <span>→</span></button>
+              </form>}
+            </details>)}
           </section>}
 
           {active === "Investigations" && <section className="content-panel">
