@@ -211,7 +211,7 @@ export default function DemoDataPanel({ page }) {
     : page === "Billing" ? ["Plan", "Price", "Access rule"]
     : page === "User management" ? ["Role", "Typical access", "Control"]
     : page === "Demo walkthrough" ? ["Step", "Page", "Presenter focus"]
-    : ["Example record", "Description", "Status / boundary"];
+    : ["Example record", "Description", "Status", "Evidence boundary"];
   const footnote = item.footnote || (isLiveEvidence
     ? "This section uses verified workspace context where available. Example workflow descriptions remain illustrative and do not create or alter records."
     : "Presentation examples only. They are not persisted, do not create real alerts or incidents, and must not be quoted as measured system performance.");
