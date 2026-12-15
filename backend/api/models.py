@@ -100,7 +100,7 @@ class Alert(TimestampedModel):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["status", "severity", "created_at"], name="api_livefind_status_2f21a1_idx")]
+        indexes = [models.Index(fields=["status", "severity", "created_at"])]
         constraints = [
             models.UniqueConstraint(
                 fields=["detection_run", "record_reference"],
