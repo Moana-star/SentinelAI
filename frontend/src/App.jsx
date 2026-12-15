@@ -1270,6 +1270,10 @@ function ModelComparisonPage({ runs, onNavigate }) {
       { key: "fpr", label: "Benign FPR", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.benign_false_positive_rate) },
       { key: "throughput", label: "Test rows/sec", render: (r) => formatMetric(r.summary?.experiment?.experiment?.final_test_results?.prediction_rows_per_second) },
     ]} rows={completed} emptyTitle="No production models to compare yet" emptyDetail="No completed runs are stored in this production workspace. Repository CI benchmarks are shown separately below and must not be treated as a controlled head-to-head comparison." actionLabel="Open detection runs" onAction={() => onNavigate("Detection runs")} />
+    <div className="visual-chart-grid">
+      <ChartPanel title="Exploratory benchmark macro-F1" subtitle="Published CI summaries. Different datasets and protocols; not a direct ranking."><BarChart items={researchBenchmarks.map((item)=>({label:item.name,value:item.meanMacroF1*100}))} valueSuffix="%"/></ChartPanel>
+      <ChartPanel title="Exploratory benign false-positive rate" subtitle="Thresholded CI benchmark rates, kept separate from production runs."><BarChart items={researchBenchmarks.map((item)=>({label:item.name,value:item.fprPercent}))} valueSuffix="%"/></ChartPanel>
+    </div>
     <div className="section-title-row"><div><h3>Cross-dataset benchmark context</h3><p>Published CI summaries for two different datasets and protocols. These figures are not a head-to-head model ranking.</p></div><span className="section-note">EXPLORATORY ONLY</span></div>
     <DataTable columns={[
       { key: "name", label: "Dataset / scope" },
