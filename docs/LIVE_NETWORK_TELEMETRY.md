@@ -44,7 +44,7 @@ With `--follow`, the forwarder tails new EVE log entries and sends flow records 
 
 ## Detection and investigation behavior
 
-The forwarder sends both Suricata EVE `flow` and `alert` records. SentinelAI persists all accepted records from the registered sensor. An explicit EVE `alert` record creates a separate live finding containing the originating sensor, signature/rule identifier, endpoints, timestamp and sensor severity. Severity is mapped from the Suricata rule severity; it is **not** an ML probability or independent confirmation of compromise. Ordinary flow records are not labelled malicious merely because an IP or port appears unusual.
+The forwarder sends both Suricata EVE `flow` and `alert` records. Apply the Django migrations before using the new live-finding endpoints (`python manage.py migrate`). SentinelAI persists all accepted records from the registered sensor. An explicit EVE `alert` record creates a separate live finding containing the originating sensor, signature/rule identifier, endpoints, timestamp and sensor severity. Severity is mapped from the Suricata rule severity; it is **not** an ML probability or independent confirmation of compromise. Ordinary flow records are not labelled malicious merely because an IP or port appears unusual.
 
 Analysts with the Security Analyst or Administrator role can use:
 
