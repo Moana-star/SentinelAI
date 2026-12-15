@@ -94,3 +94,17 @@ class LiveThreatWorkflowTests(TestCase):
         self.event.save()
         self.assertIsNone(classify_live_event(self.event))
         self.assertFalse(LiveThreatFinding.objects.filter(event=self.event).exists())
+
+    def test_flow_with_alert_looking_payload_is_still_not_a_finding(self):
+        self.event.event_type = "flow"
+        self.event.payload = {"alert": {"signature": "forged flow metadata", "signature_id": "999"}}
+        self.event.save()
+        self.assertIsNone(classify_live_event(self.event))
+        self.assertFalse(LiveThreatFinding.objects.filter(event=self.event).exists())
+
+    def test_alert_without_suricata_signature_is_not_a_finding(self):
+        self.event.event_type = "alert"
+        self.event.payload = {"alert": {"category": "untrusted metadata"}}
+        self.event.save()
+        self.assertIsNone(classify_live_event(self.event))
+        self.assertFalse(LiveThreatFinding.objects.filter(event=self.event).exists())
