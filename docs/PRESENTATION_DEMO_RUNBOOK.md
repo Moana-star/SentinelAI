@@ -69,6 +69,23 @@ Run only on a network/device you own or are explicitly authorised to monitor.
 
 Never paste a sensor token into chat, a presentation slide, a public issue, or a recorded terminal session.
 
+## Hosted controlled Suricata acceptance (no personal Linux host required)
+
+The repository includes a manual GitHub Actions workflow at `.github/workflows/sentinelai-suricata-acceptance.yml`. It installs Suricata on an isolated GitHub-hosted runner, creates a harmless synthetic HTTP PCAP, runs a dedicated local Suricata test signature, and forwards the resulting genuine Suricata EVE records to the production API.
+
+This proves the Suricata parser/rule → EVE JSON → forwarder → production HTTPS ingestion path. The PCAP is synthetic and benign; this is a controlled integration test, not a real-world attack, a live packet capture, or proof of continuous monitoring.
+
+Before running it:
+
+1. In Network sensors, revoke the token exposed in the earlier chat and register a replacement sensor.
+2. In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+3. Set the secret name to `SENTINELAI_SENSOR_TOKEN` and paste the replacement token directly into GitHub's secret field. Never put the value in a workflow file, issue, commit, screenshot, or chat.
+4. Open **Actions → SentinelAI controlled Suricata production acceptance → Run workflow** and run it from `main`.
+5. A successful run must show Suricata emitted the dedicated alert and the production API accepted newly created telemetry. Then sign in to SentinelAI, check the sensor's Last seen value, and inspect Live sensor findings.
+6. Open the finding as an investigation, add analyst notes/evidence references, record an outcome, and confirm the audit trail.
+
+The workflow does not require a token to be committed to the repository. GitHub masks configured secret values in logs, but the token should still be treated as sensitive.
+
 ## Forwarder command
 
 From a trusted checkout of the repository on the authorised Linux sensor host:
