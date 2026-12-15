@@ -3,7 +3,7 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from .detection_worker import classify_live_event
+from .views import classify_live_event
 from .models import LiveTelemetryEvent, LiveThreatFinding, LiveThreatInvestigation, NetworkSensor
 
 
