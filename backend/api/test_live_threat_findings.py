@@ -64,6 +64,17 @@ class LiveThreatWorkflowTests(TestCase):
         self.assertEqual(len(investigation.evidence), 1)
         self.assertEqual(finding.status, LiveThreatFinding.Status.RESOLVED)
 
+    def test_analyst_can_register_sensor_and_token_is_stored_hashed(self):
+        response = self.client.post("/api/sensors/", {"name": "Branch office sensor"}, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertTrue(response.data["sensor_token"])
+        sensor = NetworkSensor.objects.get(pk=response.data["id"])
+        self.assertNotEqual(sensor.token_sha256, response.data["sensor_token"])
+        self.assertEqual(len(sensor.token_sha256), 64)
+        listing = self.client.get("/api/sensors/")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(len(listing.data), 2)  # setup sensor plus the newly registered sensor
+
     def test_ordinary_flow_is_not_mislabelled_as_a_threat(self):
         self.event.event_type = "flow"
         self.event.payload = {"bytes_toserver": 1200, "bytes_toclient": 800}
