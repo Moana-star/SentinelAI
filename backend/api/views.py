@@ -3,6 +3,7 @@ from datetime import timedelta
 import hashlib
 import hmac
 import logging
+import secrets
 
 from vercel.blob import sync as blob_storage
 
@@ -714,6 +715,39 @@ def classify_live_event(event):
         defaults={"sensor": event.sensor, "rule_id": rule_id, "title": title,
                   "severity": severity, "explanation": evidence},
     )
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAnalystOrAdmin])
+def manage_network_sensors(request):
+    """List owned sensors or register one and reveal its token exactly once."""
+    is_admin = request.user.is_staff or request.user.is_superuser or request.user.groups.filter(name="Administrator").exists()
+    queryset = NetworkSensor.objects.all() if is_admin else NetworkSensor.objects.filter(owner=request.user)
+    if request.method == "GET":
+        return Response([{
+            "id": str(sensor.pk), "name": sensor.name, "active": sensor.active,
+            "last_seen_at": sensor.last_seen_at.isoformat() if sensor.last_seen_at else None,
+            "created_at": sensor.created_at.isoformat(),
+        } for sensor in queryset])
+    name = request.data.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
+        return Response({"detail": "Sensor name is required and must be 120 characters or fewer."}, status=400)
+    token = secrets.token_urlsafe(32)
+    sensor = NetworkSensor.objects.create(
+        owner=request.user, name=name.strip(),
+        token_sha256=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+    )
+    AuditEvent.objects.create(
+        actor=request.user, action=AuditEvent.Action.CREATE,
+        entity_type="NetworkSensor", entity_id=str(sensor.pk),
+        summary=f"Registered network sensor: {sensor.name}",
+        metadata={"active": sensor.active},
+    )
+    return Response({
+        "id": str(sensor.pk), "name": sensor.name, "active": sensor.active,
+        "created_at": sensor.created_at.isoformat(), "sensor_token": token,
+        "token_notice": "Copy this token now. It is stored only as a SHA-256 hash and cannot be shown again.",
+    }, status=201)
 
 
 @api_view(["GET", "POST"])
