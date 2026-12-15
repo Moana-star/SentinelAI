@@ -9,6 +9,7 @@ const navigation = [
   { section: "SECURITY OPERATIONS", label: "Detection runs", icon: "⌁" },
   { section: "SECURITY OPERATIONS", label: "Threat alerts", icon: "⚑" },
   { section: "SECURITY OPERATIONS", label: "Live sensor findings", icon: "⌁" },
+  { section: "SECURITY OPERATIONS", label: "Network sensors", icon: "⌖" },
   { section: "SECURITY OPERATIONS", label: "Investigations", icon: "⌕" },
   { section: "SECURITY OPERATIONS", label: "Threat analytics", icon: "◒" },
   { section: "RESEARCH & EVALUATION", label: "Dataset Research Audit", icon: "⌗" },
@@ -27,6 +28,7 @@ const pageDescriptions = {
   "Detection runs": "Queue and monitor reproducible experiments using administrator-approved datasets.",
   "Threat alerts": "Review model-generated signals and record their triage status.",
   "Live sensor findings": "Review explicit IDS alerts from authorised network sensors and open auditable investigations.",
+  "Network sensors": "Register authorised Suricata sensors, rotate access by revoking old registrations, and configure secure telemetry forwarding.",
   Investigations: "Document analyst decisions, evidence and outcomes for individual alerts.",
   "Threat analytics": "Explore trends calculated from persisted workspace alerts and investigations.",
   "Dataset Research Audit": "Inspect dataset quality, duplicate patterns and potential scenario-related risks.",
@@ -232,6 +234,9 @@ function App() {
   const [alerts, setAlerts] = useState([]);
   const [investigations, setInvestigations] = useState([]);
   const [liveFindings, setLiveFindings] = useState([]);
+  const [networkSensors, setNetworkSensors] = useState([]);
+  const [sensorName, setSensorName] = useState("");
+  const [issuedSensorToken, setIssuedSensorToken] = useState("");
   const [auditEvents, setAuditEvents] = useState([]);
   const [systemHealth, setSystemHealth] = useState(null);
   const [billingData, setBillingData] = useState(null);
@@ -290,6 +295,9 @@ function App() {
       } else if (active === "Live sensor findings") {
         const data = await apiRequest("/live-findings/");
         setLiveFindings(data.results || data);
+      } else if (active === "Network sensors") {
+        const data = await apiRequest("/sensors/");
+        setNetworkSensors(data.results || data);
       } else if (active === "Investigations") {
         const data = await apiRequest("/investigations/");
         setInvestigations(data.results || data);
@@ -439,6 +447,22 @@ function App() {
       } else {
         setNotice("The dataset remains registered. Inspection has not yet completed; check the inspection details before retrying.");
       }
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function registerNetworkSensor(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice(""); setIssuedSensorToken("");
+    try {
+      const result = await apiRequest("/sensors/", {
+        method: "POST",
+        body: JSON.stringify({ name: sensorName }),
+      });
+      setSensorName("");
+      setIssuedSensorToken(result.sensor_token);
+      setNotice("Sensor registered. Copy the token now; it will not be displayed again.");
+      await loadWorkspace();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -635,6 +659,32 @@ function App() {
               { key: "created_at", label: "Created", render: (r) => new Date(r.created_at).toLocaleString() },
               { key: "actions", label: "Review", render: (r) => <select aria-label={`Update alert ${r.id}`} value={r.status} disabled={busy || isResearchEvaluator} onChange={(e) => updateAlert(r, e.target.value)}><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select> },
             ]} rows={alerts} emptyTitle="No alerts recorded" emptyDetail="Alerts will appear here when a verified production detection run produces them. Repository CI benchmarks do not populate this queue." actionLabel="Open detection runs" onAction={() => navigateTo("Detection runs")} />
+          </section>}
+
+          {active === "Network sensors" && <section className="content-panel">
+            <div className="panel-heading"><div><h3>Authorised network sensors</h3><p>Register a Suricata sensor running on a network you own or are authorised to monitor. The access token is shown once and stored server-side only as a SHA-256 hash.</p></div></div>
+            <form className="workflow-form compact-form" onSubmit={registerNetworkSensor}>
+              <label className="wide-field">Sensor name<input required maxLength="120" value={sensorName} onChange={(event) => setSensorName(event.target.value)} placeholder="Kisii lab gateway · Suricata" /></label>
+              <button className="primary-button" type="submit" disabled={busy || !sensorName.trim()}>{busy ? "Registering…" : "Register sensor"} <span>→</span></button>
+            </form>
+            {issuedSensorToken && <div className="analytics-card">
+              <h3>One-time sensor token</h3>
+              <p>Copy this token and store it in a protected environment variable on the authorised sensor host. SentinelAI cannot display it again.</p>
+              <pre className="token-display">{issuedSensorToken}</pre>
+              <button className="secondary-button" type="button" onClick={async () => { try { await navigator.clipboard.writeText(issuedSensorToken); setNotice("Sensor token copied."); } catch { setError("Clipboard access was blocked. Select and copy the token manually."); } }}>Copy token</button>
+            </div>}
+            <div className="analytics-card">
+              <h3>Configure the Suricata forwarder</h3>
+              <p>On the authorised Linux host, install Suricata and Python, then run the forwarder from the SentinelAI repository. Keep the token out of source control and shell history.</p>
+              <pre>{'export SENTINELAI_API_URL="https://sentinelai-kbdsf0xm7-naom6083-2980.vercel.app"\nexport SENTINELAI_SENSOR_TOKEN="<paste-one-time-token>"\npython tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json --follow'}</pre>
+              <p className="upload-hint">The forwarder submits Suricata EVE alert and flow records over HTTPS. Explicit IDS alert events create findings; ordinary flows are retained as telemetry and are not automatically called malicious. No traffic is blocked.</p>
+            </div>
+            <DataTable columns={[
+              { key: "name", label: "Sensor" },
+              { key: "active", label: "Status", render: (r) => <span className="state-pill">{r.active ? "active" : "disabled"}</span> },
+              { key: "last_seen_at", label: "Last seen", render: (r) => r.last_seen_at ? new Date(r.last_seen_at).toLocaleString() : "Not connected yet" },
+              { key: "created_at", label: "Registered", render: (r) => new Date(r.created_at).toLocaleString() },
+            ]} rows={networkSensors} emptyTitle="No sensors registered" emptyDetail="Register a sensor above before configuring the Suricata forwarder." />
           </section>}
 
           {active === "Live sensor findings" && <section className="content-panel">
