@@ -750,6 +750,29 @@ def manage_network_sensors(request):
     }, status=201)
 
 
+@api_view(["PATCH"])
+@permission_classes([IsAnalystOrAdmin])
+def update_network_sensor(request, sensor_id):
+    is_admin = request.user.is_staff or request.user.is_superuser or request.user.groups.filter(name="Administrator").exists()
+    sensor_query = NetworkSensor.objects.filter(pk=sensor_id)
+    if not is_admin:
+        sensor_query = sensor_query.filter(owner=request.user)
+    sensor = sensor_query.first()
+    if sensor is None:
+        return Response({"detail": "Sensor not found."}, status=404)
+    if request.data.get("active") is not False:
+        return Response({"detail": "Only explicit deactivation is supported. Register a new sensor to issue a replacement token."}, status=400)
+    sensor.active = False
+    sensor.save(update_fields=["active", "updated_at"])
+    AuditEvent.objects.create(
+        actor=request.user, action=AuditEvent.Action.STATUS_CHANGE,
+        entity_type="NetworkSensor", entity_id=str(sensor.pk),
+        summary=f"Deactivated network sensor: {sensor.name}",
+        metadata={"active": False},
+    )
+    return Response({"id": str(sensor.pk), "name": sensor.name, "active": sensor.active})
+
+
 @api_view(["GET", "POST"])
 @permission_classes([IsAnalystOrAdmin])
 def live_threat_findings(request):
