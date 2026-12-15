@@ -220,11 +220,9 @@ export default function DemoDataPanel({ page }) {
       <div><div className="demo-data-kicker">PRESENTATION MODE · READ ONLY</div><h3>{item.title}</h3><p>{item.description}</p></div>
       <span className="demo-data-badge">DEMO CONTEXT</span>
     </div>
-    <div className="demo-explainer-grid">
-      <article><small>THE PROBLEM</small><p>{item.problem}</p></article>
-      <article><small>HOW SENTINELAI HELPS</small><p>{item.solution}</p></article>
-      <article className="demo-say-card"><small>WHAT TO SAY</small><p>“{item.say}”</p></article>
-      <article><small>NEXT STEP</small><p>{item.next}</p></article>
+    <div className="demo-quick-guide">
+      <article className="demo-say-card"><small>EXPLAIN THIS PAGE</small><p>“{item.say}”</p></article>
+      <article className="demo-next-card"><small>THEN OPEN</small><p>{item.next}</p></article>
     </div>
     <MetricGrid items={item.metrics}/>
     <ExampleTable title={page === "Dataset Research Audit" ? "Recorded audit evidence and review prompts" : page === "Demo walkthrough" ? "Suggested presentation sequence" : "Page evidence / demonstration examples"} headers={headers} rows={item.rows}/>
