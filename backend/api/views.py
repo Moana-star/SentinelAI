@@ -21,7 +21,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .dataset_validation import DatasetUploadError, inspect_uploaded_csv
-from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, NetworkSensor, LiveTelemetryEvent, WorkerHeartbeat
+from .models import Alert, AuditEvent, DatasetRecord, DetectionRun, Investigation, NetworkSensor, LiveTelemetryEvent, WorkerHeartbeat, LiveThreatFinding, LiveThreatInvestigation
 from .permissions import (
     IsAdministrator,
     IsAnalystOrAdmin,
@@ -737,6 +737,9 @@ def ingest_live_telemetry(request):
                 )
                 accepted += int(created)
                 duplicates += int(not created)
+                if created:
+                    stored_event = LiveTelemetryEvent.objects.get(sensor=sensor, event_id=event_id)
+                    classify_live_event(stored_event)
             except (ValueError, TypeError) as exc:
                 errors.append({"index": index, "detail": str(exc)})
         sensor.last_seen_at = timezone.now()
@@ -747,6 +750,6 @@ def ingest_live_telemetry(request):
         "duplicates": duplicates,
         "rejected": len(errors),
         "errors": errors[:20],
-        "processing": "ingested_pending_detection",
-        "note": "Ingestion stores authorised telemetry; it does not itself classify traffic or block connections.",
+        "processing": "ingested_and_rule_triaged",
+        "note": "Explicit Suricata IDS alerts create explainable findings. Other flows are stored without being labelled malicious; SentinelAI does not block traffic.",
     }, status=202 if accepted or duplicates else 400)
