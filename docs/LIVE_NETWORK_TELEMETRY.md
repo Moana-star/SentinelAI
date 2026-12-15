@@ -42,8 +42,16 @@ python tools/sentinelai_suricata_forwarder.py /var/log/suricata/eve.json --follo
 
 With `--follow`, the forwarder tails new EVE log entries and sends flow records in batches of 100 (or flushes a partial batch after two seconds). Without `--follow`, it forwards the existing file once and exits. Keep the token in a host secret manager or protected service environment, restrict file permissions, and run the process under a dedicated unprivileged account. Do not collect traffic from networks without explicit authorisation.
 
-## Important processing boundary
+## Detection and investigation behavior
 
-This integration **ingests and persists live flow telemetry**. It does not yet run a validated streaming model against those events, generate live threat verdicts, open incidents automatically, or block traffic. The current ML worker remains a separate offline benchmark worker. A live inference worker, model/schema compatibility checks, event retention policy, sensor health monitoring, and production integration tests are required before describing the product as live threat detection.
+The forwarder sends both Suricata EVE `flow` and `alert` records. SentinelAI persists all accepted records from the registered sensor. An explicit EVE `alert` record creates a separate live finding containing the originating sensor, signature/rule identifier, endpoints, timestamp and sensor severity. Severity is mapped from the Suricata rule severity; it is **not** an ML probability or independent confirmation of compromise. Ordinary flow records are not labelled malicious merely because an IP or port appears unusual.
 
-Vercel handles the web/API request only. The sensor runs on an authorised Linux host/VM, and sustained inference must run in a persistent worker service or bounded queue worker outside Vercel Functions.
+Analysts with the Security Analyst or Administrator role can use:
+
+- `GET /api/live-findings/` to review persisted live findings and their evidence explanation.
+- `POST /api/live-findings/` with `{"finding":"<finding-uuid>","notes":"..." }` to open an investigation.
+- `PATCH /api/live-investigations/<investigation-uuid>/` to record notes, structured evidence references and an outcome (`true_positive`, `false_positive`, or `inconclusive`). Changes are written to the audit trail.
+
+This is **signature-alert triage from Suricata**, not yet an independently validated ML model running on every incoming flow. It does not block traffic. The offline ML benchmark worker remains a separate workflow. A live ML inference worker, model/schema compatibility checks, evidence-file malware scanning, retention policy, sensor health monitoring and production acceptance testing remain required before claiming ML-based live detection or automated response.
+
+Vercel handles web/API requests only. The sensor runs on an authorised Linux host/VM; sustained processing must run in a persistent worker service or bounded queue worker outside Vercel Functions.
